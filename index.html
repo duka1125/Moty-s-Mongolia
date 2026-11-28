@@ -135,6 +135,19 @@
     </style>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <!-- Хандалтын статистик (Google Analytics). GA_ID-д өөрийн G-... кодоо бичнэ -->
+    <script>
+        window.GA_ID = 'G-Z6BVSG322V';
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){ dataLayer.push(arguments); }
+        function track(name, params) { try { gtag('event', name, params || {}); } catch (e) {} }
+        if (/^G-[A-Z0-9]{6,}$/.test(GA_ID) && GA_ID !== 'G-XXXXXXXXXX') {
+            const s = document.createElement('script'); s.async = true;
+            s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
+            document.head.appendChild(s);
+            gtag('js', new Date()); gtag('config', GA_ID);
+        }
+    </script>
 </head>
 <body>
 <div class="app">
@@ -408,7 +421,7 @@
             $('carCap').textContent = car.capacity ? car.capacity + ' л' : '';
             const liters = Math.ceil((Number(car.capacity) || 0) * 2) / 2;
             if (liters > 0) qty = liters;
-            if (!silent) store.set('motys_car', car.name);
+            if (!silent) { store.set('motys_car', car.name); track('car_selected', { car: car.name }); }
         } else {
             $('carLabel').textContent = 'Машинаа сонгоно уу';
             $('carCap').textContent = '';
@@ -440,7 +453,7 @@
         $('filterLabel').textContent = '+' + fmt(filterPrice) + '₮';
         calc();
     }
-    function pickOil(i) { oilIdx = i; $('oilHint').classList.add('hidden'); $('oilCards').classList.remove('need'); renderOils(); }
+    function pickOil(i) { if (oilsList[i]) track('oil_selected', { oil: oilTitle(oilsList[i]) }); oilIdx = i; $('oilHint').classList.add('hidden'); $('oilCards').classList.remove('need'); renderOils(); }
     function stepQty(d) { qty = Math.min(30, Math.max(0.5, Math.round((qty + d) * 2) / 2)); calc(); }
 
     db.collection("oilsDb").get().then(snap => {
@@ -619,6 +632,7 @@
         if (!$('bookName').value) $('bookName').value = store.get('motys_name');
         if (!$('bookPlate').value) $('bookPlate').value = store.get('motys_plate');
         $('formErr').classList.add('hidden');
+        track('booking_start', { car: car ? car.name : '', oil: oilTitle(t.o), value: t.total, currency: 'MNT' });
         go('viewBooking');
         renderDays(); refreshTimes();
     }
@@ -669,6 +683,7 @@
             $('doneCar').textContent = (t.filter ? 'Шүүлтүүр · ' : '') + carText + ' · ' + niceDate(date);
             $('doneTotal').textContent = t.o ? fmt(t.total) + '₮' : '';
             $('doneImg').src = oilImage(t.o);
+            track('booking_complete', { car: carText, oil: t.o ? oilTitle(t.o) : '', value: t.o ? t.total : 0, currency: 'MNT' });
             go('viewDone');
         } catch (ex) {
             console.error(ex);
