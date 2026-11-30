@@ -732,7 +732,7 @@
                 <div class="card-header"><h2>📜 Salesforce түүх</h2><span id="sfStatsLine" style="font-size:0.8rem; color:var(--text-muted);"></span></div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
                     <input type="month" id="sfMonth" min="2023-09" max="2026-11" onchange="loadSfMonth()" style="width:auto; padding:6px 8px;">
-                    <input type="text" id="sfFilter" placeholder="🔍 Нэр, утас, улсын дугаар, бараа" oninput="renderSfMonth()" style="flex:1 1 160px; padding:6px 8px;">
+                    <input type="text" id="sfFilter" placeholder="🔍 Утас, улсын дугаар, нэр, БД-дугаар — бүх хугацаанаас" oninput="sfSearchAll()" style="flex:1 1 160px; padding:6px 8px;">
                 </div>
                 <div id="sfMonthSum" style="font-weight:700; color:var(--success); margin-bottom:6px;"></div>
                 <div style="max-height:320px; overflow-y:auto;"><table><thead><tr><th>Огноо / №</th><th>Үйлчлүүлэгч / Машин</th><th>Бараа</th><th style="text-align:right;">Дүн</th></tr></thead><tbody id="sfMonthList"></tbody></table></div>
@@ -3563,7 +3563,7 @@
             const st = { returned: '↩ Буцаагдсан', warranty: '🛡️ Сольсон', credit: '💳 Зээл' }[x.status] || esc(x.payment || '');
             const its = (x.items || []).map(i => `${esc(i.n)} × ${esc(i.q)}`).join('<br>') || '—';
             return `<tr><td style="white-space:nowrap;">${esc(x.date)}<br><small style="color:var(--text-muted);">${esc(x.inv)}</small></td>
-                ${showCust ? `<td>${esc(x.partner || x.customer || '—')}<br><small style="color:var(--text-muted);">${esc(x.plate || '')} ${esc(x.carModel || '')}</small></td>` : ''}
+                ${showCust ? `<td style="cursor:pointer;" title="Энэ үйлчлүүлэгчийн бүх түүх" onclick="openSfCustomer('${esc(sfCandId(x))}')"><strong>${esc(x.partner || x.customer || '—')}</strong>${x.phone ? `<br>📞 ${esc(x.phone)}` : (x.partner ? '' : '<br><small style="color:var(--warning);">📞 утас бүртгэлгүй</small>')}<br><small style="color:var(--text-muted);">${esc(x.plate || '')} ${esc(x.carModel || '')}</small></td>` : ''}
                 <td style="font-size:0.82rem;">${its}${x.km ? `<br><small style="color:var(--text-muted);">КМ: ${Number(x.km).toLocaleString()}</small>` : ''}</td>
                 ${showCust ? '' : `<td><small>${st}</small></td>`}
                 <td style="text-align:right; white-space:nowrap;">${fmtMoney(x.total || 0)}${showCust ? `<br><small style="color:var(--text-muted);">${st}</small>` : ''}</td></tr>`;
@@ -3590,6 +3590,35 @@
                     <table><thead><tr><th>Огноо</th><th>Бараа</th><th>Төлбөр</th><th style="text-align:right;">Дүн</th></tr></thead><tbody>${list.map(x => sfRow(x, false)).join('')}</tbody></table>`;
             } catch (e) { box.innerHTML = 'Salesforce түүх уншигдсангүй.'; }
         }
+        function sfCandId(x) { return 'sf:' + (x.partner ? 'p|' + x.partner : x.custKey || x.inv); }
+        function sfCandFrom(x) { return { id: sfCandId(x), name: x.partner || x.customer || '', phone: x.phone || '', carNo: x.partner ? '' : (x.plate || ''), carModel: x.carModel || '', type: x.partner ? 'Байгууллага' : 'Хувь хүн', source: 'sf' }; }
+        function openSfCustomer(id) {
+            const x = sfMonthData.concat(sfSearchData).find(r => sfCandId(r) === id);
+            if (x && !sfCands.has(id)) sfCands.set(id, sfCandFrom(x));
+            const reg = customers.find(c => (x && x.phone && normKey(c.phone) === x.phone) || (x && x.plateKey && sfPlateKey(c.carNo) === x.plateKey));
+            openCustomerProfile(reg ? reg.id : id);
+        }
+        let sfSearchData = [], sfSearchTimer = null, sfSearching = false;
+        function sfSearchAll() {
+            clearTimeout(sfSearchTimer);
+            const raw = document.getElementById('sfFilter').value.trim();
+            if (raw.length < 3) { sfSearchData = []; renderSfMonth(); return; }
+            sfSearching = true; renderSfMonth();
+            sfSearchTimer = setTimeout(async () => {
+                const digits = raw.replace(/\D/g, ''), pk = sfPlateKey(raw);
+                const range = (f, v) => db.collection('sfSales').where(f, '>=', v).where(f, '<', v + '\uf8ff').limit(200).get();
+                const qs = [];
+                if (/^\d{4,8}$/.test(digits) && digits.length === raw.replace(/[\s\-]/g, '').length) qs.push(range('phone', digits.slice(-8)));
+                if (/^\d{4}/.test(pk)) qs.push(range('plateKey', pk));
+                if (!/\d/.test(raw)) { qs.push(range('customer', raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase())); qs.push(range('partner', raw)); }
+                if (/^БД-?\d+/i.test(raw)) qs.push(db.collection('sfSales').where('inv', '==', raw.toUpperCase().replace(/^БД-?/, 'БД-')).get());
+                try {
+                    const map = new Map(); (await Promise.all(qs)).forEach(sn => sn.forEach(d => map.set(d.id, d.data())));
+                    sfSearchData = [...map.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+                } catch (e) { sfSearchData = []; }
+                sfSearching = false; renderSfMonth();
+            }, 350);
+        }
         let sfStats = null, sfMonthData = [];
         async function loadSfStats() {
             if (currentUserRole !== 'admin') return;
@@ -3612,7 +3641,15 @@
             } catch (e) { document.getElementById('sfMonthList').innerHTML = '<tr><td colspan="4">Уншигдсангүй.</td></tr>'; }
         }
         function renderSfMonth() {
-            const q = sfPlateKey(document.getElementById('sfFilter').value).toLowerCase();
+            const raw = document.getElementById('sfFilter').value.trim();
+            if (raw.length >= 3) {
+                const list = sfSearchData, rev = list.reduce((a, x) => a + (x.revenue || 0), 0);
+                const people = new Set(list.map(sfCandId)).size;
+                document.getElementById('sfMonthSum').textContent = sfSearching ? 'Хайж байна...' : `Бүх хугацаанд: ${list.length} борлуулалт · ${people} үйлчлүүлэгч · Орлого ${fmtMoney(rev)}`;
+                document.getElementById('sfMonthList').innerHTML = sfSearching ? '' : (list.map(x => sfRow(x, true)).join('') || '<tr><td colspan="4">Олдсонгүй.</td></tr>');
+                return;
+            }
+            const q = sfPlateKey(raw).toLowerCase();
             const list = sfMonthData.filter(x => !q || sfPlateKey([x.customer, x.partner, x.plate, x.phone, x.carModel, x.inv, ...(x.items || []).map(i => i.n)].join(' ')).toLowerCase().includes(q));
             const rev = list.reduce((a, x) => a + (x.revenue || 0), 0);
             document.getElementById('sfMonthSum').textContent = `${list.length} борлуулалт · Орлого ${fmtMoney(rev)}`;
