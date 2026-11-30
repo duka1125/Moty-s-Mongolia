@@ -1343,6 +1343,7 @@
             <div class="form-group" id="cntPhotoWrap" style="margin-top:12px;"><label>Хүлээн авсан барааны зураг эсвэл гарын үсэгтэй хуудас *</label><input type="file" id="cntPhoto" accept="image/*,application/pdf"></div>
             <p id="cntErr" class="rc-err"></p>
             <button class="btn-brand" id="cntBtn" style="width:100%; padding:12px;" onclick="submitCount()">Тоолсон тоог илгээх</button>
+            <button class="btn-brand" id="cntSaveBtn" style="width:100%; padding:12px; display:none;" onclick="saveStDraft()"><i class="fa-solid fa-floppy-disk"></i> Хадгалах — дараа үргэлжлүүлнэ</button>
         </div>
     </div>
 
@@ -4578,11 +4579,11 @@
             todo.innerHTML = [
                 ...pend.map(p => `<div class="rc-item"><div><b>📦 ${esc(p.code)}</b> · ${esc(p.supplier || '')}<br><small>${esc(p.date || '')} · ${(p.items || []).length} төрлийн бараа</small></div>
                     <button class="btn-brand btn-sm" onclick="openCount('pl','${esc(p.id)}')"><i class="fa-solid fa-box-open"></i> Тоолж хүлээн авах</button></div>`),
-                ...openSt.map(x => `<div class="rc-item"><div><b>📋 Тооллого: ${esc(stLabel(x))}</b><br><small>${rcDate(x.createdAt)} · ${(x.items || []).length} бараа</small></div>
+                ...openSt.map(x => `<div class="rc-item"><div><b>📋 Тооллого: ${esc(stLabel(x))}</b><br><small>${rcDate(x.createdAt)} · ${(x.items || []).length} бараа${x.v === 2 ? ` · тоолсон ${(x.items || []).filter(it => (x.draft || {})[it.productId] || (x.approved || {})[it.productId]).length}` : ''}</small></div>
                     <button class="btn-brand btn-sm" onclick="openCount('st','${esc(x.id)}')"><i class="fa-solid fa-list-check"></i> Тоолох</button></div>`)
             ].join('') || '<div class="rc-empty">Одоогоор хүлээн авах бараа, тооллого алга байна.</div>';
 
-            const waiting = packingLists.filter(p => p.status === 'counted').length + stocktakes.filter(x => x.status === 'counted').length;
+            const waiting = packingLists.filter(p => p.status === 'counted').length + stocktakes.filter(x => x.status === 'counted' || (x.status === 'open' && x.v === 2 && Object.keys(x.draft || {}).some(k => !(x.approved || {})[k]))).length;
             const badge = document.getElementById('sbReceiveCount');
             if (badge) { const n = pend.length + openSt.length + (isAdmin ? waiting : 0); badge.textContent = n; badge.style.display = n ? 'inline-block' : 'none'; }
             if (!isAdmin) return;
@@ -4601,7 +4602,7 @@
 
             const sts = stocktakes.slice().sort((a, b) => (a.status === 'counted' ? -1 : 0) - (b.status === 'counted' ? -1 : 0) || rcTime(b) - rcTime(a));
             document.getElementById('stAdminList').innerHTML = sts.map(x => `<div class="rc-item"><div><b>Тооллого: ${esc(stLabel(x))}</b>${rcBadge(x.status)}<br><small>${rcDate(x.createdAt)} · ${(x.items || []).length} бараа${x.countedBy ? ' · тоолсон: ' + esc(x.countedBy) : ''}</small></div>
-                <div style="display:flex; gap:6px;">${x.status === 'open' ? `<button class="btn-sm btn-danger" onclick="cancelStocktake('${esc(x.id)}')">Цуцлах</button>` : `<button class="btn-sm ${x.status === 'counted' ? 'btn-brand' : ''}" style="${x.status === 'counted' ? '' : 'background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);'}" onclick="openStReview('${esc(x.id)}')">${x.status === 'counted' ? '⚠️ Шалгах' : 'Дэлгэрэнгүй'}</button>`}</div></div>`).join('')
+                <div style="display:flex; gap:6px;">${x.status === 'open' && x.v === 2 ? `<button class="btn-sm btn-brand" onclick="openStReview('${esc(x.id)}')">⚠️ Шалгах / батлах</button>` : x.status === 'open' ? `<button class="btn-sm btn-danger" onclick="cancelStocktake('${esc(x.id)}')">Цуцлах</button>` : `<button class="btn-sm ${x.status === 'counted' ? 'btn-brand' : ''}" style="${x.status === 'counted' ? '' : 'background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);'}" onclick="openStReview('${esc(x.id)}')">${x.status === 'counted' ? '⚠️ Шалгах' : 'Дэлгэрэнгүй'}</button>`}</div></div>`).join('')
                 || '<div class="rc-empty">Тооллого хийгдээгүй байна.</div>';
         }
 
@@ -4708,13 +4709,18 @@
             const wanted = kind === 'pl' ? 'pending' : 'open';
             if (doc.status !== wanted) return alert('Энэ аль хэдийн тоологдсон байна.');
             const archivedIds = new Set(inventory.filter(p => productStatus(p) === 'archived').map(p => p.id));
-            cntCtx = { kind, id, items: kind === 'st' ? (doc.items || []).filter(it => !archivedIds.has(it.productId)) : (doc.items || []) };
+            const v2 = kind === 'st' && doc.v === 2, appr = doc.approved || {}, draft = doc.draft || {};
+            cntCtx = { kind, id, v2, items: kind === 'st' ? (doc.items || []).filter(it => !archivedIds.has(it.productId) && !appr[it.productId]) : (doc.items || []) };
+            if (v2 && !cntCtx.items.length) return alert('Энэ тооллогын бүх бараа баталгаажсан байна.');
             document.getElementById('cntTitle').textContent = kind === 'pl' ? `📦 ${doc.code} — хүлээн авах` : '📋 Тооллого: ' + stLabel(doc);
             document.getElementById('cntSub').innerHTML = kind === 'pl'
                 ? `${esc(doc.supplier || '')} · ${esc(doc.date || '')}<br>Бараа бүрийг <b>бодитоор тоолж</b> бичнэ үү. Ирээгүй бараанд <b>0</b> гэж бичнэ. Илгээсний дараа засах боломжгүй.`
+                : v2 ? `Тоолсон бараагаа бичээд <b>Хадгалах</b> дарна. Хоосон үлдээсэн бараа хадгалагдахгүй — дараа нь үргэлжлүүлж тоолно. Байхгүй бараанд <b>0</b>. Хадгалсан тоог менежер баталгаажуулах хүртэл засаж болно.<br>Тоолсон: <b>${cntCtx.items.filter(it => draft[it.productId]).length}/${cntCtx.items.length}</b>`
                 : 'Агуулах, лангуун дээрх бараа бүрийг тоолж бичнэ үү. Байхгүй бол <b>0</b>. Илгээсний дараа засах боломжгүй.';
             let cntLastCat = null;
-            document.getElementById('cntLines').innerHTML = cntCtx.items.map((it, i) => (kind === 'st' && it.category && it.category !== cntLastCat ? `<div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase; margin:10px 0 4px;">${esc(cntLastCat = it.category)}</div>` : '') + `<div class="rc-row"><span>${esc(rcName(it.productId, it.name))}</span><input type="number" min="0" step="1" inputmode="numeric" id="cntQ_${i}" placeholder="Тоо"></div>`).join('');
+            document.getElementById('cntLines').innerHTML = cntCtx.items.map((it, i) => (kind === 'st' && it.category && it.category !== cntLastCat ? `<div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase; margin:10px 0 4px;">${esc(cntLastCat = it.category)}</div>` : '') + `<div class="rc-row"><span>${esc(rcName(it.productId, it.name))}${v2 && draft[it.productId] ? ' <small style="color:var(--success, #2e7d32);">✓ хадгалсан</small>' : ''}</span><input type="number" min="0" step="1" inputmode="numeric" id="cntQ_${i}" placeholder="Тоо" value="${v2 && draft[it.productId] ? esc(draft[it.productId].q) : ''}"></div>`).join('');
+            document.getElementById('cntBtn').style.display = v2 ? 'none' : '';
+            document.getElementById('cntSaveBtn').style.display = v2 ? '' : 'none';
             document.getElementById('cntPhotoWrap').style.display = kind === 'pl' ? 'block' : 'none';
             document.getElementById('cntPhoto').value = '';
             document.getElementById('cntErr').textContent = '';
@@ -4867,7 +4873,7 @@
         // Тооллого ангиллаар: идэвхтэй (open/counted) тооллогод орсон бараа давхар орохгүй
         const ST_NOCAT = '(Ангилалгүй)';
         function stCatName(p) { return (p && p.category) || ST_NOCAT; }
-        function stActiveIds() { const s = new Set(); stocktakes.filter(x => x.status === 'open' || x.status === 'counted').forEach(x => (x.items || []).forEach(it => s.add(it.productId))); return s; }
+        function stActiveIds() { const s = new Set(); stocktakes.filter(x => x.status === 'open' || x.status === 'counted').forEach(x => (x.items || []).forEach(it => { if (!(x.approved || {})[it.productId]) s.add(it.productId); })); return s; }
         function stCountable() { return inventory.filter(p => !isServiceProduct(p) && productStatus(p) !== 'archived'); }
         function stLabel(x) {
             if (x && Array.isArray(x.categories) && x.categories.length) return x.categories.length > 3 ? `${x.categories.slice(0, 3).join(', ')} +${x.categories.length - 3}` : x.categories.join(', ');
@@ -4915,15 +4921,121 @@
             const btn = document.getElementById('stStartBtn'); btn.disabled = true;
             try {
                 list.sort((a, b) => stCatName(a).localeCompare(stCatName(b)) || a.name.localeCompare(b.name));
-                await db.collection('stocktakes').add({ status: 'open', scope: 'cats', categories: cats, items: list.map(p => ({ productId: p.id, name: p.name, category: stCatName(p) })), createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                await db.collection('stocktakes').add({ v: 2, status: 'open', scope: 'cats', categories: cats, draft: {}, approved: {}, items: list.map(p => ({ productId: p.id, name: p.name, category: stCatName(p) })), createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
                 logAudit('stocktake_start', `Тооллого эхлүүлэв (${cats.join(', ')}; ${list.length} бараа)`);
                 rcClose('stStartModal');
                 alert(`Тооллого эхэллээ: ${list.length} бараа. Кассчин «Бараа хүлээн авах» хэсгээс тоолно.`);
             } catch (e) { err('Эхлүүлж чадсангүй: ' + e.message); }
             finally { btn.disabled = false; }
         }
+        // Тооллого v2: хэсэгчлэн хадгалах. Тоолох мөчийн системийн үлдэгдлийг бараа бүрт хадгална —
+        // тоолсны дараах борлуулалт баталгаажуулахад алдагдахгүй.
+        async function saveStDraft() {
+            if (!cntCtx || !cntCtx.v2) return;
+            const err = m => { document.getElementById('cntErr').textContent = m; };
+            const x = stocktakes.find(s => s.id === cntCtx.id);
+            if (!x || x.status !== 'open') return err('Энэ тооллого хаагдсан байна.');
+            const draft = x.draft || {}, appr = x.approved || {}, upd = {}, bad = [];
+            cntCtx.items.forEach((it, i) => {
+                const el = document.getElementById(`cntQ_${i}`), raw = el.value.trim();
+                el.classList.remove('miss');
+                if (raw === '' || appr[it.productId]) return;
+                const n = rcInt(raw);
+                if (n === null) { bad.push(i); el.classList.add('miss'); return; }
+                const old = draft[it.productId];
+                if (old && Number(old.q) === n) return; // өөрчлөгдөөгүй
+                const p = inventory.find(z => z.id === it.productId);
+                upd['draft.' + it.productId] = { q: n, sys: p ? Number(p.stock) || 0 : 0, by: currentUserEmail, at: new Date().toISOString() };
+            });
+            if (bad.length) { document.getElementById(`cntQ_${bad[0]}`).focus(); return err(`${bad.length} барааны тоо буруу (бүхэл тоо бичнэ). Улаанаар тэмдэглэсэн.`); }
+            const n = Object.keys(upd).length;
+            if (!n) { rcClose('countModal'); return; }
+            err('');
+            const btn = document.getElementById('cntSaveBtn'); btn.disabled = true;
+            try {
+                await db.collection('stocktakes').doc(cntCtx.id).update(upd);
+                logAudit('stocktake_count', `Тооллого (${stLabel(x)}): ${n} бараа хадгалав`);
+                rcClose('countModal');
+                alert(`${n} барааны тоо хадгалагдлаа. Үлдсэнийг дараа нь үргэлжлүүлж тоолно.`);
+            } catch (e) { err('Хадгалагдсангүй: ' + e.message); }
+            finally { btn.disabled = false; }
+        }
+        function stV2Groups(x) {
+            const g = {};
+            (x.items || []).forEach(it => { const c = it.category || stCatName(inventory.find(p => p.id === it.productId)); (g[c] = g[c] || []).push(it); });
+            return g;
+        }
+        function openStReviewV2(x) {
+            const draft = x.draft || {}, appr = x.approved || {}, open = x.status === 'open', g = stV2Groups(x);
+            let lossQty = 0, lossVal = 0, gainVal = 0;
+            const body = Object.keys(g).map((cat, ci) => {
+                const its = g[cat], nCnt = its.filter(it => draft[it.productId] || appr[it.productId]).length, nAppr = its.filter(it => appr[it.productId]).length;
+                const pendingN = its.filter(it => draft[it.productId] && !appr[it.productId]).length;
+                const head = `<tr style="background:var(--input-bg);"><td colspan="4"><b>${esc(cat)}</b> <small>· тоолсон ${nCnt}/${its.length}${nAppr ? ` · баталгаажсан ${nAppr}` : ''}</small></td>
+                    <td colspan="2" style="text-align:right;">${open && pendingN ? `<button class="btn-brand btn-sm" onclick="approveStCategory('${esc(x.id)}', ${ci})">✓ ${esc(cat)} батлах</button>` : (nAppr === its.length ? '✅' : '')}</td></tr>`;
+                const rows = its.map(it => {
+                    const a = appr[it.productId], dr = draft[it.productId], r = a || dr;
+                    const price = Number((inventory.find(p => p.id === it.productId) || {}).price) || 0;
+                    if (!r) return `<tr style="opacity:.5;"><td>${esc(rcName(it.productId, it.name))}</td><td style="text-align:right;">—</td><td style="text-align:right;">—</td><td style="text-align:right;">—</td><td></td><td><small>тоологдоогүй</small></td></tr>`;
+                    const d = Number(r.q) - Number(r.sys);
+                    if (d < 0) { lossQty += -d; lossVal += -d * price; } else gainVal += d * price;
+                    return `<tr><td>${esc(rcName(it.productId, it.name))}</td><td style="text-align:right;">${Number(r.sys)}</td><td style="text-align:right;">${Number(r.q)}</td><td style="text-align:right;">${rcDiffCell(d)}</td><td style="text-align:right; white-space:nowrap;">${d ? (d * price).toLocaleString() + '₮' : ''}</td><td><small>${a ? '✓ баталгаажсан' : 'хадгалсан'}</small></td></tr>`;
+                }).join('');
+                return head + rows;
+            }).join('');
+            document.getElementById('rvTitle').innerHTML = `Тооллого: ${esc(stLabel(x))} ${rcBadge(x.status)}`;
+            document.getElementById('rvBody').innerHTML = `<p class="rc-help">Кассчин хэсэгчлэн тоолж хадгалдаг. Ангилал бүрийг тоолж дуусмагц тус тусад нь батлана — батлахад зөвхөн тэр ангиллын үлдэгдэл засагдана.<br>
+                Дутуу: <b class="rc-diff-neg">${lossQty} ш · ${lossVal.toLocaleString()}₮</b> (зарах үнээр) · Илүү: <b class="rc-diff-pos">${gainVal.toLocaleString()}₮</b></p>
+                <div class="scroll-box" style="max-height:55vh;"><table><thead><tr><th>Бараа</th><th style="text-align:right;">Систем</th><th style="text-align:right;">Тоолсон</th><th style="text-align:right;">Зөрүү</th><th style="text-align:right;">Дүн</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+            const anyAppr = Object.keys(appr).length;
+            document.getElementById('rvActions').innerHTML = open
+                ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="finishStV2('${esc(x.id)}')">Тооллогыг дуусгах</button>
+                   ${anyAppr ? '' : `<button class="btn-sm btn-danger" onclick="cancelStocktake('${esc(x.id)}')">Цуцлах</button>`}` : '';
+            document.getElementById('rvErr').textContent = '';
+            document.getElementById('rvModal').style.display = 'flex';
+        }
+        async function approveStCategory(id, ci) {
+            if (currentUserRole !== 'admin') return;
+            const x = stocktakes.find(s => s.id === id); if (!x || x.status !== 'open') return;
+            const g = stV2Groups(x), cat = Object.keys(g)[ci]; if (!cat) return;
+            const draft = x.draft || {}, appr = x.approved || {};
+            const todo = g[cat].filter(it => draft[it.productId] && !appr[it.productId] && inventory.some(p => p.id === it.productId));
+            const missing = g[cat].filter(it => !draft[it.productId] && !appr[it.productId]);
+            if (!todo.length) return;
+            let msg = `«${cat}» — ${todo.length} барааны үлдэгдлийг тоолсон тоогоор засах уу?\n(Тоолсны дараа хийгдсэн борлуулалт хэвээр тооцогдоно.)`;
+            if (missing.length) msg += `\n\n⚠️ ${missing.length} бараа тоологдоогүй — тэдгээр нь өөрчлөгдөхгүй, дараа нь тоолж батлах боломжтой.`;
+            if (!confirm(msg)) return;
+            try {
+                const b = db.batch(), upd = {}, adj = {}, now = new Date().toISOString();
+                todo.forEach(it => {
+                    const r = draft[it.productId], d = Number(r.q) - Number(r.sys);
+                    if (d) { b.update(db.collection('inventory').doc(it.productId), { stock: inc(d) }); adj[it.productId] = d; }
+                    upd['approved.' + it.productId] = { q: Number(r.q), sys: Number(r.sys), d, by: r.by || '', approvedBy: currentUserEmail, at: now };
+                });
+                const doneAll = (x.items || []).every(it => appr[it.productId] || todo.some(t => t.productId === it.productId));
+                if (doneAll) Object.assign(upd, { status: 'closed', approvedBy: currentUserEmail, approvedAt: firebase.firestore.FieldValue.serverTimestamp() });
+                b.update(db.collection('stocktakes').doc(id), upd);
+                await b.commit();
+                logAudit('stocktake_approve', `Тооллого батлав (${cat}): ${Object.entries(adj).map(([pid, d]) => `${rcName(pid)} ${d > 0 ? '+' : ''}${d}`).join('; ') || 'зөрүүгүй'}`);
+                const nx = stocktakes.find(s => s.id === id);
+                if (nx && nx.status === 'open') openStReviewV2(nx); else { rcClose('rvModal'); alert('Тооллогын бүх ангилал баталгаажлаа.'); }
+            } catch (e) { document.getElementById('rvErr').textContent = 'Хадгалагдсангүй: ' + e.message; }
+        }
+        async function finishStV2(id) {
+            const x = stocktakes.find(s => s.id === id); if (!x || x.status !== 'open') return;
+            const appr = x.approved || {}, draft = x.draft || {};
+            const pend = (x.items || []).filter(it => draft[it.productId] && !appr[it.productId]).length;
+            const left = (x.items || []).filter(it => !appr[it.productId]).length;
+            if (!confirm(`Тооллогыг дуусгах уу?\nБаталгаажаагүй ${left} барааны үлдэгдэл өөрчлөгдөхгүй${pend ? ` (үүнээс ${pend} нь тоологдсон боловч батлагдаагүй)` : ''}.`)) return;
+            try {
+                await db.collection('stocktakes').doc(id).update({ status: 'closed', approvedBy: currentUserEmail, approvedAt: firebase.firestore.FieldValue.serverTimestamp(), finishedEarly: left > 0 });
+                logAudit('stocktake_finish', `Тооллого дуусгав (${stLabel(x)}), батлагдаагүй ${left} бараа`);
+                rcClose('rvModal');
+            } catch (e) { document.getElementById('rvErr').textContent = 'Хадгалагдсангүй: ' + e.message; }
+        }
         function openStReview(id) {
             const x = stocktakes.find(s => s.id === id); if (!x) return;
+            if (x.v === 2) return openStReviewV2(x);
             const cnt = x.countedQty || {}, sys = x.systemQty || {};
             let lossQty = 0, lossVal = 0, gainVal = 0;
             const rows = (x.items || []).filter(it => x.status === 'open' || it.productId in cnt).map(it => {
