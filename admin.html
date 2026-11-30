@@ -732,7 +732,7 @@
                 <div class="card-header"><h2>📜 Salesforce түүх</h2><span id="sfStatsLine" style="font-size:0.8rem; color:var(--text-muted);"></span></div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
                     <input type="month" id="sfMonth" min="2023-09" max="2026-11" onchange="loadSfMonth()" style="width:auto; padding:6px 8px;">
-                    <input type="text" id="sfFilter" placeholder="🔍 Нэр, улсын дугаар, бараа" oninput="renderSfMonth()" style="flex:1 1 160px; padding:6px 8px;">
+                    <input type="text" id="sfFilter" placeholder="🔍 Нэр, утас, улсын дугаар, бараа" oninput="renderSfMonth()" style="flex:1 1 160px; padding:6px 8px;">
                 </div>
                 <div id="sfMonthSum" style="font-weight:700; color:var(--success); margin-bottom:6px;"></div>
                 <div style="max-height:320px; overflow-y:auto;"><table><thead><tr><th>Огноо / №</th><th>Үйлчлүүлэгч / Машин</th><th>Бараа</th><th style="text-align:right;">Дүн</th></tr></thead><tbody id="sfMonthList"></tbody></table></div>
@@ -2765,10 +2765,37 @@
                 mark(c); list.push(c);
             };
             salesData.forEach(sl => addHistory({ id: 'sale:' + sl.id, name: sl.customer || '', phone: sl.phone || '', carNo: sl.carNo || '', source: 'sale' }));
+            sfCands.forEach(c => addHistory({ ...c }));
             bookingsList.forEach(b => addHistory({ id: 'booking:' + b.id, name: b.name || '', phone: b.phone || '', carNo: ((String(b.car || '').match(/\d{4}\s*[А-ЯӨҮЁа-яөүё]{2,3}/) || [])[0] || b.car || ''), source: 'booking' }));
             return list;
         }
         function findCandidate(id) { return allCustomerCandidates().find(x => x.id === id); }
+        // ===== Salesforce түүхээс үйлчлүүлэгч хайх (утас, улсын дугаар, нэрээр; хэрэгтэй үед л татна) =====
+        var sfCands = new Map(), sfLookupTimer = null, sfLookupDone = new Set();
+        function sfLookup(q, rerender) {
+            clearTimeout(sfLookupTimer);
+            const raw = String(q || '').trim(); if (raw.length < 3) return;
+            sfLookupTimer = setTimeout(async () => {
+                const digits = raw.replace(/\D/g, ''), pk = sfPlateKey(raw), key = raw.toLowerCase();
+                if (sfLookupDone.has(key)) return; sfLookupDone.add(key);
+                const range = (f, v) => db.collection('sfSales').where(f, '>=', v).where(f, '<', v + '\uf8ff').limit(30).get();
+                const qs = [];
+                if (/^\d{4,8}$/.test(digits) && digits.length === raw.replace(/[\s\-]/g, '').length) qs.push(range('phone', digits.slice(-8)));
+                if (/^\d{4}/.test(pk)) qs.push(range('plateKey', pk));
+                if (!/\d/.test(raw) && raw.length >= 3) { const cap = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase(); qs.push(range('customer', cap)); qs.push(range('partner', raw)); }
+                if (!qs.length) return;
+                try {
+                    let added = 0;
+                    (await Promise.all(qs)).forEach(sn => sn.forEach(d => {
+                        const x = d.data(), id = 'sf:' + (x.partner ? 'p|' + x.partner : x.custKey || d.id);
+                        if (sfCands.has(id)) return;
+                        sfCands.set(id, { id, name: x.partner || x.customer || '', phone: x.phone || '', carNo: x.partner ? '' : (x.plate || ''), carModel: x.carModel || '', type: x.partner ? 'Байгууллага' : 'Хувь хүн', source: 'sf' });
+                        added++;
+                    }));
+                    if (added) rerender();
+                } catch (e) { /* дүрэм нийтлэгдээгүй эсвэл сүлжээ */ }
+            }, 350);
+        }
 
         function searchCustomers(q, limit = 8) {
             const k = normKey(q);
@@ -2811,8 +2838,8 @@
 
         function customerItemHtml(c, onclick) {
             const st = customerStats(c);
-            const extra = st.count ? ` · ${st.count} удаа · сүүлд ${esc(String(st.last || '').split(' ')[0])}` : ' · үйлчлүүлээгүй';
-            const tag = c.registered ? '' : ` <span style="color:var(--warning); font-size:0.75rem;">(${c.source === 'booking' ? 'цаг захиалгаас' : 'борлуулалтаас'} · бүртгэлгүй)</span>`;
+            const extra = st.count ? ` · ${st.count} удаа · сүүлд ${esc(String(st.last || '').split(' ')[0])}` : (c.source === 'sf' ? ' · Salesforce түүхтэй' : ' · үйлчлүүлээгүй');
+            const tag = c.registered ? '' : ` <span style="color:var(--warning); font-size:0.75rem;">(${c.source === 'booking' ? 'цаг захиалгаас' : c.source === 'sf' ? '📜 Salesforce' : 'борлуулалтаас'} · бүртгэлгүй)</span>`;
             return `<div class="cust-item" onclick="${onclick}('${esc(c.id)}')"><strong>${esc(c.name || '—')}</strong> — ${esc(c.carNo || '—')}${tag}<div class="cust-sub">📞 ${esc(c.phone || '—')}${c.type === 'Байгууллага' ? ' · Байгууллага' : ''}${extra}</div></div>`;
         }
 
@@ -2822,6 +2849,7 @@
             const box = document.getElementById('custSearchResults');
             if (!q.trim()) { box.innerHTML = ''; return; }
             const found = searchCustomers(q);
+            sfLookup(q, renderCustomerSearch);
             let html = found.map(c => customerItemHtml(c, 'showCustomerInfo')).join('');
             html += `<div class="cust-item cust-new" onclick="prefillNewCustomer()">➕ "${esc(q.trim())}" — шинээр бүртгэх</div>`;
             box.innerHTML = html;
@@ -3021,6 +3049,7 @@
             const box = document.getElementById('modalCustomerResults');
             if (!q.trim()) { box.innerHTML = ''; return; }
             const found = searchCustomers(q, 6);
+            sfLookup(q, renderCheckoutCustomerSearch);
             box.innerHTML = found.length
                 ? found.map(c => customerItemHtml(c, 'pickCheckoutCustomer')).join('')
                 : `<div class="cust-item cust-new" onclick="useCheckoutSearchAsNew()">➕ Олдсонгүй — доорх талбарт бөглөөд шинээр хадгалах</div>`;
@@ -3547,15 +3576,17 @@
                 const qs = [];
                 const pk = sfPlateKey(c.carNo);
                 if (pk) qs.push(db.collection('sfSales').where('plateKey', '==', pk).get());
+                const ph = String(c.phone || '').replace(/\D/g, '').slice(-8);
+                if (ph.length === 8) qs.push(db.collection('sfSales').where('phone', '==', ph).get());
                 if (c.name) qs.push(db.collection('sfSales').where('partner', '==', c.name).get());
-                if (c.name && !pk) qs.push(db.collection('sfSales').where('customer', '==', c.name).limit(50).get());
+                if (c.name && !pk && ph.length !== 8) qs.push(db.collection('sfSales').where('customer', '==', c.name).limit(50).get());
                 const snaps = await Promise.all(qs);
                 if (token !== loadSfHistory.t) return;
                 const map = new Map(); snaps.forEach(sn => sn.forEach(d => map.set(d.id, d.data())));
                 const list = [...map.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
                 if (!list.length) { box.innerHTML = 'Salesforce-д бүртгэл олдсонгүй.'; return; }
                 const sum = list.filter(x => x.status !== 'returned' && x.status !== 'warranty').reduce((a, x) => a + (x.total || 0), 0);
-                box.innerHTML = `<div style="margin:4px 0 6px; color:var(--text-main);">${list.length} удаа · ${fmtMoney(sum)}${!pk && !list.some(x => x.partner) ? ' <small style="color:var(--warning);">(улсын дугааргүй тул нэрээр хайв — өөр хүнийх орсон байж магадгүй)</small>' : ''}</div>
+                box.innerHTML = `<div style="margin:4px 0 6px; color:var(--text-main);">${list.length} удаа · ${fmtMoney(sum)}${!pk && ph.length !== 8 && !list.some(x => x.partner) ? ' <small style="color:var(--warning);">(улсын дугааргүй тул нэрээр хайв — өөр хүнийх орсон байж магадгүй)</small>' : ''}</div>
                     <table><thead><tr><th>Огноо</th><th>Бараа</th><th>Төлбөр</th><th style="text-align:right;">Дүн</th></tr></thead><tbody>${list.map(x => sfRow(x, false)).join('')}</tbody></table>`;
             } catch (e) { box.innerHTML = 'Salesforce түүх уншигдсангүй.'; }
         }
@@ -3582,7 +3613,7 @@
         }
         function renderSfMonth() {
             const q = sfPlateKey(document.getElementById('sfFilter').value).toLowerCase();
-            const list = sfMonthData.filter(x => !q || sfPlateKey([x.customer, x.partner, x.plate, x.carModel, x.inv, ...(x.items || []).map(i => i.n)].join(' ')).toLowerCase().includes(q));
+            const list = sfMonthData.filter(x => !q || sfPlateKey([x.customer, x.partner, x.plate, x.phone, x.carModel, x.inv, ...(x.items || []).map(i => i.n)].join(' ')).toLowerCase().includes(q));
             const rev = list.reduce((a, x) => a + (x.revenue || 0), 0);
             document.getElementById('sfMonthSum').textContent = `${list.length} борлуулалт · Орлого ${fmtMoney(rev)}`;
             document.getElementById('sfMonthList').innerHTML = list.map(x => sfRow(x, true)).join('') || '<tr><td colspan="4">Борлуулалт алга.</td></tr>';
@@ -4820,6 +4851,7 @@
             const box = document.getElementById('globalSearchResults');
             if (!q.trim()) { box.innerHTML = ''; return; }
             const found = searchCustomers(q, 8);
+            sfLookup(q, renderGlobalSearch);
             box.innerHTML = found.length ? found.map(c => customerItemHtml(c, 'openFromGlobalSearch')).join('')
                 : '<div class="cust-item" style="color:var(--text-muted); cursor:default;">Олдсонгүй</div>';
         }
