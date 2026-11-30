@@ -1256,6 +1256,14 @@
             </div>
             <div class="form-group"><label>Үнэ:</label><input type="number" id="editProdPrice" required></div>
             <div class="form-group"><label>Одоогийн үлдэгдэл:</label><input type="text" id="editProdStock" readonly style="opacity:.7;"></div>
+            <div class="form-group"><label>Төлөв:</label>
+                <select id="editProdStatus" onchange="onEditStatusChange()">
+                    <option value="active">✅ Идэвхтэй — касс дээр зарагдана</option>
+                    <option value="unsellable">🚫 Зарагдахгүй бараа — касс дээр харагдахгүй, тооллогод орно</option>
+                    <option value="archived">🗄 Архив — хаана ч харагдахгүй (түүх хэвээр)</option>
+                </select>
+                <small id="editStatusHint" style="color:var(--warning);"></small>
+            </div>
             <div class="rc-wo">
                 <label style="font-weight:600;">Үлдэгдэл хасах (гэмтэл, алдагдал)</label>
                 <div class="flex-grid">
@@ -2617,7 +2625,8 @@
             const searchVal = document.getElementById('searchBar').value.toLowerCase();
             const filterCat = document.getElementById('filterCategory').value;
             list.innerHTML = '';
-            inventory.filter(i => (i.name.toLowerCase().includes(searchVal)) && (filterCat === "Бүгд" || i.category === filterCat)).forEach(item => {
+            const stView = filterCat === '__unsellable' ? 'unsellable' : filterCat === '__archived' ? 'archived' : 'active';
+            inventory.filter(i => (i.name.toLowerCase().includes(searchVal)) && productStatus(i) === stView && (stView !== 'active' || filterCat === "Бүгд" || i.category === filterCat)).forEach(item => {
                 let boxInfo = item.boxSize ? `<br><small style="color:var(--warning);">Хайрцагт: ${item.boxSize}ш</small>` : '';
                 list.innerHTML += `
                     <tr>
@@ -2626,7 +2635,7 @@
                         <td>${item.price.toLocaleString()}₮</td>
                         <td><span style="background:var(--input-bg); padding:3px 8px; border-radius:8px; font-weight:bold;">${item.stock}</span></td>
                         <td style="text-align:right;">
-                            <button class="btn-brand btn-sm" onclick="addToCart('${item.id}')"><i class="fa-solid fa-plus"></i></button>
+                            ${stView === 'active' ? `<button class="btn-brand btn-sm" onclick="addToCart('${item.id}')"><i class="fa-solid fa-plus"></i></button>` : `<small style="color:var(--text-muted);">${stView === 'archived' ? '🗄 Архив' : '🚫 Зарагдахгүй'}</small>`}
                             ${currentUserRole === 'admin' ? `<button class="btn-sm" style="background:#f59e0b; color:white; margin-left:2px;" onclick="openEditProductModal('${item.id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
                         </td>
                     </tr>
@@ -2639,6 +2648,7 @@
             if(!s) return;
             s.innerHTML = '<option value="Бүгд">-- Бүх ангилал --</option>';
             categories.forEach(c => s.innerHTML += `<option value="${esc(c.name)}">${esc(c.name)}</option>`);
+            if (currentUserRole === 'admin') s.innerHTML += '<option value="__unsellable">🚫 Зарагдахгүй бараа</option><option value="__archived">🗄 Архив</option>';
         }
 
         function renderPaymentMethodsSelect() {
@@ -3178,6 +3188,7 @@
         function addToCart(id) {
             const p = inventory.find(i => i.id === id);
             const svc = isServiceProduct(p);
+            if (p && productStatus(p) !== 'active') return alert('Энэ бараа зарагдахгүй / архивлагдсан байна.');
             if (!p || (!svc && p.stock <= 0)) return alert('Үлдэгдэл хүрэлцэхгүй!');
             let item = cart.find(c => c.id === id);
             if(item) {
@@ -3824,6 +3835,8 @@
             document.getElementById('editProdPackingType').value = product.packingType || 'Standard';
             document.getElementById('editProdBoxSize').value = product.boxSize || 1;
             editOpenStock = Number(product.stock) || 0;
+            document.getElementById('editProdStatus').value = product.status || 'active';
+            document.getElementById('editStatusHint').textContent = '';
             document.getElementById('editWoQty').value = ''; document.getElementById('editWoReason').value = ''; document.getElementById('editWoNote').value = '';
 
             const catSelect = document.getElementById('editProdCat');
@@ -3836,6 +3849,15 @@
         function closeEditProductModal() { document.getElementById('editProductModal').style.display = 'none'; }
 
         let editOpenStock = 0;
+        function productStatus(p) { return (p && p.status) || 'active'; }
+        function onEditStatusChange() {
+            const st = document.getElementById('editProdStatus').value, hint = document.getElementById('editStatusHint');
+            hint.textContent = '';
+            if (st === 'archived' && editOpenStock > 0) {
+                document.getElementById('editWoQty').value = editOpenStock;
+                hint.textContent = `Үлдэгдэл ${editOpenStock} ш байна — архивлахын тулд доор шалтгаанаа сонгож актлана (тэмдэглэл заавал). Эсвэл «Зарагдахгүй бараа» болгож үлдэгдлийг хадгалж болно.`;
+            }
+        }
         async function saveProductEdits() {
             const id = document.getElementById('editProdId').value;
             const name = document.getElementById('editProdName').value.trim();
@@ -3848,16 +3870,20 @@
             if (!name || !(price >= 0)) return alert('Нэр, үнийг зөв оруулна уу.');
             if (woQty < 0) return alert('Хасах тоо буруу байна.');
             if (woQty > 0 && !woReason) return alert('Үлдэгдэл хасах шалтгааныг сонгоно уу.');
+            const status = document.getElementById('editProdStatus').value;
+            if (status === 'archived' && editOpenStock - woQty !== 0) return alert(`Архивлахын өмнө үлдэгдлийг (${editOpenStock} ш) бүгдийг актлана уу, эсвэл «Зарагдахгүй бараа» болгоно уу.`);
+            if (status === 'archived' && woQty > 0 && !woNote) return alert('Актлах тэмдэглэлээ бичнэ үү (жишээ нь: зарахаа больсон, нийлүүлэгчид буцаасан).');
             if (woQty > 0 && !confirm(`${name}: үлдэгдлээс ${woQty} ширхэг хасах уу? (${woReason})`)) return;
 
             const before = inventory.find(p => p.id === id) || {};
-            const upd = { name, category: cat, packingType, boxSize, price };
+            const upd = { name, category: cat, packingType, boxSize, price, status };
             if (woQty > 0) upd.stock = inc(-woQty);
             try { await db.collection("inventory").doc(id).update(upd); }
             catch (err) { return alert('Хадгалагдсангүй: ' + err.message); }
             const ch = [];
             if (before.name !== name) ch.push(`нэр: ${before.name} → ${name}`);
             if (Number(before.price) !== price) ch.push(`үнэ: ${Number(before.price || 0).toLocaleString()} → ${price.toLocaleString()}₮`);
+            if (productStatus(before) !== status) ch.push(`төлөв: ${productStatus(before)} → ${status}`);
             if (ch.length) logAudit('product_edit', `Бараа засав: ${name} (${ch.join(', ')})`);
             if (woQty > 0) logAudit('stock_writeoff', `Үлдэгдэл хасав: ${name} −${woQty} ш (${woReason}${woNote ? ': ' + woNote : ''}), ${editOpenStock} → ${editOpenStock - woQty}`);
             alert('Бараа амжилттай шинэчлэгдлээ.');
@@ -4548,7 +4574,8 @@
             if (!doc) return;
             const wanted = kind === 'pl' ? 'pending' : 'open';
             if (doc.status !== wanted) return alert('Энэ аль хэдийн тоологдсон байна.');
-            cntCtx = { kind, id, items: doc.items || [] };
+            const archivedIds = new Set(inventory.filter(p => productStatus(p) === 'archived').map(p => p.id));
+            cntCtx = { kind, id, items: kind === 'st' ? (doc.items || []).filter(it => !archivedIds.has(it.productId)) : (doc.items || []) };
             document.getElementById('cntTitle').textContent = kind === 'pl' ? `📦 ${doc.code} — хүлээн авах` : '📋 Тооллого';
             document.getElementById('cntSub').innerHTML = kind === 'pl'
                 ? `${esc(doc.supplier || '')} · ${esc(doc.date || '')}<br>Бараа бүрийг <b>бодитоор тоолж</b> бичнэ үү. Ирээгүй бараанд <b>0</b> гэж бичнэ. Илгээсний дараа засах боломжгүй.`
@@ -4702,7 +4729,7 @@
             if (ans === null) return;
             const scope = { '1': 'all', '2': 'motys', '3': 'shock' }[String(ans).trim()];
             if (!scope) return alert('1, 2, 3-ын аль нэгийг бичнэ үү.');
-            const list = inventory.filter(p => !isServiceProduct(p) && (scope === 'all' || lineOfProduct(p) === scope));
+            const list = inventory.filter(p => !isServiceProduct(p) && productStatus(p) !== 'archived' && (scope === 'all' || lineOfProduct(p) === scope));
             if (!list.length) return alert('Тоолох бараа алга байна.');
             const scopeName = scope === 'all' ? 'Бүх' : LINES[scope];
             if (!confirm(`${scopeName} — ${list.length} барааны тооллого эхлүүлэх үү? Кассчин «Бараа хүлээн авах» хэсгээс тоолно.`)) return;
@@ -4715,7 +4742,7 @@
             const x = stocktakes.find(s => s.id === id); if (!x) return;
             const cnt = x.countedQty || {}, sys = x.systemQty || {};
             let lossQty = 0, lossVal = 0, gainVal = 0;
-            const rows = (x.items || []).map(it => {
+            const rows = (x.items || []).filter(it => x.status === 'open' || it.productId in cnt).map(it => {
                 const s0 = Number(sys[it.productId]) || 0, c = Number(cnt[it.productId]) || 0, d = c - s0;
                 const price = Number((inventory.find(p => p.id === it.productId) || {}).price) || 0;
                 if (d < 0) { lossQty += -d; lossVal += -d * price; } else gainVal += d * price;
@@ -4735,7 +4762,7 @@
         async function approveStocktake(id) {
             const x = stocktakes.find(s => s.id === id); if (!x || x.status !== 'counted') return;
             const cnt = x.countedQty || {}, sys = x.systemQty || {}, adj = {};
-            (x.items || []).forEach(it => { const d = (Number(cnt[it.productId]) || 0) - (Number(sys[it.productId]) || 0); if (d && inventory.some(p => p.id === it.productId)) adj[it.productId] = d; });
+            (x.items || []).filter(it => it.productId in cnt).forEach(it => { const d = (Number(cnt[it.productId]) || 0) - (Number(sys[it.productId]) || 0); if (d && inventory.some(p => p.id === it.productId)) adj[it.productId] = d; });
             if (!confirm(`${Object.keys(adj).length} барааны үлдэгдлийг тоолсон тоогоор засах уу?\n(Тоолсны дараа хийгдсэн борлуулалт хэвээр тооцогдоно.)`)) return;
             try {
                 const b = db.batch();
