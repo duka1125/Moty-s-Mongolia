@@ -969,6 +969,27 @@
 
     <div id="toastBox" class="toast-box"></div>
 
+    <!-- ТООЛЛОГО ЭХЛҮҮЛЭХ (ангиллаар) -->
+    <div class="modal-overlay" id="stStartModal">
+        <div class="modal" style="max-width:560px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-list-check"></i> Тооллого эхлүүлэх</h2>
+                <button onclick="rcClose('stStartModal')" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <p class="rc-help">Тоолох ангиллаа сонгоно уу. Ангилал бүрийг тусад нь эхлүүлж, тоолж дуусмагц нь баталгаажуулж болно. Нэг зэрэг хэд хэдэн тооллого явж болно.</p>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="stPick('all')">Бүгд</button>
+                <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="stPick('motys')">Moty's</button>
+                <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="stPick('shock')">Амортизатор</button>
+                <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="stPick('none')">Арилгах</button>
+            </div>
+            <div id="stCatList" class="scroll-box" style="max-height:50vh;"></div>
+            <div id="stStartSum" style="margin:10px 0; font-weight:bold;"></div>
+            <div id="stStartErr" style="color:var(--danger); font-size:0.85rem; margin-bottom:8px;"></div>
+            <button class="btn-brand" id="stStartBtn" style="width:100%; padding:11px;" onclick="stCreate()"><i class="fa-solid fa-play"></i> Тооллого эхлүүлэх</button>
+        </div>
+    </div>
+
     <!-- БАРИМТ ХАВСАРГАХ (нэг зүйлд) -->
     <div class="modal-overlay" id="attachModal" style="z-index:2200;">
         <div class="modal" style="max-width:640px;">
@@ -4557,7 +4578,7 @@
             todo.innerHTML = [
                 ...pend.map(p => `<div class="rc-item"><div><b>📦 ${esc(p.code)}</b> · ${esc(p.supplier || '')}<br><small>${esc(p.date || '')} · ${(p.items || []).length} төрлийн бараа</small></div>
                     <button class="btn-brand btn-sm" onclick="openCount('pl','${esc(p.id)}')"><i class="fa-solid fa-box-open"></i> Тоолж хүлээн авах</button></div>`),
-                ...openSt.map(x => `<div class="rc-item"><div><b>📋 Тооллого</b><br><small>${rcDate(x.createdAt)} · ${(x.items || []).length} бараа</small></div>
+                ...openSt.map(x => `<div class="rc-item"><div><b>📋 Тооллого: ${esc(stLabel(x))}</b><br><small>${rcDate(x.createdAt)} · ${(x.items || []).length} бараа</small></div>
                     <button class="btn-brand btn-sm" onclick="openCount('st','${esc(x.id)}')"><i class="fa-solid fa-list-check"></i> Тоолох</button></div>`)
             ].join('') || '<div class="rc-empty">Одоогоор хүлээн авах бараа, тооллого алга байна.</div>';
 
@@ -4579,7 +4600,7 @@
             }).join('') || '<div class="rc-empty">Packing list алга.</div>';
 
             const sts = stocktakes.slice().sort((a, b) => (a.status === 'counted' ? -1 : 0) - (b.status === 'counted' ? -1 : 0) || rcTime(b) - rcTime(a));
-            document.getElementById('stAdminList').innerHTML = sts.map(x => `<div class="rc-item"><div><b>Тооллого</b>${rcBadge(x.status)}<br><small>${rcDate(x.createdAt)} · ${(x.items || []).length} бараа${x.countedBy ? ' · тоолсон: ' + esc(x.countedBy) : ''}</small></div>
+            document.getElementById('stAdminList').innerHTML = sts.map(x => `<div class="rc-item"><div><b>Тооллого: ${esc(stLabel(x))}</b>${rcBadge(x.status)}<br><small>${rcDate(x.createdAt)} · ${(x.items || []).length} бараа${x.countedBy ? ' · тоолсон: ' + esc(x.countedBy) : ''}</small></div>
                 <div style="display:flex; gap:6px;">${x.status === 'open' ? `<button class="btn-sm btn-danger" onclick="cancelStocktake('${esc(x.id)}')">Цуцлах</button>` : `<button class="btn-sm ${x.status === 'counted' ? 'btn-brand' : ''}" style="${x.status === 'counted' ? '' : 'background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);'}" onclick="openStReview('${esc(x.id)}')">${x.status === 'counted' ? '⚠️ Шалгах' : 'Дэлгэрэнгүй'}</button>`}</div></div>`).join('')
                 || '<div class="rc-empty">Тооллого хийгдээгүй байна.</div>';
         }
@@ -4688,11 +4709,12 @@
             if (doc.status !== wanted) return alert('Энэ аль хэдийн тоологдсон байна.');
             const archivedIds = new Set(inventory.filter(p => productStatus(p) === 'archived').map(p => p.id));
             cntCtx = { kind, id, items: kind === 'st' ? (doc.items || []).filter(it => !archivedIds.has(it.productId)) : (doc.items || []) };
-            document.getElementById('cntTitle').textContent = kind === 'pl' ? `📦 ${doc.code} — хүлээн авах` : '📋 Тооллого';
+            document.getElementById('cntTitle').textContent = kind === 'pl' ? `📦 ${doc.code} — хүлээн авах` : '📋 Тооллого: ' + stLabel(doc);
             document.getElementById('cntSub').innerHTML = kind === 'pl'
                 ? `${esc(doc.supplier || '')} · ${esc(doc.date || '')}<br>Бараа бүрийг <b>бодитоор тоолж</b> бичнэ үү. Ирээгүй бараанд <b>0</b> гэж бичнэ. Илгээсний дараа засах боломжгүй.`
                 : 'Агуулах, лангуун дээрх бараа бүрийг тоолж бичнэ үү. Байхгүй бол <b>0</b>. Илгээсний дараа засах боломжгүй.';
-            document.getElementById('cntLines').innerHTML = cntCtx.items.map((it, i) => `<div class="rc-row"><span>${esc(rcName(it.productId, it.name))}</span><input type="number" min="0" step="1" inputmode="numeric" id="cntQ_${i}" placeholder="Тоо"></div>`).join('');
+            let cntLastCat = null;
+            document.getElementById('cntLines').innerHTML = cntCtx.items.map((it, i) => (kind === 'st' && it.category && it.category !== cntLastCat ? `<div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase; margin:10px 0 4px;">${esc(cntLastCat = it.category)}</div>` : '') + `<div class="rc-row"><span>${esc(rcName(it.productId, it.name))}</span><input type="number" min="0" step="1" inputmode="numeric" id="cntQ_${i}" placeholder="Тоо"></div>`).join('');
             document.getElementById('cntPhotoWrap').style.display = kind === 'pl' ? 'block' : 'none';
             document.getElementById('cntPhoto').value = '';
             document.getElementById('cntErr').textContent = '';
@@ -4842,21 +4864,63 @@
         }
 
         // ---------- Тооллого ----------
-        async function startStocktake() {
+        // Тооллого ангиллаар: идэвхтэй (open/counted) тооллогод орсон бараа давхар орохгүй
+        const ST_NOCAT = '(Ангилалгүй)';
+        function stCatName(p) { return (p && p.category) || ST_NOCAT; }
+        function stActiveIds() { const s = new Set(); stocktakes.filter(x => x.status === 'open' || x.status === 'counted').forEach(x => (x.items || []).forEach(it => s.add(it.productId))); return s; }
+        function stCountable() { return inventory.filter(p => !isServiceProduct(p) && productStatus(p) !== 'archived'); }
+        function stLabel(x) {
+            if (x && Array.isArray(x.categories) && x.categories.length) return x.categories.length > 3 ? `${x.categories.slice(0, 3).join(', ')} +${x.categories.length - 3}` : x.categories.join(', ');
+            return x && x.scope && x.scope !== 'all' ? (LINES[x.scope] || x.scope) : 'Бүх бараа';
+        }
+        function startStocktake() {
             if (currentUserRole !== 'admin') return;
-            if (stocktakes.some(x => x.status === 'open' || x.status === 'counted')) return alert('Дуусаагүй тооллого байна. Эхлээд түүнийг дуусгана уу.');
-            const ans = prompt("Аль барааг тоолох вэ?\n1 — Бүх бараа\n2 — Зөвхөн Moty's\n3 — Зөвхөн Амортизатор", '1');
-            if (ans === null) return;
-            const scope = { '1': 'all', '2': 'motys', '3': 'shock' }[String(ans).trim()];
-            if (!scope) return alert('1, 2, 3-ын аль нэгийг бичнэ үү.');
-            const list = inventory.filter(p => !isServiceProduct(p) && productStatus(p) !== 'archived' && (scope === 'all' || lineOfProduct(p) === scope));
-            if (!list.length) return alert('Тоолох бараа алга байна.');
-            const scopeName = scope === 'all' ? 'Бүх' : LINES[scope];
-            if (!confirm(`${scopeName} — ${list.length} барааны тооллого эхлүүлэх үү? Кассчин «Бараа хүлээн авах» хэсгээс тоолно.`)) return;
+            const busy = stActiveIds(), groups = {};
+            stCountable().forEach(p => { const c = stCatName(p); (groups[c] = groups[c] || { free: 0, busy: 0 })[busy.has(p.id) ? 'busy' : 'free']++; });
+            const names = Object.keys(groups).sort((a, b) => {
+                const la = a === ST_NOCAT ? 'zz' : lineOfProduct({ category: a }), lb = b === ST_NOCAT ? 'zz' : lineOfProduct({ category: b });
+                return la.localeCompare(lb) || a.localeCompare(b);
+            });
+            let lastLine = null;
+            document.getElementById('stCatList').innerHTML = names.length ? names.map((c, i) => {
+                const g = groups[c], line = c === ST_NOCAT ? '' : lineOfProduct({ category: c });
+                const head = line !== lastLine ? `<div style="font-size:0.75rem; color:var(--text-muted); text-transform:uppercase; margin:8px 0 4px;">${esc(line ? (LINES[line] || line) : 'Бусад')}</div>` : '';
+                lastLine = line;
+                return head + `<label class="op-check" style="display:flex; justify-content:space-between; gap:8px; padding:7px 4px; margin:0; ${g.free ? '' : 'opacity:.45;'}">
+                    <span><input type="checkbox" class="st-cat" data-cat="${esc(c)}" data-line="${esc(line)}" ${g.free ? '' : 'disabled'} onchange="stSum()"> ${esc(c)}</span>
+                    <small>${g.free} бараа${g.busy ? ` · ${g.busy} нь тоологдож байна` : ''}</small></label>`;
+            }).join('') : '<div class="rc-empty">Тоолох бараа алга.</div>';
+            document.getElementById('stStartErr').textContent = '';
+            stSum();
+            document.getElementById('stStartModal').style.display = 'flex';
+        }
+        function stPick(mode) {
+            document.querySelectorAll('.st-cat').forEach(el => { if (!el.disabled) el.checked = mode === 'all' || (mode !== 'none' && el.dataset.line === mode); });
+            stSum();
+        }
+        function stSelected() {
+            const cats = [...document.querySelectorAll('.st-cat:checked')].map(el => el.dataset.cat), busy = stActiveIds();
+            const set = new Set(cats);
+            return { cats, list: stCountable().filter(p => set.has(stCatName(p)) && !busy.has(p.id)) };
+        }
+        function stSum() {
+            const { cats, list } = stSelected();
+            document.getElementById('stStartSum').textContent = cats.length ? `${cats.length} ангилал · ${list.length} бараа тоологдоно` : 'Ангилал сонгоогүй байна';
+        }
+        async function stCreate() {
+            if (currentUserRole !== 'admin') return;
+            const { cats, list } = stSelected(), err = m => { document.getElementById('stStartErr').textContent = m; };
+            if (!cats.length) return err('Дор хаяж нэг ангилал сонгоно уу.');
+            if (!list.length) return err('Сонгосон ангилалд тоолох бараа алга (бүгд өөр тооллогод орсон байж магадгүй).');
+            const btn = document.getElementById('stStartBtn'); btn.disabled = true;
             try {
-                await db.collection('stocktakes').add({ status: 'open', scope, items: list.map(p => ({ productId: p.id, name: p.name })), createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
-                logAudit('stocktake_start', `Тооллого эхлүүлэв (${scopeName}, ${list.length} бараа)`);
-            } catch (e) { alert('Эхлүүлж чадсангүй: ' + e.message); }
+                list.sort((a, b) => stCatName(a).localeCompare(stCatName(b)) || a.name.localeCompare(b.name));
+                await db.collection('stocktakes').add({ status: 'open', scope: 'cats', categories: cats, items: list.map(p => ({ productId: p.id, name: p.name, category: stCatName(p) })), createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                logAudit('stocktake_start', `Тооллого эхлүүлэв (${cats.join(', ')}; ${list.length} бараа)`);
+                rcClose('stStartModal');
+                alert(`Тооллого эхэллээ: ${list.length} бараа. Кассчин «Бараа хүлээн авах» хэсгээс тоолно.`);
+            } catch (e) { err('Эхлүүлж чадсангүй: ' + e.message); }
+            finally { btn.disabled = false; }
         }
         function openStReview(id) {
             const x = stocktakes.find(s => s.id === id); if (!x) return;
@@ -4868,7 +4932,7 @@
                 if (d < 0) { lossQty += -d; lossVal += -d * price; } else gainVal += d * price;
                 return { d, html: `<tr><td>${esc(rcName(it.productId, it.name))}</td><td style="text-align:right;">${s0}</td><td style="text-align:right;">${c}</td><td style="text-align:right;">${rcDiffCell(d)}</td><td style="text-align:right; white-space:nowrap;">${d ? (d * price).toLocaleString() + '₮' : ''}</td></tr>` };
             }).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).map(r => r.html).join('');
-            document.getElementById('rvTitle').innerHTML = `Тооллого ${rcBadge(x.status)}`;
+            document.getElementById('rvTitle').innerHTML = `Тооллого: ${esc(stLabel(x))} ${rcBadge(x.status)}`;
             document.getElementById('rvBody').innerHTML = `<p class="rc-help">Тоолсон: ${esc(x.countedBy || '—')} (${rcDate(x.countedAt)})<br>
                 Дутуу: <b class="rc-diff-neg">${lossQty} ш · ${lossVal.toLocaleString()}₮</b> (зарах үнээр) · Илүү: <b class="rc-diff-pos">${gainVal.toLocaleString()}₮</b>${x.status === 'closed' ? '<br>Баталгаажуулсан: ' + esc(x.approvedBy || '') : ''}</p>
                 <div class="scroll-box" style="max-height:50vh;"><table><thead><tr><th>Бараа</th><th style="text-align:right;">Систем</th><th style="text-align:right;">Тоолсон</th><th style="text-align:right;">Зөрүү</th><th style="text-align:right;">Дүн</th></tr></thead><tbody>${rows}</tbody></table></div>`;
