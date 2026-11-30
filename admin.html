@@ -581,6 +581,7 @@
                     <button class="btn-sm" style="background:#8b5cf6; color:white;" onclick="openCategoryManager()"><i class="fa-solid fa-layer-group"></i> Ангилал</button>
                     <button class="btn-sm" style="background:#06b6d4; color:white;" onclick="openPaymentMethodManager()"><i class="fa-solid fa-credit-card"></i> Төлбөр</button>
                     <button class="btn-sm" style="background:#ec4899; color:white;" onclick="openOilCalcManagerModal()"><i class="fa-solid fa-calculator"></i> Дата</button>
+                    <button class="btn-sm" style="background:#64748b; color:white;" onclick="editEngineers()"><i class="fa-solid fa-user-gear"></i> Инженерүүд</button>
                     <button class="btn-sm" style="background:#22c55e; color:white;" onclick="openOilPriceModal()"><i class="fa-solid fa-oil-can"></i> Тосны үнэ & Урамшуулал</button>
                     <button class="btn-sm" style="background:#10b981; color:white;" onclick="openAttachmentsBrowser()"><i class="fa-solid fa-folder-open"></i> Бүх баримт (PDF)</button>
                     <button class="btn-sm" style="background:#f59e0b; color:white;" onclick="openReceiptSettingsModal()"><i class="fa-solid fa-gear"></i> Тохиргоо</button>
@@ -1397,6 +1398,13 @@
             </div>
             <div class="form-group"><label>Машины загвар:</label><input type="text" id="modalCarModel" placeholder="Жишээ: Harrier MHU38" maxlength="60"></div>
             <div id="modalWarrantyNote" style="display:none; font-size:0.82rem; color:var(--warning); margin:-4px 0 10px;"></div>
+            <div class="form-group" id="modalInstallWrap"><label>Суурилуулалт:</label>
+                <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:0.9rem;">
+                    <label style="cursor:pointer; text-transform:none; margin:0;"><input type="radio" name="installMode" value="installed" style="width:auto;" onchange="onInstallModeChange()"> 🔧 Манайд суурилуулсан</label>
+                    <label style="cursor:pointer; text-transform:none; margin:0;"><input type="radio" name="installMode" value="delivery" style="width:auto;" onchange="onInstallModeChange()"> 🚚 Хүргэлт / суурилуулалтгүй</label>
+                </div>
+                <div id="modalEngineers" style="display:none; margin-top:6px; gap:12px; flex-wrap:wrap; font-size:0.88rem;"></div>
+            </div>
             <label id="modalSaveCustWrap" style="display:none; font-size:0.85rem; margin-bottom:10px; cursor:pointer;"><input type="checkbox" id="modalSaveCust" checked style="width:auto; margin-right:6px;">Шинэ харилцагч — автоматаар бүртгэж, энэ худалдан авалтыг түүхэнд нь нэмнэ</label>
             <div style="background:rgba(16,185,129,0.08); border:1px solid var(--border); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
                 <label style="cursor:pointer; margin:0; font-size:0.9rem; text-transform:none; color:var(--text-main);"><input type="checkbox" id="modalVat" onchange="toggleVatFields()" style="width:auto; margin-right:6px;">🧾 НӨАТ-ын баримт (И-баримт) олгосон</label>
@@ -1648,6 +1656,7 @@
             let startPage = 'dashboard';
             try { startPage = localStorage.getItem('lastPage') || 'dashboard'; } catch (e) { }
             showPage(startPage);
+            loadEngineers();
             document.getElementById('loginPassword').value = '';
             unsubscribers.forEach(u => u()); unsubscribers = [];
             loadCarsFromFirestore();
@@ -3084,6 +3093,77 @@
             loadCheckoutHistory(c);
             document.getElementById('modalKm').focus();
         }
+        // ===== СУУРИЛУУЛАЛТ ба ИНЖЕНЕР (бонус тооцоход) =====
+        let engineersList = ['Хэнмэдэх', 'Лхагвадорж', 'Ихбаяр'];
+        function loadEngineers() {
+            db.collection('settings').doc('engineers').get().then(d => { if (d.exists && Array.isArray(d.data().names)) engineersList = d.data().names; }).catch(() => {});
+        }
+        async function editEngineers() {
+            if (currentUserRole !== 'admin') return;
+            const v = prompt('Инженерүүдийн нэрийг таслалаар тусгаарлан бичнэ үү:', engineersList.join(', '));
+            if (v === null) return;
+            const names = v.split(',').map(x => x.trim()).filter(Boolean);
+            if (!names.length) return alert('Дор хаяж нэг нэр бичнэ үү.');
+            try { await db.collection('settings').doc('engineers').set({ names }); engineersList = names; logAudit('engineers_update', 'Инженерүүд: ' + names.join(', ')); alert('Хадгалагдлаа.'); }
+            catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
+        }
+        function resetInstallUi() {
+            document.querySelectorAll('input[name="installMode"]').forEach(r => r.checked = false);
+            const box = document.getElementById('modalEngineers');
+            box.innerHTML = engineersList.map(n => `<label style="cursor:pointer; text-transform:none; margin:0;"><input type="checkbox" class="eng-pick" value="${esc(n)}" style="width:auto;"> ${esc(n)}</label>`).join('');
+            box.style.display = 'none';
+            document.getElementById('modalInstallWrap').style.display = cart.some(i => !i.service) ? 'block' : 'none';
+        }
+        function onInstallModeChange() {
+            const m = (document.querySelector('input[name="installMode"]:checked') || {}).value;
+            document.getElementById('modalEngineers').style.display = m === 'installed' ? 'flex' : 'none';
+            const wn = document.getElementById('modalWarrantyNote');
+            if (wn && cart.some(i => i.warrantyKm > 0)) wn.innerHTML = wn.innerHTML.replace(/ — <b>КМ заавал<\/b> бичнэ| — км заавал биш \(хүргэлт\)/, m === 'delivery' ? ' — км заавал биш (хүргэлт)' : ' — <b>КМ заавал</b> бичнэ');
+        }
+
+        // ===== БАТАЛГААНЫ ХУУДАС (A5) =====
+        function warrantyNo(sale) { return 'БХ-' + String(sale.invoiceNum || '').replace(/^INV-/, ''); }
+        function printWarranty(sale) {
+            const items = (sale.items || []).filter(i => i.warrantyKm > 0 || i.warrantyMonths > 0 || i.warrantyUntilKm || i.warrantyUntilDate);
+            if (!items.length) return alert('Энэ борлуулалтад баталгаатай бараа алга.');
+            const rc = receiptConfig || {}, delivery = sale.install === 'delivery';
+            const d = saleDate(sale) || new Date(), dStr = localISODate(d);
+            const kmTxt = Number(sale.km) > 0 ? Number(sale.km).toLocaleString() : '';
+            const until = i => {
+                const p = [];
+                if (i.warrantyUntilKm) p.push(Number(i.warrantyUntilKm).toLocaleString() + ' км');
+                else if (i.warrantyKm > 0) p.push(`суурилуулсан км + ${Number(i.warrantyKm).toLocaleString()}`);
+                if (i.warrantyUntilDate) p.push(i.warrantyUntilDate);
+                return p.join(' / ');
+            };
+            const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${e(warrantyNo(sale))}</title><style>
+                @page { size: A5; margin: 10mm; } body { font-family: Arial, sans-serif; font-size: 11pt; color: #111; margin: 0; }
+                .top { display:flex; justify-content:space-between; border-bottom: 1.5px solid #111; padding-bottom: 6px; }
+                .muted { color:#555; font-size: 9pt; } h1 { font-size: 14pt; margin: 0; } .no { font-family: monospace; font-size: 12pt; }
+                .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; padding: 8px 0; border-bottom: 0.5px solid #999; font-size: 10pt; }
+                table { width:100%; border-collapse: collapse; margin: 8px 0; font-size: 10pt; } th { text-align:left; border-bottom: 0.5px solid #999; font-weight: 600; padding: 3px 0; }
+                td { padding: 3px 0; } .terms { border: 0.5px solid #999; border-radius: 6px; padding: 6px 8px; font-size: 8.5pt; color:#333; }
+                .sig { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; font-size: 9pt; } .line { border-bottom: 0.5px solid #111; height: 20px; }
+            </style></head><body>
+            <div class="top"><div><h1>EVERY MOTORS</h1><div class="muted">${e(rc.companyName || 'Эвримоторс ХХК')} · Kazama · RS★R · KIC · RUNS</div><div class="muted">Утас ${e(rc.phone || '')} · ${e(rc.address || '')}</div></div>
+            <div style="text-align:right;"><div style="font-weight:700;">Баталгааны хуудас</div><div class="no">№ ${e(warrantyNo(sale))}</div><div class="muted">${e(dStr)}</div></div></div>
+            <div class="grid"><div>Үйлчлүүлэгч: <b>${e(sale.customer || '')}</b></div><div>Утас: ${e(sale.phone || '')}</div>
+            <div>Машин: ${e(sale.carModel || '')}</div><div>Улсын №: ${e(sale.carNo && sale.carNo !== 'Бүртгэлгүй' ? sale.carNo : '')}</div>
+            <div>Суурилуулсан км: ${kmTxt ? '<b>' + e(kmTxt) + '</b>' : '______________'}</div><div>Баримт №: ${e(sale.invoiceNum || '')}</div>
+            ${delivery ? '<div style="grid-column:1/3;">Суурилуулсан огноо: ______________ (хүргэлтээр авсан — суурилуулах үед бөглөнө)</div>' : ''}</div>
+            <table><tr><th>Бараа</th><th style="text-align:center;">Тоо</th><th style="text-align:right;">Баталгаа дуусах</th></tr>
+            ${items.map(i => `<tr><td>${e(i.name)}</td><td style="text-align:center;">${e(i.qty)}</td><td style="text-align:right;"><b>${e(until(i))}</b></td></tr>`).join('')}</table>
+            <div class="terms"><b>Баталгааны нөхцөл</b><br>1. Амортизатор 10,000 км, пүрш 12 сарын баталгаатай (аль түрүүлж хүрснээр).<br>2. Баталгаа хүчинтэй байхын тулд энэ хуудсыг хадгална.<br>3. Осол, буруу ашиглалт, зөвшөөрөлгүй задалсан тохиолдолд баталгаа хамаарахгүй.<br>4. Баталгаат солилтыг зөвхөн Every Motors-т хийнэ.</div>
+            <div class="sig"><div>Суурилуулсан: <b>${delivery ? 'Хүргэлт / суурилуулалтгүй' : e((sale.engineers || []).join(', '))}</b><div class="line"></div>Гарын үсэг</div><div>Хүлээн авсан: <b>${e(sale.customer || '')}</b><div class="line"></div>Гарын үсэг</div></div>
+            </body></html>`;
+            const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0;';
+            document.body.appendChild(fr);
+            fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+            setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e2) { } setTimeout(() => fr.remove(), 60000); }, 300);
+        }
+        function reprintWarranty(id) { const s0 = salesData.find(x => x.id === id); if (s0) printWarranty(s0); }
+
         // ===== Төлбөрийн цонх: сонгосон үйлчлүүлэгчийн өмнөх худалдан авалт, баталгаа (касс + Salesforce) =====
         let coHist = null;
         function warrantyOfName(name) {
@@ -3274,6 +3354,7 @@
             if(cart.length === 0) return alert('Сагс хоосон байна!');
             document.getElementById('modalFinalTotal').innerText = document.getElementById('cartTotal').innerText + " ₮";
             toggleCreditOptions();
+            resetInstallUi();
             const wItems = cart.filter(i => i.warrantyKm > 0 || i.warrantyMonths > 0);
             const wn = document.getElementById('modalWarrantyNote');
             wn.style.display = wItems.length ? 'block' : 'none';
@@ -3297,13 +3378,18 @@
             const phone = cleanPhone(document.getElementById('modalCustPhone').value);
             const carNo = cleanCarNo(document.getElementById('modalCarNo').value) || 'Бүртгэлгүй';
             const kmNum = parseInt(document.getElementById('modalKm').value, 10);
-            if (cart.some(i => i.warrantyKm > 0) && !(kmNum > 0)) { document.getElementById('modalKm').focus(); return alert('Баталгаатай бараанд машины одоогийн КМ-ийг заавал бичнэ үү.'); }
+            const needInstall = cart.some(i => !i.service);
+            const installMode = (document.querySelector('input[name="installMode"]:checked') || {}).value || (needInstall ? '' : 'none');
+            const engineers = [...document.querySelectorAll('.eng-pick:checked')].map(x => x.value);
+            if (needInstall && !installMode) return alert('Суурилуулалтыг сонгоно уу: «Манайд суурилуулсан» эсвэл «Хүргэлт / суурилуулалтгүй».');
+            if (installMode === 'installed' && !engineers.length) return alert('Суурилуулсан инженерийг сонгоно уу.');
+            if (installMode !== 'delivery' && cart.some(i => i.warrantyKm > 0) && !(kmNum > 0)) { document.getElementById('modalKm').focus(); return alert('Баталгаатай бараанд машины одоогийн КМ-ийг заавал бичнэ үү.'); }
             const currentKm = kmNum > 0 ? String(kmNum) : 'Бичигдээгүй';
             const carModel = document.getElementById('modalCarModel').value.trim();
             // Баталгаа: зарсан үеийн км + ангиллын баталгааны км
             const saleItems = cart.map(i => {
                 const it = { ...i };
-                if (i.warrantyKm > 0) it.warrantyUntilKm = kmNum + i.warrantyKm;
+                if (i.warrantyKm > 0 && kmNum > 0) it.warrantyUntilKm = kmNum + i.warrantyKm;
                 if (i.warrantyMonths > 0) it.warrantyUntilDate = addMonthsISO(i.warrantyMonths);
                 return it;
             });
@@ -3348,7 +3434,7 @@
             batch.set(saleRef, {
                 invoiceNum: invNum, date: dateStr, timestamp: firebase.firestore.FieldValue.serverTimestamp(),
                 paymentMethod, docType, customer: custName, customerId: customerId || null, phone, carNo,
-                vat: vatIssued, vatAmount: vatIssued ? Math.round(finalTotal / 11) : 0, vatRegNo: vatIssued ? document.getElementById('modalVatRegNo').value.trim() : '', km: currentKm, carModel, lines: saleLineList, notes, items: saleItems,
+                vat: vatIssued, vatAmount: vatIssued ? Math.round(finalTotal / 11) : 0, vatRegNo: vatIssued ? document.getElementById('modalVatRegNo').value.trim() : '', km: currentKm, carModel, lines: saleLineList, install: installMode, engineers: installMode === 'installed' ? engineers : [], notes, items: saleItems,
                 subTotal, discount: discountAmount, total: finalTotal, isCredit, advancePaid, creditRemaining, dueDate,
                 status: isCredit ? (creditRemaining <= 0 ? 'completed' : 'credit_unpaid') : 'completed',
                 soldBy: currentUserEmail
@@ -3376,8 +3462,11 @@
                 if (isCredit) saveCurrentA4AsPdf(saleRef.id, invNum, docType === 'A4_PACKING_LIST');
             }
             document.getElementById('modalCarModel').value = '';
+            const savedSale = { invoiceNum: invNum, date: dateStr, customer: custName, phone, carNo, carModel, km: currentKm, items: saleItems, install: installMode, engineers };
             cart = [];
             renderCart();
+            if (saleItems.some(i => i.warrantyUntilKm || i.warrantyUntilDate || i.warrantyKm > 0))
+                setTimeout(() => { if (confirm('Баталгааны хуудас хэвлэх үү?')) printWarranty(savedSale); }, 900);
         }
 
         function printThermalReceipt(dateStr, custName, carNo, items, subTotal, discountAmount, finalTotal) {
@@ -3985,6 +4074,7 @@
                             ${sale.isCredit && !returned ? (sale.status === 'credit_unpaid' ? `<br><small style="color:var(--warning);">Зээл: ${(sale.creditRemaining || 0).toLocaleString()}₮</small>` : '<br><small style="color:var(--success);">✅ Зээл төлөгдсөн</small>') : ''}</td>
                         <td>
                             <button class="btn-sm btn-primary" onclick="reprintA4Document('${sale.id}')">A4</button>
+                            ${(sale.items || []).some(i => i.warrantyUntilKm || i.warrantyUntilDate || i.warrantyKm > 0) ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" title="Баталгааны хуудас" onclick="reprintWarranty('${sale.id}')">🛡️</button>` : ''}
                             ${attachBtn('sale', sale.id)}
                             ${currentUserRole === 'admin' && !returned ? `<button class="btn-danger btn-sm" onclick="openReturnModal('${sale.id}')"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
                             ${currentUserRole === 'admin' && returned ? `<button class="btn-danger btn-sm" title="Буцаагдсан борлуулалтыг бүрмөсөн устгах" onclick="deleteReturnedSales(['${sale.id}'])"><i class="fa-solid fa-trash"></i></button>` : ''}
