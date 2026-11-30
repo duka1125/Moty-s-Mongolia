@@ -1378,12 +1378,13 @@
                 <input type="text" id="modalCustomerSearch" placeholder="🔍 Бичээд сонгоно уу" autocomplete="off" oninput="renderCheckoutCustomerSearch()">
                 <div id="modalCustomerResults" class="cust-results"></div>
                 <div id="modalCustomerPicked" class="cust-picked" style="display:none;"></div>
+                <div id="modalCustHistory" style="display:none; margin-top:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); font-size:0.82rem; line-height:1.5;"></div>
             </div>
             <div class="form-group"><label>Нэр:</label><input type="text" id="modalCustName" placeholder="Энгийн үйлчлүүлэгч" oninput="onCheckoutCustomerFieldEdit()"></div>
             <div class="form-group"><label>Утас:</label><input type="tel" id="modalCustPhone" oninput="onCheckoutCustomerFieldEdit()"></div>
             <div class="flex-grid">
                 <div class="form-group"><label>Машины №:</label><input type="text" id="modalCarNo" oninput="onCheckoutCustomerFieldEdit()"></div>
-                <div class="form-group"><label>КМ:</label><input type="number" id="modalKm" min="0"></div>
+                <div class="form-group"><label>КМ:</label><input type="number" id="modalKm" min="0" oninput="renderCheckoutHistory()"></div>
             </div>
             <div class="form-group"><label>Машины загвар:</label><input type="text" id="modalCarModel" placeholder="Жишээ: Harrier MHU38" maxlength="60"></div>
             <div id="modalWarrantyNote" style="display:none; font-size:0.82rem; color:var(--warning); margin:-4px 0 10px;"></div>
@@ -3069,7 +3070,69 @@
             picked.innerHTML = `<span>✅ <strong>${esc(c.name || '—')}</strong> — ${esc(c.carNo || '—')} · ${esc(c.phone || '—')}${c.registered ? '' : ' <small style="color:var(--warning);">(бүртгэлгүй)</small>'}</span><button type="button" title="Цуцлах" onclick="clearCheckoutCustomer()">✕</button>`;
             picked.style.display = 'flex';
             updateSaveCustomerOption();
+            loadCheckoutHistory(c);
             document.getElementById('modalKm').focus();
+        }
+        // ===== Төлбөрийн цонх: сонгосон үйлчлүүлэгчийн өмнөх худалдан авалт, баталгаа (касс + Salesforce) =====
+        let coHist = null;
+        function warrantyOfName(name) {
+            const p = inventory.find(x => normKey(x.name) === normKey(name));
+            return p ? { km: warrantyKmOf(p), months: warrantyMonthsOf(p) } : { km: 0, months: 0 };
+        }
+        async function loadCheckoutHistory(c) {
+            const box = document.getElementById('modalCustHistory');
+            const token = (loadCheckoutHistory.t = (loadCheckoutHistory.t || 0) + 1);
+            coHist = { c, list: [], loading: true }; renderCheckoutHistory();
+            const list = customerSales(c).filter(x => !x.opening && x.status !== 'returned').map(x => {
+                const d = saleDate(x);
+                return { date: d ? localISODate(d) : String(x.date || '').slice(0, 10), km: Number(x.km) || 0, items: (x.items || []).map(i => ({ n: i.name, q: i.qty, untilKm: i.warrantyUntilKm, untilDate: i.warrantyUntilDate })), src: 'касс' };
+            });
+            try {
+                const qs = [], pk = sfPlateKey(c.carNo), ph = String(c.phone || '').replace(/\D/g, '').slice(-8);
+                if (pk) qs.push(db.collection('sfSales').where('plateKey', '==', pk).get());
+                if (ph.length === 8) qs.push(db.collection('sfSales').where('phone', '==', ph).get());
+                if (c.type === 'Байгууллага' && c.name) qs.push(db.collection('sfSales').where('partner', '==', c.name).get());
+                const map = new Map(); (await Promise.all(qs)).forEach(sn => sn.forEach(d => map.set(d.id, d.data())));
+                // Salesforce-ийн «Одометр» нь үйлчлүүлэгчийн хамгийн сүүлийн км (борлуулалт бүрийнх биш) — зөвхөн хамгийн сүүлийн борлуулалтад итгэнэ
+                const lastSf = [...map.values()].filter(x => x.status !== 'returned').map(x => x.date).sort().pop();
+                map.forEach(x => {
+                    if (x.status === 'returned') return;
+                    if (x.date !== lastSf) x = { ...x, km: 0 };
+                    list.push({ date: x.date, km: Number(x.km) || 0, items: (x.items || []).map(i => {
+                        const w = warrantyOfName(i.n), it = { n: i.n, q: i.q };
+                        if (w.km && x.km) it.untilKm = Number(x.km) + w.km;
+                        if (w.months) { const d = new Date(x.date + 'T00:00:00'); d.setMonth(d.getMonth() + w.months); it.untilDate = localISODate(d); }
+                        return it;
+                    }), src: 'Salesforce', warranty: x.status === 'warranty' });
+                });
+            } catch (e) { /* Salesforce түүх уншигдаагүй */ }
+            if (token !== loadCheckoutHistory.t) return;
+            list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+            coHist = { c, list, loading: false }; renderCheckoutHistory();
+        }
+        function renderCheckoutHistory() {
+            const box = document.getElementById('modalCustHistory'); if (!box) return;
+            if (!coHist || document.getElementById('modalCustomerPicked').style.display === 'none') { box.style.display = 'none'; return; }
+            box.style.display = 'block';
+            if (coHist.loading) { box.innerHTML = '🧾 Өмнөх худалдан авалтыг ачаалж байна...'; return; }
+            const L = coHist.list;
+            if (!L.length) { box.innerHTML = '🧾 Өмнө худалдан авалт хийгээгүй (шинэ үйлчлүүлэгч).'; return; }
+            const nowKm = parseInt(document.getElementById('modalKm').value, 10) || 0, today = localISODate(new Date());
+            const short = it => it.slice(0, 4).map(i => `${esc(i.n)}${Number(i.q) > 1 ? ' ×' + esc(i.q) : ''}`).join(', ') + (it.length > 4 ? ` <span style="color:var(--text-muted);">+${it.length - 4} бусад</span>` : '');
+            let h = `🧾 <b>${L.length} удаа</b> худалдан авсан · сүүлд <b>${esc(L[0].date)}</b>`;
+            h += L.slice(0, 3).map(x => `<div style="margin-top:4px;">• ${esc(x.date)} — ${short(x.items) || '—'}${x.km ? ` <span style="color:var(--text-muted);">(${x.km.toLocaleString()} км)</span>` : ''}${x.warranty ? ' <span style="color:var(--warning);">[баталгаат солилт]</span>' : ''}</div>`).join('');
+            const wm = new Map(), old = localISODate(new Date(Date.now() - 3 * 365 * 864e5));
+            L.forEach(x => x.items.forEach(i => {
+                if (!i.untilKm && !i.untilDate) return;
+                if (i.untilDate && today > i.untilDate) return;          // хугацаа дууссан
+                if (!i.untilDate && x.date < old) return;                 // 3-аас дээш жилийн өмнөх
+                const k = normKey(i.n) + '|' + (i.untilKm || '') + '|' + (i.untilDate || '');
+                const w = wm.get(k) || { n: i.n, untilKm: i.untilKm, untilDate: i.untilDate, date: x.date, q: 0 };
+                w.q += Number(i.q) || 1; wm.set(k, w);
+            }));
+            const ws = [...wm.values()].map(w => ({ ...w, ok: !w.untilKm || !nowKm || nowKm <= w.untilKm })).sort((a, b) => (b.ok - a.ok) || String(b.date).localeCompare(String(a.date)));
+            if (ws.length) h += `<div style="margin-top:8px; padding-top:6px; border-top:1px dashed var(--border);"><b>Баталгаа:</b>${ws.slice(0, 8).map(w => `<div>🛡️ ${esc(w.n)}${w.q > 1 ? ' ×' + w.q : ''} — ${w.untilKm ? w.untilKm.toLocaleString() + ' км' : ''}${w.untilKm && w.untilDate ? ' / ' : ''}${w.untilDate ? esc(w.untilDate) : ''} хүртэл${nowKm && w.untilKm ? (w.ok ? ` <b style="color:var(--success);">✓ хүчинтэй (${(w.untilKm - nowKm).toLocaleString()} км үлдсэн)</b>` : ' <b style="color:#ef4444;">✗ км хэтэрсэн</b>') : (w.untilDate && !w.untilKm ? ' <b style="color:var(--success);">✓ хүчинтэй</b>' : '')}</div>`).join('')}${ws.length > 8 ? `<div style="color:var(--text-muted);">+${ws.length - 8} бусад</div>` : ''}${!nowKm && ws.some(w => w.untilKm) ? '<div style="color:var(--text-muted);">КМ оруулбал км-ийн баталгаа хүчинтэй эсэхийг харуулна.</div>' : ''}</div>`;
+            box.innerHTML = h;
         }
 
         function useCheckoutSearchAsNew() {
@@ -3089,6 +3152,7 @@
             ['modalCustName', 'modalCustPhone', 'modalCarNo', 'modalKm', 'modalCustomerSearch'].forEach(id => document.getElementById(id).value = '');
             document.getElementById('modalCustomerPicked').style.display = 'none';
             document.getElementById('modalCustomerResults').innerHTML = '';
+            coHist = null; renderCheckoutHistory();
             updateSaveCustomerOption();
         }
 
@@ -3564,7 +3628,7 @@
             const its = (x.items || []).map(i => `${esc(i.n)} × ${esc(i.q)}`).join('<br>') || '—';
             return `<tr><td style="white-space:nowrap;">${esc(x.date)}<br><small style="color:var(--text-muted);">${esc(x.inv)}</small></td>
                 ${showCust ? `<td style="cursor:pointer;" title="Энэ үйлчлүүлэгчийн бүх түүх" onclick="openSfCustomer('${esc(sfCandId(x))}')"><strong>${esc(x.partner || x.customer || '—')}</strong>${x.phone ? `<br>📞 ${esc(x.phone)}` : (x.partner ? '' : '<br><small style="color:var(--warning);">📞 утас бүртгэлгүй</small>')}<br><small style="color:var(--text-muted);">${esc(x.plate || '')} ${esc(x.carModel || '')}</small></td>` : ''}
-                <td style="font-size:0.82rem;">${its}${x.km ? `<br><small style="color:var(--text-muted);">КМ: ${Number(x.km).toLocaleString()}</small>` : ''}${x.notes ? `<div style="margin-top:4px; padding:4px 8px; border-left:3px solid var(--warning); background:rgba(255,193,7,0.08); white-space:pre-wrap;">📝 ${esc(x.notes)}</div>` : ''}</td>
+                <td style="font-size:0.82rem;">${its}${x.km ? `<br><small style="color:var(--text-muted);" title="Salesforce дээр үйлчлүүлэгчийн хамгийн сүүлд бүртгэгдсэн км">КМ*: ${Number(x.km).toLocaleString()}</small>` : ''}${x.notes ? `<div style="margin-top:4px; padding:4px 8px; border-left:3px solid var(--warning); background:rgba(255,193,7,0.08); white-space:pre-wrap;">📝 ${esc(x.notes)}</div>` : ''}</td>
                 ${showCust ? '' : `<td><small>${st}</small></td>`}
                 <td style="text-align:right; white-space:nowrap;">${fmtMoney(x.total || 0)}${showCust ? `<br><small style="color:var(--text-muted);">${st}</small>` : ''}</td></tr>`;
         }
