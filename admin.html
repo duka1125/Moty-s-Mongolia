@@ -3564,7 +3564,7 @@
             const its = (x.items || []).map(i => `${esc(i.n)} × ${esc(i.q)}`).join('<br>') || '—';
             return `<tr><td style="white-space:nowrap;">${esc(x.date)}<br><small style="color:var(--text-muted);">${esc(x.inv)}</small></td>
                 ${showCust ? `<td style="cursor:pointer;" title="Энэ үйлчлүүлэгчийн бүх түүх" onclick="openSfCustomer('${esc(sfCandId(x))}')"><strong>${esc(x.partner || x.customer || '—')}</strong>${x.phone ? `<br>📞 ${esc(x.phone)}` : (x.partner ? '' : '<br><small style="color:var(--warning);">📞 утас бүртгэлгүй</small>')}<br><small style="color:var(--text-muted);">${esc(x.plate || '')} ${esc(x.carModel || '')}</small></td>` : ''}
-                <td style="font-size:0.82rem;">${its}${x.km ? `<br><small style="color:var(--text-muted);">КМ: ${Number(x.km).toLocaleString()}</small>` : ''}</td>
+                <td style="font-size:0.82rem;">${its}${x.km ? `<br><small style="color:var(--text-muted);">КМ: ${Number(x.km).toLocaleString()}</small>` : ''}${x.notes ? `<div style="margin-top:4px; padding:4px 8px; border-left:3px solid var(--warning); background:rgba(255,193,7,0.08); white-space:pre-wrap;">📝 ${esc(x.notes)}</div>` : ''}</td>
                 ${showCust ? '' : `<td><small>${st}</small></td>`}
                 <td style="text-align:right; white-space:nowrap;">${fmtMoney(x.total || 0)}${showCust ? `<br><small style="color:var(--text-muted);">${st}</small>` : ''}</td></tr>`;
         }
