@@ -867,13 +867,14 @@
                     <div class="form-group"><label>Марк / Загвар</label><input type="text" id="newCarName" required placeholder="Toyota Camry"></div>
                     <div class="form-group"><label>Хөдөлгүүр</label><input type="text" id="newCarEngine" required placeholder="2500 AXVH70"></div>
                     <div class="form-group"><label>Тосны хэмжээ (л)</label><input type="number" step="0.1" id="newCarCap" required placeholder="4.5"></div>
+                    <div class="form-group"><label>Үйлдвэрийн заасан тос</label><input type="text" id="newCarOil" placeholder="0W-20 (олон бол: 0W-20, 5W-30)" maxlength="40"></div>
                 </div>
                 <button type="submit" class="btn-brand" style="width:100%; margin-top:4px;">Машин нэмэх</button>
             </form>
             <h3 style="font-size:0.9rem; margin-bottom:6px;">Бүртгэлтэй машин жагсаалт</h3>
             <div style="max-height:220px; overflow-y:auto;">
                 <table>
-                    <thead><tr><th>Машин</th><th>Хөдөлгүүр</th><th>Литр</th><th style="width:60px;"></th></tr></thead>
+                    <thead><tr><th>Машин</th><th>Хөдөлгүүр</th><th>Литр</th><th>Заасан тос</th><th style="width:60px;"></th></tr></thead>
                     <tbody id="carDbTableList"></tbody>
                 </table>
             </div>
@@ -1967,8 +1968,10 @@
                 await db.collection("carsDb").add({
                     name: document.getElementById('newCarName').value.trim(),
                     engine: document.getElementById('newCarEngine').value.trim(),
-                    capacity: parseFloat(document.getElementById('newCarCap').value) || 4.0
+                    capacity: parseFloat(document.getElementById('newCarCap').value) || 4.0,
+                    oil: normVisc(document.getElementById('newCarOil').value)
                 });
+                document.getElementById('newCarOil').value = '';
                 document.getElementById('newCarName').value = '';
                 document.getElementById('newCarEngine').value = '';
                 document.getElementById('newCarCap').value = '';
@@ -1983,8 +1986,15 @@
             if (!list) return;
             list.innerHTML = '';
             carsDb.forEach(c => {
-                list.innerHTML += `<tr><td>${esc(c.name)}</td><td>${esc(c.engine)}</td><td>${c.capacity} л</td><td><button class="btn-danger btn-sm" onclick="deleteCarFromDb('${c.id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+                list.innerHTML += `<tr><td>${esc(c.name)}</td><td>${esc(c.engine)}</td><td>${c.capacity} л</td><td><input type="text" value="${esc(c.oil || '')}" placeholder="0W-20" maxlength="40" style="width:110px; padding:4px 6px; font-size:0.8rem; ${c.oil ? '' : 'border-color:var(--warning);'}" title="Үйлдвэрийн заасан тос. Өөрчлөөд Enter дарна." onchange="updateCarOil('${c.id}', this.value)"></td><td><button class="btn-danger btn-sm" onclick="deleteCarFromDb('${c.id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`;
             });
+        }
+        // "0w20 / 5w-30" → "0W-20, 5W-30"
+        function normVisc(v) { return (String(v || '').toUpperCase().match(/\d{1,2}\s*W\s*-?\s*\d{2}/g) || []).map(x => x.replace(/[\s-]/g, '').replace('W', 'W-')).filter((x, i, a) => a.indexOf(x) === i).join(', '); }
+        async function updateCarOil(id, v) {
+            const val = normVisc(v);
+            if (String(v).trim() && !val) return alert('Жишээ нь 0W-20 эсвэл 5W-30 гэж бичнэ үү.');
+            try { await db.collection('carsDb').doc(id).update({ oil: val }); } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
         }
         async function deleteCarFromDb(id) { if (confirm('Устгах уу?')) await db.collection("carsDb").doc(id).delete(); }
 

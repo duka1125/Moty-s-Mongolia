@@ -73,6 +73,12 @@
         .hero-sale { display: inline-block; margin-bottom: 10px; padding: 7px 12px; border-radius: 999px; border: 0; background: #E11D2A; color: #fff; font-size: 13px; line-height: 1.3; text-align: left; box-shadow: 0 4px 16px rgba(225,29,42,0.45); }
         .hero-sale b { font-weight: 600; }
         .oil-hint { margin-top: 10px; font-size: 13px; color: #FCA5A5; }
+        .oil .fit { position: absolute; top: 6px; right: 6px; font-size: 10px; background: #16A34A; color: #fff; border-radius: 999px; padding: 2px 7px; }
+        .oil.dim { opacity: 0.55; }
+        .oil.dim.sel { opacity: 1; }
+        .oil-rec { margin: -2px 0 10px; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,0.85); padding: 10px 12px; border-radius: 14px; }
+        .oil-rec b { color: #86EFAC; }
+        .oil-rec.warn b { color: #FCD34D; }
         .oils.need { animation: needPick 0.6s ease 2; border-radius: 22px; }
         @keyframes needPick { 50% { box-shadow: 0 0 0 2px #FCA5A5; } }
         @media (prefers-reduced-motion: reduce) { .oils.need { animation: none; box-shadow: 0 0 0 2px #FCA5A5; } }
@@ -184,6 +190,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
                     <span class="h-sec">Тос сонгох</span><span class="muted" style="font-size:13px;" id="oilCount"></span>
                 </div>
+                <div class="g oil-rec hidden" id="oilRec" role="status" aria-live="polite"></div>
                 <div class="oils" id="oilCards" role="radiogroup" aria-label="Тос сонгох"></div>
                 <div class="oil-hint hidden" id="oilHint" role="alert">Цаг захиалахын өмнө тосоо сонгоно уу.</div>
             </div>
@@ -401,6 +408,30 @@
     function unitPrice(o) { return saleOn(o) ? o.salePrice : o.price; }
     function currentOil() { return oilsList[oilIdx]; }
     function currentCar() { return carsDb[$('carSelect').value]; }
+    // Зуурамтгай чанар: "0W-20", "0w20", "M100 (0W20)" → "0W20"
+    function viscKeys(str) { return (String(str || '').toUpperCase().match(/\d{1,2}\s*W\s*-?\s*\d{2}/g) || []).map(v => v.replace(/[\s-]/g, '')); }
+    function viscLabel(k) { return k.replace('W', 'W-'); }
+    function carRec(car) { return car ? viscKeys(car.oil) : []; }
+    function oilFits(o, rec) { const k = viscKeys(o && o.name); return rec.length > 0 && k.some(x => rec.includes(x)); }
+    function renderOilRec() {
+        const el = $('oilRec'), car = currentCar(), rec = carRec(car);
+        if (!car) { el.classList.add('hidden'); return; }
+        el.classList.remove('hidden', 'warn');
+        if (!rec.length) {
+            el.innerHTML = '💡 Таны машины үйлдвэрийн заалтыг <b>хөдөлгүүрийн тосны таг</b> эсвэл <b>гарын авлагаас</b> харна уу (жишээ нь 0W-20). Эргэлзвэл утсаар зөвлөгөө аваарай.';
+            return;
+        }
+        const fit = oilsList.filter(o => oilFits(o, rec));
+        const recTxt = rec.map(viscLabel).join(' эсвэл ');
+        if (!fit.length) { el.innerHTML = `💡 Үйлдвэрийн заалтаар <b>${esc(recTxt)}</b> тос зөвлөдөг. Тохирох тосыг утсаар лавлана уу.`; return; }
+        const cur = currentOil();
+        if (cur && !oilFits(cur, rec)) {
+            el.classList.add('warn');
+            el.innerHTML = `⚠️ Таны машинд үйлдвэрийн заалтаар <b>${esc(recTxt)}</b> тос зөвлөдөг. Та өөр тос сонгосон байна — эргэлзвэл ✓ тэмдэгтэйг сонгоорой.`;
+            return;
+        }
+        el.innerHTML = `✓ Таны машинд үйлдвэрийн заалтаар <b>${esc(recTxt)}</b> тос тохирно — <b>${fit.map(o => esc(oilTitle(o))).join(', ')}</b>.`;
+    }
 
     db.collection("carsDb").get().then(snap => {
         carsDb = snap.docs.map(d => d.data()).filter(c => c && c.name).sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -426,16 +457,17 @@
             $('carLabel').textContent = 'Машинаа сонгоно уу';
             $('carCap').textContent = '';
         }
-        calc();
+        renderOils();
     }
 
     function renderOils() {
         if (oilIdx >= oilsList.length) oilIdx = -1;
         $('oilCount').textContent = oilsList.length + ' төрөл';
+        const rec = carRec(currentCar());
         $('oilCards').innerHTML = oilsList.map((o, i) => {
-            const on = saleOn(o);
-            return `<button type="button" role="radio" aria-checked="${i === oilIdx}" class="oil ${i === oilIdx ? 'sel' : 'g'}" onclick="pickOil(${i})">
-                <span class="pic">${on ? '<span class="tag">−' + salePct(o) + '%</span>' : ''}<img src="${esc(oilImage(o))}" alt="${esc(oilTitle(o))}" loading="lazy"></span>
+            const on = saleOn(o), fits = oilFits(o, rec), dim = rec.length > 0 && !fits && oilsList.some(x => oilFits(x, rec));
+            return `<button type="button" role="radio" aria-checked="${i === oilIdx}" class="oil ${i === oilIdx ? 'sel' : 'g'}${dim ? ' dim' : ''}" onclick="pickOil(${i})"${fits ? ' aria-description="Танай машинд тохирно"' : ''}>
+                <span class="pic">${on ? '<span class="tag">−' + salePct(o) + '%</span>' : ''}${fits ? '<span class="fit">✓ Тохирно</span>' : ''}<img src="${esc(oilImage(o))}" alt="${esc(oilTitle(o))}" loading="lazy"></span>
                 <span><span class="nm">${esc(oilTitle(o))}</span><span class="pr">${fmt(unitPrice(o))}₮/л${on ? '<span class="old">' + fmt(o.price) + '</span>' : ''}</span></span>
             </button>`;
         }).join('');
@@ -451,6 +483,7 @@
         }
         hs.classList.toggle('hidden', !sales.length);
         $('filterLabel').textContent = '+' + fmt(filterPrice) + '₮';
+        renderOilRec();
         calc();
     }
     function pickOil(i) { if (oilsList[i]) track('oil_selected', { oil: oilTitle(oilsList[i]) }); oilIdx = i; $('oilHint').classList.add('hidden'); $('oilCards').classList.remove('need'); renderOils(); }
