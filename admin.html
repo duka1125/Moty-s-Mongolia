@@ -728,6 +728,15 @@
                     </table>
                 </div>
             </div>
+            <div class="card admin-only" data-page="reports" style="display:none;">
+                <div class="card-header"><h2>📜 Salesforce түүх</h2><span id="sfStatsLine" style="font-size:0.8rem; color:var(--text-muted);"></span></div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                    <input type="month" id="sfMonth" min="2023-09" max="2026-11" onchange="loadSfMonth()" style="width:auto; padding:6px 8px;">
+                    <input type="text" id="sfFilter" placeholder="🔍 Нэр, улсын дугаар, бараа" oninput="renderSfMonth()" style="flex:1 1 160px; padding:6px 8px;">
+                </div>
+                <div id="sfMonthSum" style="font-weight:700; color:var(--success); margin-bottom:6px;"></div>
+                <div style="max-height:320px; overflow-y:auto;"><table><thead><tr><th>Огноо / №</th><th>Үйлчлүүлэгч / Машин</th><th>Бараа</th><th style="text-align:right;">Дүн</th></tr></thead><tbody id="sfMonthList"></tbody></table></div>
+            </div>
         </div>
     </div>
     </div><!-- /main-area -->
@@ -1090,6 +1099,8 @@
                     <tbody id="cpHistory"></tbody>
                 </table>
             </div>
+            <label style="font-weight:700; margin-top:14px; display:block;">📜 Salesforce түүх (2023–2026/11)</label>
+            <div id="cpSfHistory" class="scroll-box" style="max-height:35vh; font-size:0.85rem; color:var(--text-muted);">—</div>
         </div>
     </div>
 
@@ -1148,6 +1159,9 @@
             <hr style="margin: 14px 0; border: none; border-top: 1px solid var(--border);">
             <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); width:100%;" onclick="importSalesforceCatalog()">⬇ Salesforce-оос амортизаторын бараа, гаражуудыг оруулах</button>
             <small style="display:block; color:var(--text-muted); margin-top:6px;">Нэг удаа хийнэ. Аль хэдийн байгаа нэртэй бараа, харилцагчийг давхар оруулахгүй. Үлдэгдэл 0 — тооллогоор оруулна.</small>
+            <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); width:100%; margin-top:10px;" onclick="document.getElementById('sfHistFile').click()">⬇ Salesforce борлуулалтын түүх оруулах (.json файл)</button>
+            <input type="file" id="sfHistFile" accept=".json,application/json" style="display:none;" onchange="importSfHistory(this.files[0]); this.value='';">
+            <div id="sfHistProgress" style="font-size:0.8rem; color:var(--text-muted); margin-top:4px;"></div>
             <button class="btn-sm" style="background:var(--input-bg); color:var(--warning); border:1px solid var(--warning); width:100%; margin-top:10px;" onclick="importGarageOpeningBalances()">⬇ Гаражуудын эхний авлагыг оруулах (Drive «Report», шалгаагүй)</button>
         </div>
     </div>
@@ -2932,6 +2946,7 @@
             const c = findCandidate(id);
             if (!c) return;
             profileCandidate = c;
+            loadSfHistory(c);
             document.getElementById('cpTitle').textContent = c.registered ? (c.name || 'ХАРИЛЦАГЧ') : (c.name || 'ҮЙЛЧЛҮҮЛЭГЧ') + ' (бүртгэлгүй)';
             document.getElementById('cpType').value = c.type || 'Хувь хүн';
             document.getElementById('cpName').value = c.name || '';
@@ -3493,6 +3508,86 @@
                 alert(`Орлоо: ${plan.length} гараж, ${total.toLocaleString()}₮. «Зээл» хэсэгт «Шалгаагүй» гэж харагдана.`);
             } catch (e) { alert('Алдаа: ' + e.message); }
         }
+        // ===== SALESFORCE ТҮҮХ: тусдаа sfSales цуглуулга — касс ачаалахад уншигдахгүй, хэрэгтэй үед л татна =====
+        async function importSfHistory(file) {
+            if (currentUserRole !== 'admin' || !file) return;
+            const prog = document.getElementById('sfHistProgress');
+            let data;
+            try { data = JSON.parse(await file.text()); } catch (e) { return alert('Файл уншигдсангүй: ' + e.message); }
+            if (!data || data.source !== 'salesforce' || !Array.isArray(data.sales)) return alert('Энэ Salesforce түүхийн файл биш байна.');
+            if (!confirm(`Salesforce түүх (${data.exportedAt}): ${data.sales.length.toLocaleString()} борлуулалт оруулах уу?\nДахин оруулбал давхардахгүй, шинэчлэгдэнэ.`)) return;
+            try {
+                for (let i = 0; i < data.sales.length; i += 400) {
+                    const b = db.batch();
+                    data.sales.slice(i, i + 400).forEach(x => b.set(db.collection('sfSales').doc(String(x.inv).replace(/\//g, '-')), { ...x, source: 'salesforce' }));
+                    await b.commit();
+                    prog.textContent = `Оруулж байна: ${Math.min(i + 400, data.sales.length).toLocaleString()} / ${data.sales.length.toLocaleString()}`;
+                }
+                await db.collection('sfStats').doc('summary').set({ count: data.sales.length, months: data.months || {}, exportedAt: data.exportedAt, importedAt: firebase.firestore.FieldValue.serverTimestamp(), importedBy: currentUserEmail });
+                logAudit('sf_history_import', `Salesforce түүх: ${data.sales.length} борлуулалт (${data.exportedAt})`);
+                prog.textContent = `✅ ${data.sales.length.toLocaleString()} борлуулалт орлоо.`;
+                sfStats = null; loadSfStats();
+            } catch (e) { prog.textContent = ''; alert('Алдаа: ' + e.message + '\n\nFirestore-ийн дүрэмд sfSales нэмэгдсэн эсэхийг шалгана уу.'); }
+        }
+        const sfPlateKey = v => String(v || '').toUpperCase().replace(/[\s\-\.]/g, '');
+        function sfRow(x, showCust) {
+            const st = { returned: '↩ Буцаагдсан', warranty: '🛡️ Сольсон', credit: '💳 Зээл' }[x.status] || esc(x.payment || '');
+            const its = (x.items || []).map(i => `${esc(i.n)} × ${esc(i.q)}`).join('<br>') || '—';
+            return `<tr><td style="white-space:nowrap;">${esc(x.date)}<br><small style="color:var(--text-muted);">${esc(x.inv)}</small></td>
+                ${showCust ? `<td>${esc(x.partner || x.customer || '—')}<br><small style="color:var(--text-muted);">${esc(x.plate || '')} ${esc(x.carModel || '')}</small></td>` : ''}
+                <td style="font-size:0.82rem;">${its}${x.km ? `<br><small style="color:var(--text-muted);">КМ: ${Number(x.km).toLocaleString()}</small>` : ''}</td>
+                ${showCust ? '' : `<td><small>${st}</small></td>`}
+                <td style="text-align:right; white-space:nowrap;">${fmtMoney(x.total || 0)}${showCust ? `<br><small style="color:var(--text-muted);">${st}</small>` : ''}</td></tr>`;
+        }
+        async function loadSfHistory(c) {
+            const box = document.getElementById('cpSfHistory'); if (!box) return;
+            box.innerHTML = 'Ачаалж байна...';
+            const token = (loadSfHistory.t = (loadSfHistory.t || 0) + 1);
+            try {
+                const qs = [];
+                const pk = sfPlateKey(c.carNo);
+                if (pk) qs.push(db.collection('sfSales').where('plateKey', '==', pk).get());
+                if (c.name) qs.push(db.collection('sfSales').where('partner', '==', c.name).get());
+                if (c.name && !pk) qs.push(db.collection('sfSales').where('customer', '==', c.name).limit(50).get());
+                const snaps = await Promise.all(qs);
+                if (token !== loadSfHistory.t) return;
+                const map = new Map(); snaps.forEach(sn => sn.forEach(d => map.set(d.id, d.data())));
+                const list = [...map.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+                if (!list.length) { box.innerHTML = 'Salesforce-д бүртгэл олдсонгүй.'; return; }
+                const sum = list.filter(x => x.status !== 'returned' && x.status !== 'warranty').reduce((a, x) => a + (x.total || 0), 0);
+                box.innerHTML = `<div style="margin:4px 0 6px; color:var(--text-main);">${list.length} удаа · ${fmtMoney(sum)}${!pk && !list.some(x => x.partner) ? ' <small style="color:var(--warning);">(улсын дугааргүй тул нэрээр хайв — өөр хүнийх орсон байж магадгүй)</small>' : ''}</div>
+                    <table><thead><tr><th>Огноо</th><th>Бараа</th><th>Төлбөр</th><th style="text-align:right;">Дүн</th></tr></thead><tbody>${list.map(x => sfRow(x, false)).join('')}</tbody></table>`;
+            } catch (e) { box.innerHTML = 'Salesforce түүх уншигдсангүй.'; }
+        }
+        let sfStats = null, sfMonthData = [];
+        async function loadSfStats() {
+            if (currentUserRole !== 'admin') return;
+            try {
+                const d = await db.collection('sfStats').doc('summary').get();
+                sfStats = d.exists ? d.data() : null;
+                const line = document.getElementById('sfStatsLine');
+                if (line) line.textContent = sfStats ? `${Number(sfStats.count || 0).toLocaleString()} борлуулалт · ${sfStats.exportedAt}` : 'Оруулаагүй байна';
+                const m = document.getElementById('sfMonth');
+                if (m && !m.value && sfStats) { const ks = Object.keys(sfStats.months || {}).sort(); m.value = ks[ks.length - 1] || '2026-11'; loadSfMonth(); }
+            } catch (e) {}
+        }
+        async function loadSfMonth() {
+            const m = document.getElementById('sfMonth').value; if (!m) return;
+            const [y, mo] = m.split('-').map(Number), next = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+            document.getElementById('sfMonthList').innerHTML = '<tr><td colspan="4">Ачаалж байна...</td></tr>';
+            try {
+                const sn = await db.collection('sfSales').where('date', '>=', m + '-01').where('date', '<', next + '-01').orderBy('date', 'desc').get();
+                sfMonthData = sn.docs.map(d => d.data()); renderSfMonth();
+            } catch (e) { document.getElementById('sfMonthList').innerHTML = '<tr><td colspan="4">Уншигдсангүй.</td></tr>'; }
+        }
+        function renderSfMonth() {
+            const q = sfPlateKey(document.getElementById('sfFilter').value).toLowerCase();
+            const list = sfMonthData.filter(x => !q || sfPlateKey([x.customer, x.partner, x.plate, x.carModel, x.inv, ...(x.items || []).map(i => i.n)].join(' ')).toLowerCase().includes(q));
+            const rev = list.reduce((a, x) => a + (x.revenue || 0), 0);
+            document.getElementById('sfMonthSum').textContent = `${list.length} борлуулалт · Орлого ${fmtMoney(rev)}`;
+            document.getElementById('sfMonthList').innerHTML = list.map(x => sfRow(x, true)).join('') || '<tr><td colspan="4">Борлуулалт алга.</td></tr>';
+        }
+
         async function deleteOpeningReceivable(id) {
             const s0 = salesData.find(x => x.id === id);
             if (currentUserRole !== 'admin' || !s0 || !s0.opening) return;
@@ -4716,6 +4811,7 @@
             document.querySelectorAll('.sb-item[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === page));
             document.getElementById('pageTitle').textContent = PAGE_TITLES[page];
             if (page === 'dashboard') renderDashboard();
+            if (page === 'reports' && currentUserRole === 'admin' && !sfStats) loadSfStats();
             window.scrollTo(0, 0);
         }
 
