@@ -260,6 +260,7 @@
         .rc-badge.received, .rc-badge.closed { color: var(--success); border-color: var(--success); }
         .rc-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
         .rc-row input { width: 110px; font-size: 16px; text-align: right; }
+        .rc-row input.miss { border-color: #ef4444 !important; box-shadow: 0 0 0 2px rgba(239,68,68,0.35); }
         .rc-err { color: var(--moty-red); font-size: 0.85rem; min-height: 1.2em; margin-top: 8px; }
         .rc-h3 { font-size: 0.95rem; margin: 14px 0 8px; }
         .rc-diff-neg { color: var(--moty-red); font-weight: 600; } .rc-diff-pos { color: var(--warning); font-weight: 600; } .rc-diff-ok { color: var(--success); }
@@ -4610,12 +4611,20 @@
         async function submitCount() {
             if (!cntCtx) return;
             const err = m => { document.getElementById('cntErr').textContent = m; };
-            const counted = {};
-            for (const [i, it] of cntCtx.items.entries()) {
-                const raw = document.getElementById(`cntQ_${i}`).value.trim();
-                const n = rcInt(raw);
-                if (raw === '' || n === null) return err(`«${rcName(it.productId, it.name)}»-ийн тоог бүхэл тоогоор бичнэ үү (байхгүй бол 0).`);
-                counted[it.productId] = n;
+            const counted = {}, blank = [], bad = [];
+            cntCtx.items.forEach((it, i) => {
+                const el = document.getElementById(`cntQ_${i}`), raw = el.value.trim(), n = rcInt(raw);
+                el.classList.remove('miss');
+                if (raw === '') { blank.push(i); el.classList.add('miss'); }
+                else if (n === null) { bad.push(i); el.classList.add('miss'); }
+                else counted[it.productId] = n;
+            });
+            const jump = i => { const el = document.getElementById(`cntQ_${i}`); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus(); };
+            if (bad.length) { jump(bad[0]); return err(`${bad.length} барааны тоо буруу байна (бүхэл тоо бичнэ). Улаанаар тэмдэглэсэн.`); }
+            if (blank.length) {
+                const names = blank.slice(0, 3).map(i => '«' + rcName(cntCtx.items[i].productId, cntCtx.items[i].name) + '»').join(', ') + (blank.length > 3 ? ` болон бусад ${blank.length - 3}` : '');
+                if (!confirm(`${blank.length} бараа тоологдоогүй байна: ${names}.\n\nЭдгээр нь агуулахад огт байхгүй бол «OK» дарж 0 гэж тооцно.\nТоолох бол «Cancel» дарж улаан нүднүүдийг бөглөнө.`)) { jump(blank[0]); return err(`${blank.length} бараа тоологдоогүй — улаанаар тэмдэглэсэн.`); }
+                blank.forEach(i => { counted[cntCtx.items[i].productId] = 0; document.getElementById(`cntQ_${i}`).value = 0; });
             }
             const photo = document.getElementById('cntPhoto').files[0];
             if (cntCtx.kind === 'pl' && !photo) return err('Хүлээн авсан барааны зураг эсвэл гарын үсэгтэй хуудсыг хавсаргана уу.');
