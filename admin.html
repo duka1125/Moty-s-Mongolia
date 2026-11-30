@@ -512,6 +512,11 @@
                     <select id="filterCategory" onchange="renderInventory()">
                         <option value="Бүгд">-- Бүх ангилал --</option>
                     </select>
+                    <select id="invSort" onchange="renderInventory()" title="Эрэмбэлэх">
+                        <option value="name">Нэрээр А→Я</option><option value="nameDesc">Нэрээр Я→А</option>
+                        <option value="cat">Ангиллаар</option><option value="stockDesc">Үлдэгдэл их→бага</option>
+                        <option value="stockAsc">Үлдэгдэл бага→их</option><option value="priceDesc">Үнэ их→бага</option><option value="priceAsc">Үнэ бага→их</option>
+                    </select>
                 </div>
 
                 <div class="scroll-box">
@@ -968,6 +973,30 @@
     </div>
 
     <div id="toastBox" class="toast-box"></div>
+
+    <!-- АНГИЛАЛ ДОТОРХ БАРАА -->
+    <div class="modal-overlay" id="catItemsModal">
+        <div class="modal" style="max-width:720px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-boxes-stacked"></i> <span id="ciTitle">Ангилал</span></h2>
+                <button onclick="rcClose('catItemsModal')" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <p class="rc-help">Барааны нэрийг шууд засаж болно (Enter дарах эсвэл гадна дарахад хадгалагдана). Ангиллыг хажуудах жагсаалтаас сонгоход шууд хадгалагдана. Олныг нэг дор шилжүүлэх бол чагтлаад доороос ангиллаа сонгоно. <b>Үлдэгдэл өөрчлөгдөхгүй.</b></p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <input type="text" id="ciSearch" placeholder="Бараа хайх..." oninput="renderCatItems()" style="flex:1; min-width:180px;">
+                <select id="ciShow" onchange="renderCatItems()" style="width:auto;"><option value="cat">Энэ ангиллын бараа</option><option value="all">Бүх бараа (бусад ангиллаас нэмэх)</option></select>
+                <select id="ciSort" onchange="renderCatItems()" style="width:auto;" title="Эрэмбэлэх"><option value="name">Нэрээр А→Я</option><option value="nameDesc">Нэрээр Я→А</option><option value="stockDesc">Үлдэгдэл их→бага</option><option value="stockAsc">Үлдэгдэл бага→их</option><option value="priceDesc">Үнэ их→бага</option><option value="cat">Ангиллаар</option></select>
+            </div>
+            <div id="ciList" class="scroll-box" style="max-height:50vh;"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px;">
+                <label class="op-check" style="margin:0;"><input type="checkbox" id="ciAll" onchange="document.querySelectorAll('.ci-pick').forEach(e => e.checked = this.checked); ciCount()"> Бүгдийг сонгох</label>
+                <span id="ciSel" style="font-size:0.85rem; color:var(--text-muted);"></span>
+                <select id="ciTarget" style="flex:1; min-width:160px;"></select>
+                <button class="btn-brand btn-sm" onclick="ciMove()"><i class="fa-solid fa-right-left"></i> Сонгосныг шилжүүлэх</button>
+            </div>
+            <p id="ciErr" class="rc-err"></p>
+        </div>
+    </div>
 
     <!-- ТООЛЛОГО ЭХЛҮҮЛЭХ (ангиллаар) -->
     <div class="modal-overlay" id="stStartModal">
@@ -2189,6 +2218,7 @@
                 inventory.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'mn'));
                 renderInventory();
                 renderProductStockSelect();
+                renderCategoryManageList();
             });
 
             L(db.collection("customers"), snapshot => {
@@ -2658,7 +2688,11 @@
             const filterCat = document.getElementById('filterCategory').value;
             list.innerHTML = '';
             const stView = filterCat === '__unsellable' ? 'unsellable' : filterCat === '__archived' ? 'archived' : 'active';
-            inventory.filter(i => (i.name.toLowerCase().includes(searchVal)) && productStatus(i) === stView && (stView !== 'active' || filterCat === "Бүгд" || i.category === filterCat)).forEach(item => {
+            const srtEl = document.getElementById('invSort'), srt = srtEl ? srtEl.value : 'name', N = x => String(x.name || ''), S = x => Number(x.stock) || 0, P = x => Number(x.price) || 0;
+            const cmp = { name: (a, b) => N(a).localeCompare(N(b), 'mn'), nameDesc: (a, b) => N(b).localeCompare(N(a), 'mn'),
+                cat: (a, b) => String(a.category || '').localeCompare(String(b.category || ''), 'mn') || N(a).localeCompare(N(b), 'mn'),
+                stockDesc: (a, b) => S(b) - S(a), stockAsc: (a, b) => S(a) - S(b), priceDesc: (a, b) => P(b) - P(a), priceAsc: (a, b) => P(a) - P(b) }[srt] || (() => 0);
+            inventory.filter(i => (i.name.toLowerCase().includes(searchVal) || String(i.category || '').toLowerCase().includes(searchVal)) && productStatus(i) === stView && (stView !== 'active' || filterCat === "Бүгд" || i.category === filterCat)).sort(cmp).forEach(item => {
                 let boxInfo = item.boxSize ? `<br><small style="color:var(--warning);">Хайрцагт: ${item.boxSize}ш</small>` : '';
                 list.innerHTML += `
                     <tr>
@@ -2721,11 +2755,81 @@
             }
         }
 
+        // Ангилал доторх барааг харах, өөр ангилал руу шилжүүлэх (зөвхөн менежер)
+        let ciCat = '';
+        function openCatItems(cat) {
+            if (currentUserRole !== 'admin') return;
+            ciCat = cat;
+            document.getElementById('ciTitle').textContent = cat;
+            document.getElementById('ciSearch').value = '';
+            document.getElementById('ciShow').value = 'cat';
+            document.getElementById('ciAll').checked = false;
+            document.getElementById('ciTarget').innerHTML = '<option value="">-- Шилжүүлэх ангилал --</option>' + categories.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+            document.getElementById('ciErr').textContent = '';
+            renderCatItems();
+            document.getElementById('catItemsModal').style.display = 'flex';
+        }
+        function renderCatItems() {
+            const q = document.getElementById('ciSearch').value.trim().toLowerCase(), all = document.getElementById('ciShow').value === 'all';
+            const srt = document.getElementById('ciSort').value, N = x => String(x.name || ''), S = x => Number(x.stock) || 0;
+            const cmp = { name: (a, b) => N(a).localeCompare(N(b)), nameDesc: (a, b) => N(b).localeCompare(N(a)), stockDesc: (a, b) => S(b) - S(a) || N(a).localeCompare(N(b)),
+                stockAsc: (a, b) => S(a) - S(b) || N(a).localeCompare(N(b)), priceDesc: (a, b) => (Number(b.price) || 0) - (Number(a.price) || 0),
+                cat: (a, b) => String(a.category || '').localeCompare(String(b.category || '')) || N(a).localeCompare(N(b)) }[srt] || ((a, b) => 0);
+            const list = inventory.filter(p => (all || p.category === ciCat) && (!q || N(p).toLowerCase().includes(q) || String(p.category || '').toLowerCase().includes(q)))
+                .sort((a, b) => (all ? (a.category === ciCat ? 0 : 1) - (b.category === ciCat ? 0 : 1) : 0) || cmp(a, b));
+            const opts = cur => categories.map(c => `<option value="${esc(c.name)}" ${c.name === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('') + (cur && !categories.some(c => c.name === cur) ? `<option selected value="${esc(cur)}">${esc(cur)} (устсан)</option>` : '') + (cur ? '' : '<option selected value="">(Ангилалгүй)</option>');
+            document.getElementById('ciList').innerHTML = list.length ? `<table><tbody>${list.map(p => `<tr style="${productStatus(p) === 'archived' ? 'opacity:.5;' : ''}">
+                <td style="width:28px;"><input type="checkbox" class="ci-pick" data-id="${esc(p.id)}" onchange="ciCount()"></td>
+                <td><input type="text" value="${esc(p.name)}" data-old="${esc(p.name)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="ciRename('${esc(p.id)}', this)" style="padding:5px 7px;"><small>Үлдэгдэл: ${Number(p.stock) || 0} · ${Number(p.price || 0).toLocaleString()}₮${productStatus(p) === 'archived' ? ' · архив' : productStatus(p) === 'unsellable' ? ' · зарагдахгүй' : ''}</small></td>
+                <td style="width:45%;"><select onchange="ciSetOne('${esc(p.id)}', this.value)">${opts(p.category || '')}</select></td></tr>`).join('')}</tbody></table>`
+                : '<div class="rc-empty">Бараа олдсонгүй.</div>';
+            ciCount();
+        }
+        function ciCount() { const n = document.querySelectorAll('.ci-pick:checked').length; document.getElementById('ciSel').textContent = n ? `${n} сонгосон` : ''; }
+        async function ciApply(ids, target) {
+            const names = ids.map(id => (inventory.find(p => p.id === id) || {}).name || id);
+            const from = [...new Set(ids.map(id => (inventory.find(p => p.id === id) || {}).category || '(Ангилалгүй)'))].join(', ');
+            for (let i = 0; i < ids.length; i += 400) {
+                const b = db.batch();
+                ids.slice(i, i + 400).forEach(id => b.update(db.collection('inventory').doc(id), { category: target }));
+                await b.commit();
+            }
+            logAudit('product_category', `Ангилал солив (${from} → ${target}): ${names.slice(0, 20).join(', ')}${names.length > 20 ? ` +${names.length - 20}` : ''}`);
+        }
+        async function ciSetOne(id, target) {
+            const p = inventory.find(x => x.id === id); if (!p || !target || p.category === target) return;
+            try { await ciApply([id], target); setTimeout(renderCatItems, 150); }
+            catch (e) { document.getElementById('ciErr').textContent = 'Хадгалагдсангүй: ' + e.message; renderCatItems(); }
+        }
+        async function ciRename(id, el) {
+            const name = el.value.trim(), old = el.dataset.old, err = m => { document.getElementById('ciErr').textContent = m; };
+            if (!name) { el.value = old; return err('Нэр хоосон байж болохгүй.'); }
+            if (name === old) return;
+            if (inventory.some(p => p.id !== id && String(p.name).trim().toLowerCase() === name.toLowerCase())) { el.value = old; return err(`«${name}» нэртэй өөр бараа байна.`); }
+            try {
+                await db.collection('inventory').doc(id).update({ name });
+                el.dataset.old = name; err('');
+                logAudit('product_rename', `Барааны нэр солив: ${old} → ${name}`);
+                el.style.outline = '2px solid var(--success, #2e7d32)'; setTimeout(() => { el.style.outline = ''; }, 900);
+            } catch (e) { el.value = old; err('Хадгалагдсангүй: ' + e.message); }
+        }
+        async function ciMove() {
+            const ids = [...document.querySelectorAll('.ci-pick:checked')].map(e => e.dataset.id), target = document.getElementById('ciTarget').value;
+            const err = m => { document.getElementById('ciErr').textContent = m; };
+            if (!ids.length) return err('Шилжүүлэх бараагаа чагтлана уу.');
+            if (!target) return err('Шилжүүлэх ангиллаа сонгоно уу.');
+            const move = ids.filter(id => (inventory.find(p => p.id === id) || {}).category !== target);
+            if (!move.length) return err('Сонгосон бараа аль хэдийн тэр ангилалд байна.');
+            if (!confirm(`${move.length} барааг «${target}» ангилал руу шилжүүлэх үү?`)) return;
+            err('');
+            try { await ciApply(move, target); document.getElementById('ciAll').checked = false; setTimeout(renderCatItems, 150); }
+            catch (e) { err('Хадгалагдсангүй: ' + e.message); }
+        }
         function renderCategoryManageList() {
             const l = document.getElementById('categoryManageList');
             if(l) {
                 l.innerHTML = '';
-                categories.forEach(c => l.innerHTML += `<div class="cat-item" style="flex-wrap:wrap; gap:6px;"><span style="flex:1 1 100%;"><strong>${esc(c.name)}</strong></span>
+                categories.forEach(c => l.innerHTML += `<div class="cat-item" style="flex-wrap:wrap; gap:6px;"><span style="flex:1 1 100%; display:flex; justify-content:space-between; align-items:center; gap:6px;"><strong>${esc(c.name)}</strong><button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="openCatItems('${esc(c.name)}')" title="Энэ ангиллын барааг харах, өөр ангилал руу шилжүүлэх"><i class="fa-solid fa-boxes-stacked"></i> ${inventory.filter(p => p.category === c.name).length} бараа</button></span>
                     <select style="width:auto; padding:4px 6px; font-size:0.8rem;" title="Бизнесийн шугам" onchange="updateCategory('${c.id}', 'line', this.value)">${Object.entries(LINES).map(([k, v]) => `<option value="${k}" ${(c.line || 'motys') === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
                     <label style="font-size:0.78rem; margin:0; text-transform:none;">Баталгаа <input type="number" min="0" step="1000" value="${Number(c.warrantyKm) || 0}" style="width:80px; padding:4px; display:inline-block;" onchange="updateCategory('${c.id}', 'warrantyKm', Math.max(0, parseInt(this.value) || 0))"> км</label>
                     <label style="font-size:0.78rem; margin:0; text-transform:none;"><input type="number" min="0" step="1" value="${Number(c.warrantyMonths) || 0}" style="width:56px; padding:4px; display:inline-block;" onchange="updateCategory('${c.id}', 'warrantyMonths', Math.max(0, parseInt(this.value) || 0))"> сар</label>
