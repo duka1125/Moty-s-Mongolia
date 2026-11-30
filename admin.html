@@ -3642,7 +3642,7 @@
         }
         function renderSfMonth() {
             const raw = document.getElementById('sfFilter').value.trim();
-            if (raw.length >= 3) {
+            if (raw.length >= 3 && (sfSearching || sfSearchData.length)) {
                 const list = sfSearchData, rev = list.reduce((a, x) => a + (x.revenue || 0), 0);
                 const people = new Set(list.map(sfCandId)).size;
                 document.getElementById('sfMonthSum').textContent = sfSearching ? 'Хайж байна...' : `Бүх хугацаанд: ${list.length} борлуулалт · ${people} үйлчлүүлэгч · Орлого ${fmtMoney(rev)}`;
@@ -3650,9 +3650,9 @@
                 return;
             }
             const q = sfPlateKey(raw).toLowerCase();
-            const list = sfMonthData.filter(x => !q || sfPlateKey([x.customer, x.partner, x.plate, x.phone, x.carModel, x.inv, ...(x.items || []).map(i => i.n)].join(' ')).toLowerCase().includes(q));
+            const list = sfMonthData.filter(x => !q || sfPlateKey([x.customer, x.partner, x.plate, x.phone, x.carModel, x.inv, x.notes, ...(x.items || []).map(i => i.n)].join(' ')).toLowerCase().includes(q));
             const rev = list.reduce((a, x) => a + (x.revenue || 0), 0);
-            document.getElementById('sfMonthSum').textContent = `${list.length} борлуулалт · Орлого ${fmtMoney(rev)}`;
+            document.getElementById('sfMonthSum').textContent = `${raw ? 'Энэ сард (тэмдэглэл, бараагаар): ' : ''}${list.length} борлуулалт · Орлого ${fmtMoney(rev)}`;
             document.getElementById('sfMonthList').innerHTML = list.map(x => sfRow(x, true)).join('') || '<tr><td colspan="4">Борлуулалт алга.</td></tr>';
         }
 
