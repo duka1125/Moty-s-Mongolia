@@ -3850,6 +3850,18 @@
 
         let editOpenStock = 0;
         function productStatus(p) { return (p && p.status) || 'active'; }
+        // Архивласан барааг нээлттэй (тоологдоогүй) тооллогуудаас бүр мөсөн хасна
+        async function dropArchivedFromOpenStocktakes(ids) {
+            if (currentUserRole !== 'admin') return 0;
+            const arch = new Set(ids || inventory.filter(p => productStatus(p) === 'archived').map(p => p.id));
+            let n = 0;
+            for (const st of stocktakes.filter(x => x.status === 'open')) {
+                const keep = (st.items || []).filter(it => !arch.has(it.productId));
+                if (keep.length === (st.items || []).length) continue;
+                try { await db.collection('stocktakes').doc(st.id).update({ items: keep }); n += (st.items.length - keep.length); } catch (e) { }
+            }
+            return n;
+        }
         function onEditStatusChange() {
             const st = document.getElementById('editProdStatus').value, hint = document.getElementById('editStatusHint');
             hint.textContent = '';
@@ -3884,6 +3896,7 @@
             if (before.name !== name) ch.push(`нэр: ${before.name} → ${name}`);
             if (Number(before.price) !== price) ch.push(`үнэ: ${Number(before.price || 0).toLocaleString()} → ${price.toLocaleString()}₮`);
             if (productStatus(before) !== status) ch.push(`төлөв: ${productStatus(before)} → ${status}`);
+            if (status === 'archived') await dropArchivedFromOpenStocktakes([id, ...inventory.filter(p => productStatus(p) === 'archived').map(p => p.id)]);
             if (ch.length) logAudit('product_edit', `Бараа засав: ${name} (${ch.join(', ')})`);
             if (woQty > 0) logAudit('stock_writeoff', `Үлдэгдэл хасав: ${name} −${woQty} ш (${woReason}${woNote ? ': ' + woNote : ''}), ${editOpenStock} → ${editOpenStock - woQty}`);
             alert('Бараа амжилттай шинэчлэгдлээ.');
@@ -4436,7 +4449,15 @@
             return path;
         }
 
+        let stCleanBusy = false;
+        function maybeCleanStocktakes() {
+            if (stCleanBusy || currentUserRole !== 'admin') return;
+            const arch = new Set(inventory.filter(p => productStatus(p) === 'archived').map(p => p.id));
+            if (!arch.size || !stocktakes.some(x => x.status === 'open' && (x.items || []).some(it => arch.has(it.productId)))) return;
+            stCleanBusy = true; dropArchivedFromOpenStocktakes().finally(() => { stCleanBusy = false; });
+        }
         function renderReceive() {
+            maybeCleanStocktakes();
             const todo = document.getElementById('rcTodo');
             if (!todo) return;
             const isAdmin = currentUserRole === 'admin';
