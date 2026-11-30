@@ -872,9 +872,14 @@
                 <button type="submit" class="btn-brand" style="width:100%; margin-top:4px;">Машин нэмэх</button>
             </form>
             <h3 style="font-size:0.9rem; margin-bottom:6px;">Бүртгэлтэй машин жагсаалт</h3>
-            <div style="max-height:220px; overflow-y:auto;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+                <input type="text" id="carDbSearch" placeholder="🔍 Машин хайх (жишээ: Prius)" oninput="renderCarDbTableList()" style="flex:1 1 160px; padding:6px 8px; font-size:0.85rem;">
+                <input type="text" id="carBulkOil" placeholder="0W-20" maxlength="40" style="width:110px; padding:6px 8px; font-size:0.85rem;">
+                <button type="button" class="btn-brand btn-sm" id="carBulkBtn" onclick="applyCarOilBulk()" disabled>Сонгосонд оноох</button>
+            </div>
+            <div style="max-height:320px; overflow-y:auto;">
                 <table>
-                    <thead><tr><th>Машин</th><th>Хөдөлгүүр</th><th>Литр</th><th>Заасан тос</th><th style="width:60px;"></th></tr></thead>
+                    <thead><tr><th style="width:30px;"><input type="checkbox" id="carCheckAll" title="Харагдаж буй бүгдийг сонгох" style="width:auto;" onchange="toggleAllCars(this.checked)"></th><th>Машин</th><th>Хөдөлгүүр</th><th>Литр</th><th>Заасан тос</th><th style="width:60px;"></th></tr></thead>
                     <tbody id="carDbTableList"></tbody>
                 </table>
             </div>
@@ -1985,9 +1990,34 @@
             const list = document.getElementById('carDbTableList');
             if (!list) return;
             list.innerHTML = '';
-            carsDb.forEach(c => {
-                list.innerHTML += `<tr><td>${esc(c.name)}</td><td>${esc(c.engine)}</td><td>${c.capacity} л</td><td><input type="text" value="${esc(c.oil || '')}" placeholder="0W-20" maxlength="40" style="width:110px; padding:4px 6px; font-size:0.8rem; ${c.oil ? '' : 'border-color:var(--warning);'}" title="Үйлдвэрийн заасан тос. Өөрчлөөд Enter дарна." onchange="updateCarOil('${c.id}', this.value)"></td><td><button class="btn-danger btn-sm" onclick="deleteCarFromDb('${c.id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`;
-            });
+            const q = ((document.getElementById('carDbSearch') || {}).value || '').trim().toLowerCase();
+            const shown = carsDb.filter(c => !q || (String(c.name) + ' ' + String(c.engine || '') + ' ' + String(c.oil || '')).toLowerCase().includes(q))
+                .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+            shown.forEach(c => {
+                list.innerHTML += `<tr><td><input type="checkbox" class="car-pick" value="${esc(c.id)}" style="width:auto;" ${carPicked.has(c.id) ? 'checked' : ''} onchange="pickCar('${c.id}', this.checked)"></td><td>${esc(c.name)}</td><td>${esc(c.engine)}</td><td>${c.capacity} л</td><td><input type="text" value="${esc(c.oil || '')}" placeholder="0W-20" maxlength="40" style="width:110px; padding:4px 6px; font-size:0.8rem; ${c.oil ? '' : 'border-color:var(--warning);'}" title="Үйлдвэрийн заасан тос. Өөрчлөөд Enter дарна." onchange="updateCarOil('${c.id}', this.value)"></td><td><button class="btn-danger btn-sm" onclick="deleteCarFromDb('${c.id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+            });            updateCarBulkBtn();
+        }
+        // Олон машин сонгож нэг тос оноох
+        var carPicked = new Set();
+        function updateCarBulkBtn() {
+            const b = document.getElementById('carBulkBtn'); if (!b) return;
+            b.disabled = !carPicked.size; b.textContent = carPicked.size ? `Сонгосон ${carPicked.size} машинд оноох` : 'Сонгосонд оноох';
+            const boxes = [...document.querySelectorAll('.car-pick')], all = document.getElementById('carCheckAll');
+            if (all) all.checked = boxes.length > 0 && boxes.every(x => x.checked);
+        }
+        function pickCar(id, on) { on ? carPicked.add(id) : carPicked.delete(id); updateCarBulkBtn(); }
+        function toggleAllCars(on) { document.querySelectorAll('.car-pick').forEach(x => { x.checked = on; pickCar(x.value, on); }); }
+        async function applyCarOilBulk() {
+            if (currentUserRole !== 'admin' || !carPicked.size) return;
+            const raw = document.getElementById('carBulkOil').value, val = normVisc(raw);
+            if (!val) return alert('Тосоо бичнэ үү. Жишээ нь 0W-20 эсвэл 5W-30, 0W-20');
+            const ids = [...carPicked].filter(id => carsDb.some(c => c.id === id));
+            if (!confirm(`${ids.length} машинд «${val}» тос оноох уу?`)) return;
+            try {
+                for (let i = 0; i < ids.length; i += 400) { const b = db.batch(); ids.slice(i, i + 400).forEach(id => b.update(db.collection('carsDb').doc(id), { oil: val })); await b.commit(); }
+                logAudit('cars_oil_bulk', `${ids.length} машинд заасан тос: ${val}`);
+                carPicked.clear(); document.getElementById('carBulkOil').value = ''; renderCarDbTableList();
+            } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
         }
         // "0w20 / 5w-30" → "0W-20, 5W-30"
         function normVisc(v) { return (String(v || '').toUpperCase().match(/\d{1,2}\s*W\s*-?\s*\d{2}/g) || []).map(x => x.replace(/[\s-]/g, '').replace('W', 'W-')).filter((x, i, a) => a.indexOf(x) === i).join(', '); }
