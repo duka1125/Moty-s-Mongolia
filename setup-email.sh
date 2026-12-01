@@ -21,7 +21,7 @@ unzip -q code.zip && cd Moty-s-Mongolia-email-feature
 ok "Татагдлаа"
 
 say "3/6 Firebase-д нэвтрэх — хөтөч нээгдэнэ, Firebase-ийн Google бүртгэлээрээ нэвтэрнэ үү"
-$FB login --no-tty >/dev/null 2>&1 || $FB login
+$FB login
 ok "Нэвтэрсэн"
 
 say "4/6 Firestore-ийн байршлыг шалгаж байна"
