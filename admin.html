@@ -1641,7 +1641,8 @@
             return p.length ? 'Баталгаа: ' + p.join(' / ') + ' хүртэл' : '';
         }
         // ===== БАРИМТЫН БРЭНД, ДҮН =====
-        const LINE_LOGOS = { motys: "Moty's_logo.webp", shock: 'every_motors_logo_print.png' };
+        // Moty's тосноос бусад бүх бараа (амортизатор, таваг, пүрш) RUNS логогоор явна
+        const LINE_LOGOS = { motys: "Moty's_logo.webp", shock: 'runs_logo.png' }, THERMAL_LOGOS = { 'runs_logo.png': 'runs_logo_bw.png' };
         const money = v => Math.round(Number(v) || 0).toLocaleString('en-US');
         let printMeta = {}; // хэвлэж буй борлуулалтын нэмэлт мэдээлэл (төлбөр, НӨАТ, кассчин)
         function receiptBrand(items) {
@@ -3332,7 +3333,7 @@
                 td { padding: 3px 0; } .terms { border: 0.5px solid #999; border-radius: 6px; padding: 6px 8px; font-size: 8.5pt; color:#333; }
                 .sig { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; font-size: 9pt; } .line { border-bottom: 0.5px solid #111; height: 20px; }
             </style></head><body>
-            <div class="top"><div><h1>EVERY MOTORS</h1><div class="muted">${e(rc.companyName || 'Эвримоторс ХХК')} · Kazama · RS★R · KIC · RUNS</div><div class="muted">Утас ${e(rc.phone || '')} · ${e(rc.address || '')}</div></div>
+            <div class="top"><div><img src="${new URL(receiptBrand(sale.items).logo, location.href).href}" alt="" style="max-height:44px; max-width:200px; display:block; margin-bottom:4px;"><div class="muted">${e(rc.companyName || 'Эвримоторс ХХК')} · Kazama · RS★R · KIC · RUNS</div><div class="muted">Утас ${e(rc.phone || '')} · ${e(rc.address || '')}</div></div>
             <div style="text-align:right;"><div style="font-weight:700;">Баталгааны хуудас</div><div class="no">№ ${e(warrantyNo(sale))}</div><div class="muted">${e(dStr)}</div></div></div>
             <div class="grid"><div>Үйлчлүүлэгч: <b>${e(sale.customer || '')}</b></div><div>Утас: ${e(sale.phone || '')}</div>
             <div>Машин: ${e(sale.carModel || '')}</div><div>Улсын №: ${e(sale.carNo && sale.carNo !== 'Бүртгэлгүй' ? sale.carNo : '')}</div>
@@ -3669,7 +3670,7 @@
             document.body.classList.remove('print-a4-mode');
             document.body.classList.add('print-receipt-mode');
             const items = sale.items || [], b = receiptBrand(items);
-            setLogo(document.getElementById('rcptLogoImg'), b.logo);
+            setLogo(document.getElementById('rcptLogoImg'), THERMAL_LOGOS[b.logo] || b.logo);
             document.getElementById('rcptStoreText').innerText = b.store;
             document.getElementById('rcptContact').innerText = [b.company, b.phone ? 'Утас: ' + b.phone : '', b.address].filter(Boolean).join(' · ');
             document.getElementById('rcptNum').innerText = sale.invoiceNum || '';
