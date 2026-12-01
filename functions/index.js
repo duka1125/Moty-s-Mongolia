@@ -12,7 +12,7 @@ const db = admin.firestore();
 const SMTP_PASS = defineSecret('SMTP_PASS');
 
 // Firestore-ийн байршилтай ижил байх ёстой (Firestore → Database → Location)
-const REGION = 'REGION_TBD';
+const REGION = 'us-central1';
 
 exports.sendQueuedMail = onDocumentCreated(
   { document: 'mailQueue/{id}', region: REGION, secrets: [SMTP_PASS], maxInstances: 2, timeoutSeconds: 120, memory: '256MiB' },
