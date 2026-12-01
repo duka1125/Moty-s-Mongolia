@@ -165,7 +165,13 @@
         @media print {
             body * { visibility: hidden !important; }
             body.print-receipt-mode #receipt, body.print-receipt-mode #receipt * { visibility: visible !important; }
-            body.print-receipt-mode #receipt { display: block !important; position: absolute; left: 0; top: 0; width: 80mm; font-size: 11px; padding: 10px; color: #000; background: #fff; }
+            body.print-receipt-mode #receipt { display: block !important; position: absolute; left: 0; top: 0; width: 72mm; font-size: 11px; padding: 2mm 3mm; color: #000; background: #fff; font-family: Arial, sans-serif; }
+            body.print-receipt-mode #receipt p { margin: 1px 0; }
+            body.print-receipt-mode #receipt td { padding: 2px 0; border: none; font-size: 11px; color: #000; vertical-align: top; }
+            body.print-receipt-mode #receipt div { margin: 0; padding: 0; line-height: 1.35; }
+            body.print-receipt-mode #receipt .rc-row { display: flex; justify-content: space-between; }
+            body.print-receipt-mode #receipt .rc-dash { border-top: 1px dashed #000; margin: 5px 0; }
+
             body.print-a4-mode #a4Invoice, body.print-a4-mode #a4Invoice * { visibility: visible !important; }
             body.print-a4-mode #a4Invoice { display: block !important; position: absolute; left: 0; top: 0; width: 210mm; min-height: 297mm; padding: 15mm; color: #000; background: #fff; page-break-after: always; }
             .inv-header { display: flex; justify-content: space-between; border-bottom: 2px solid #e61924; padding-bottom: 15px; margin-bottom: 20px; }
@@ -1172,6 +1178,8 @@
                 <div class="form-group"><label>Хаяг:</label><input type="text" id="cfgAddress"></div>
                 <div class="form-group"><label>Лого URL:</label><input type="text" id="cfgLogoUrl"></div>
                 <div class="form-group"><label>Банкны мэдээлэл:</label><textarea id="cfgBankInfo" rows="3"></textarea></div>
+                <div class="form-group"><label>Баримтын доод мөр:</label><input type="text" id="cfgFooter" maxlength="120" placeholder="Манайхаар үйлчлүүлсэн танд баярлалаа!"></div>
+                <small style="color:var(--text-muted); display:block; margin-top:-4px;">Лого: Moty's бараатай баримтад Moty's-ийн лого, амортизатортой баримтад Every Motors-ийн лого автоматаар гарна. «Лого URL» бөглөвөл бүх баримтад тэр лого гарна.</small>
                 <button type="submit" class="btn-brand" style="width:100%; padding:12px; margin-top:8px;">Хадгалах</button>
             </form>
         </div>
@@ -1423,12 +1431,12 @@
             <div class="form-group"><label>Төлбөрийн хэлбэр:</label><select id="paymentMethod" onchange="toggleCreditOptions()"></select></div>
             <div class="form-group" style="background:var(--input-bg); padding:10px; border-radius:8px;">
                 <label>Баримтын Төрөл:</label>
-                <select id="docTypeSelect">
+                <select id="docTypeSelect" onchange="if(!document.getElementById('paymentMethod').value.includes('Зээл')) this.dataset.lastPaid = this.value;">
                     <option value="THERMAL">🧾 80mm Чех (PDF хадгалахгүй)</option>
                     <option value="A4_PAID">✅ А4 Төлбөрийн Баримт</option>
                     <option value="A4_INVOICE">📄 А4 Нэхэмжлэх (Зээл / Захиалга)</option>
                     <option value="A4_PACKING_LIST">📦 А4 Packing List (Үнэгүй Бараа Падаан)</option>
-                    <option value="A4_BOTH_CREDIT" style="color:var(--warning); font-weight:bold;" selected>📄📦 Нэхэмжлэх + Packing List (Зээлийн үед давхар гаргах)</option>
+                    <option value="A4_BOTH_CREDIT" style="color:var(--warning); font-weight:bold;">📄📦 Нэхэмжлэх + Packing List (Зээлийн үед давхар гаргах)</option>
                 </select>
             </div>
             <div id="creditOptionsSection" style="display:none; background:rgba(245, 158, 11, 0.1); padding:12px; border-radius:10px; border:1px solid var(--warning); margin-bottom:12px;">
@@ -1479,11 +1487,11 @@
         <div id="firstPageSection">
             <div class="inv-header">
                 <div>
-                    <img id="invLogoImg" class="inv-logo-img" src="Moty's_logo.webp" alt="Logo" style="max-width:200px;" onerror="this.style.display='none'">
+                    <img id="invLogoImg" class="inv-logo-img" src="Moty's_logo.webp" alt="Logo" style="max-width:200px; max-height:80px;" onerror="this.style.display='none'">
                     <div style="font-size:11px; color:#555; margin-top:6px;">
-                        <strong>Дистрибьютор: <span id="invStoreName">Runs Automotive</span></strong><br>
+                        <strong style="font-size:13px; color:#111;"><span id="invStoreName">Every Motors</span></strong><br>
                         Компани: <span id="invCompName">Эвримоторс ХХК</span><br>
-                        Утас: <span id="invPhone">75751595</span> | Хаяг: <span id="invAddress">Улаанбаатар</span><br>
+                        Утас: <span id="invPhone">75751595</span> | Хаяг: <span id="invAddress">Улаанбаатар</span><span id="invEmailWrap"></span><br>
                         <div id="invBankInfoContainer" style="margin-top:4px; white-space:pre-line; font-size:10px; color:#333;"></div>
                     </div>
                 </div>
@@ -1512,12 +1520,17 @@
             </div>
             <div id="invTotalsSection" style="margin-top:10px; text-align:right; font-size:13px;">
                 <p>Дүн: <span id="invSubTotal">0</span> ₮</p>
-                <p>Хөнгөлөлт: -<span id="invDiscount">0</span> ₮</p>
+                <p id="invDiscountRow">Хөнгөлөлт: -<span id="invDiscount">0</span> ₮</p>
                 <p id="invAdvanceRow" style="display:none;">Урьдчилгаа төлсөн: <span id="invAdvancePaid">0</span> ₮</p>
-                <p style="font-size:16px; font-weight:bold; color:#e61924; margin-top:6px;">ЭЦСИЙН ҮЛДЭГДЭЛ ДҮН: <span id="invFinalTotal">0</span> ₮</p>
+                <p style="font-size:16px; font-weight:bold; color:#e61924; margin-top:6px;"><span id="invFinalLabel">ЭЦСИЙН ҮЛДЭГДЭЛ ДҮН</span>: <span id="invFinalTotal">0</span> ₮</p>
             </div>
-            <div style="margin-top:30px; text-align:center; font-size:12px; font-weight:bold; color:#333; border-top:1px dashed #ccc; padding-top:15px;">
-                Манайхаар үйлчлүүлсэн танд баярлалаа! Runs Automotive Mongolia
+            <div id="invPayInfo" style="margin-top:10px; font-size:12px; color:#333;"></div>
+            <div id="invSignRow" style="margin-top:40px; display:flex; justify-content:space-between; font-size:12px;">
+                <div>Хүлээлгэн өгсөн: ........................................</div>
+                <div>Хүлээн авсан: ........................................</div>
+            </div>
+            <div class="inv-footer" style="margin-top:30px; text-align:center; font-size:12px; font-weight:bold; color:#333; border-top:1px dashed #ccc; padding-top:15px;">
+                Манайхаар үйлчлүүлсэн танд баярлалаа!
             </div>
         </div>
 
@@ -1525,9 +1538,9 @@
         <div id="secondPagePackingSection" style="display: none; page-break-before: always; margin-top: 20px;">
             <div class="inv-header">
                 <div>
-                    <img class="inv-logo-img" src="Moty's_logo.webp" alt="Logo" style="max-width:200px;" onerror="this.style.display='none'">
+                    <img id="plLogoImg" class="inv-logo-img" src="Moty's_logo.webp" alt="Logo" style="max-width:200px; max-height:80px;" onerror="this.style.display='none'">
                     <div style="font-size:11px; color:#555; margin-top:6px;">
-                        <strong>Дистрибьютор: <span class="plStoreName">Runs Automotive</span></strong><br>
+                        <strong style="font-size:13px; color:#111;"><span class="plStoreName">Every Motors</span></strong><br>
                         Компани: <span class="plCompName">Эвримоторс ХХК</span><br>
                         Утас: <span class="plPhone">75751595</span>
                     </div>
@@ -1558,30 +1571,36 @@
                 <div>Хүлээлгэн өгсөн ажилтан: ........................................</div>
                 <div>Хүлээн авсан жолооч/ажилтан: ........................................</div>
             </div>
-            <div style="margin-top:40px; text-align:center; font-size:12px; font-weight:bold; color:#333; border-top:1px dashed #ccc; padding-top:15px;">
-                Манайхаар үйлчлүүлсэн танд баярлалаа! Runs Automotive Mongolia
+            <div class="inv-footer" style="margin-top:40px; text-align:center; font-size:12px; font-weight:bold; color:#333; border-top:1px dashed #ccc; padding-top:15px;">
+                Манайхаар үйлчлүүлсэн танд баярлалаа!
             </div>
         </div>
     </div>
 
     <div id="receipt">
-        <div style="text-align:center; margin-bottom:6px;">
-            <img id="rcptLogoImg" src="Moty's_logo.webp" alt="Logo" style="max-height:50px; width:auto; display:block; margin:0 auto;" onerror="this.style.display='none'">
+        <div style="text-align:center; margin-bottom:4px;">
+            <img id="rcptLogoImg" src="Moty's_logo.webp" alt="Logo" style="max-height:46px; max-width:60mm; width:auto; display:block; margin:0 auto;" onerror="this.style.display='none'">
         </div>
-        <p style="font-weight:bold; font-size:11px; text-align:center;" id="rcptStoreText">Runs Automotive</p>
-        <div style="border-top:1px dashed #000; margin:6px 0;"></div>
-        <p id="receiptDate" style="text-align:left;"></p>
-        <p id="receiptCustomer" style="text-align:left;"></p>
-        <p id="receiptCar" style="text-align:left;"></p>
-        <div style="border-top:1px dashed #000; margin:6px 0;"></div>
-        <table style="width:100%; border-collapse:collapse;">
-            <thead><tr><th style="text-align:left; font-size:10px;">Бараа</th><th style="text-align:center; font-size:10px;">Тоо</th><th style="text-align:right; font-size:10px;">Дүн</th></tr></thead>
+        <p style="font-weight:bold; font-size:12px; text-align:center; margin:2px 0;" id="rcptStoreText"></p>
+        <p style="font-size:10px; text-align:center; margin:0;" id="rcptContact"></p>
+        <div class="rc-dash"></div>
+        <p style="text-align:center; font-weight:bold; font-size:12px; margin:0;">ТӨЛБӨРИЙН БАРИМТ</p>
+        <p style="text-align:center; font-size:11px; margin:0;">№ <span id="rcptNum"></span></p>
+        <div class="rc-dash"></div>
+        <p id="receiptDate"></p>
+        <p id="receiptCustomer"></p>
+        <p id="receiptCar"></p>
+        <div class="rc-dash"></div>
+        <table style="width:100%; border-collapse:collapse; font-size:11px;">
+            <thead><tr><th style="text-align:left; font-size:10px; padding:0;">Бараа</th><th style="text-align:center; font-size:10px; padding:0;">Тоо</th><th style="text-align:right; font-size:10px; padding:0;">Дүн</th></tr></thead>
             <tbody id="receiptItems"></tbody>
         </table>
-        <div style="border-top:1px dashed #000; margin:6px 0;"></div>
-        <p style="text-align:right; font-weight:bold; font-size:13px;" id="receiptTotal"></p>
-        <div style="border-top:1px dashed #000; margin:8px 0;"></div>
-        <p style="text-align:center; font-size:10px; font-weight:bold; margin-top:4px;">Манайхаар үйлчлүүлсэн танд баярлалаа!</p>
+        <div class="rc-dash"></div>
+        <div id="rcptTotals" style="font-size:11px;"></div>
+        <p style="text-align:right; font-weight:bold; font-size:14px; margin:2px 0;" id="receiptTotal"></p>
+        <div id="rcptPayInfo" style="font-size:11px;"></div>
+        <div class="rc-dash"></div>
+        <p style="text-align:center; font-size:10px; font-weight:bold; margin-top:4px;" id="rcptFooter">Манайхаар үйлчлүүлсэн танд баярлалаа!</p>
     </div>
 
     <script>
@@ -1620,6 +1639,45 @@
             if (item.warrantyUntilKm) p.push(`${Number(item.warrantyUntilKm).toLocaleString()} км`);
             if (item.warrantyUntilDate) p.push(`${item.warrantyUntilDate}`);
             return p.length ? 'Баталгаа: ' + p.join(' / ') + ' хүртэл' : '';
+        }
+        // ===== БАРИМТЫН БРЭНД, ДҮН =====
+        const LINE_LOGOS = { motys: "Moty's_logo.webp", shock: 'every_motors_logo_print.png' };
+        const money = v => Math.round(Number(v) || 0).toLocaleString('en-US');
+        let printMeta = {}; // хэвлэж буй борлуулалтын нэмэлт мэдээлэл (төлбөр, НӨАТ, кассчин)
+        function receiptBrand(items) {
+            const rc = receiptConfig || {};
+            const lines = [...new Set((items || []).map(i => i.line || 'motys'))];
+            const logo = rc.logoUrl || (lines.length === 1 ? LINE_LOGOS[lines[0]] : LINE_LOGOS.shock) || LINE_LOGOS.motys;
+            return {
+                logo, store: rc.storeName || 'Every Motors', company: rc.companyName || 'Эвримоторс ХХК',
+                phone: rc.phone || '', address: rc.address || '', email: rc.email || '', bank: rc.bankInfo || '',
+                footer: rc.footer || 'Манайхаар үйлчлүүлсэн танд баярлалаа!'
+            };
+        }
+        function setLogo(el, src) { if (!el) return; el.style.display = ''; el.src = src; el.style.filter = ''; }
+        function staffLabel(email) { return email ? String(email).split('@')[0] : ''; }
+        function applyA4Branding(items) {
+            const b = receiptBrand(items);
+            setLogo(document.getElementById('invLogoImg'), b.logo);
+            setLogo(document.getElementById('plLogoImg'), b.logo);
+            document.getElementById('invStoreName').innerText = b.store;
+            document.getElementById('invCompName').innerText = b.company;
+            document.getElementById('invPhone').innerText = b.phone;
+            document.getElementById('invAddress').innerText = b.address;
+            document.getElementById('invEmailWrap').innerText = b.email ? ' | И-мэйл: ' + b.email : '';
+            document.getElementById('invBankInfoContainer').innerText = b.bank;
+            document.querySelector('.plStoreName').innerText = b.store;
+            document.querySelector('.plCompName').innerText = b.company;
+            document.querySelector('.plPhone').innerText = b.phone;
+            document.querySelectorAll('.inv-footer').forEach(el => el.innerText = b.footer);
+        }
+        function applyA4PayInfo(paid) {
+            const m = printMeta || {}, p = [];
+            if (m.paymentMethod) p.push('Төлбөрийн хэлбэр: <b>' + esc(m.paymentMethod) + '</b>');
+            if (m.vat) p.push('НӨАТ (үнэд багтсан): <b>' + money(m.vatAmount) + ' ₮</b>' + (m.vatRegNo ? ' · Байгууллагын РД: ' + esc(m.vatRegNo) : '') + ' · И-баримт олгосон');
+            if (m.soldBy) p.push('Кассчин: ' + esc(staffLabel(m.soldBy)));
+            document.getElementById('invPayInfo').innerHTML = p.join('<br>');
+            document.getElementById('invFinalLabel').innerText = paid ? 'НИЙТ ТӨЛСӨН ДҮН' : 'ЭЦСИЙН ҮЛДЭГДЭЛ ДҮН';
         }
         function wNote(item) { const t = wText(item); return t ? `<br><small>${esc(t)}</small>` : ''; }
         function wExpired(item, lastKm) { return (item.warrantyUntilKm && Number(lastKm) > item.warrantyUntilKm) || (item.warrantyUntilDate && localISODate(new Date()) > item.warrantyUntilDate); }
@@ -2537,6 +2595,7 @@
             document.getElementById('cfgAddress').value = receiptConfig.address || '';
             document.getElementById('cfgLogoUrl').value = receiptConfig.logoUrl || '';
             document.getElementById('cfgBankInfo').value = receiptConfig.bankInfo || '';
+            document.getElementById('cfgFooter').value = receiptConfig.footer || '';
             document.getElementById('receiptSettingsModal').style.display = 'flex';
         }
         function closeReceiptSettingsModal() { document.getElementById('receiptSettingsModal').style.display = 'none'; }
@@ -2550,8 +2609,9 @@
                 email: document.getElementById('cfgEmail').value,
                 address: document.getElementById('cfgAddress').value,
                 logoUrl: document.getElementById('cfgLogoUrl').value,
-                bankInfo: document.getElementById('cfgBankInfo').value
-            });
+                bankInfo: document.getElementById('cfgBankInfo').value,
+                footer: document.getElementById('cfgFooter').value.trim()
+            }).catch(err => { alert('Хадгалж чадсангүй: ' + err.message); throw err; });
             alert('Хадгалагдлаа!');
             closeReceiptSettingsModal();
         }
@@ -3473,7 +3533,14 @@
         function toggleCreditOptions() {
             const method = document.getElementById('paymentMethod').value;
             const sec = document.getElementById('creditOptionsSection');
-            if(sec) sec.style.display = method.includes('Зээл') ? 'block' : 'none';
+            const credit = method.includes('Зээл');
+            if(sec) sec.style.display = credit ? 'block' : 'none';
+            // Баримтын төрлийн анхны сонголт: зээл бол нэхэмжлэх + падаан, бусад үед 80мм чек
+            const dt = document.getElementById('docTypeSelect');
+            if (dt) {
+                [...dt.options].forEach(o => { o.hidden = credit ? o.value === 'A4_PAID' : (o.value === 'A4_INVOICE' || o.value === 'A4_BOTH_CREDIT'); });
+                dt.value = credit ? 'A4_BOTH_CREDIT' : (dt.dataset.lastPaid || 'THERMAL');
+            }
         }
 
         function openCheckoutModal() {
@@ -3496,9 +3563,10 @@
             const paymentMethod = document.getElementById('paymentMethod').value;
             let docType = document.getElementById('docTypeSelect').value;
             
-            if (paymentMethod.includes('Зээл') && docType !== 'A4_PACKING_LIST' && docType !== 'A4_PAID' && docType !== 'THERMAL') {
-                docType = 'A4_BOTH_CREDIT';
-            }
+            // Зээл эсэхийг зөвхөн төлбөрийн хэлбэрээр тодорхойлно (баримтын төрлөөр биш)
+            const isCreditPay = paymentMethod.includes('Зээл');
+            if (isCreditPay && (docType === 'A4_PAID' || docType === 'A4_INVOICE')) docType = docType === 'A4_PAID' ? 'A4_BOTH_CREDIT' : docType;
+            if (!isCreditPay && (docType === 'A4_INVOICE' || docType === 'A4_BOTH_CREDIT')) docType = 'A4_PAID';
 
             const custName = document.getElementById('modalCustName').value.trim() || 'Энгийн үйлчлүүлэгч';
             const phone = cleanPhone(document.getElementById('modalCustPhone').value);
@@ -3522,13 +3590,14 @@
             const saleLineList = [...new Set(saleItems.map(i => i.line || 'motys'))];
             const notes = document.getElementById('modalNotes').value || '';
             const vatIssued = document.getElementById('modalVat').checked;
+            const vatRegNo = vatIssued ? document.getElementById('modalVatRegNo').value.trim() : '';
 
             const subTotal = parseFloat(document.getElementById('subTotal').innerText.replace(/,/g, ''));
             const discountAmount = parseFloat(document.getElementById('discountAmount').innerText.replace(/,/g, ''));
             const finalTotal = parseFloat(document.getElementById('cartTotal').innerText.replace(/,/g, ''));
             const dateStr = new Date().toLocaleString('mn-MN');
 
-            const isCredit = paymentMethod.includes('Зээл') || docType === 'A4_INVOICE' || docType === 'A4_BOTH_CREDIT';
+            const isCredit = isCreditPay;
             let advancePaid = isCredit ? parseFloat(document.getElementById('creditAdvanceInput').value) || 0 : 0;
             let dueDate = isCredit ? document.getElementById('creditDueDateInput').value || '' : '';
             let creditRemaining = isCredit ? finalTotal - advancePaid : 0;
@@ -3560,7 +3629,7 @@
             batch.set(saleRef, {
                 invoiceNum: invNum, date: dateStr, timestamp: firebase.firestore.FieldValue.serverTimestamp(),
                 paymentMethod, docType, customer: custName, customerId: customerId || null, phone, carNo,
-                vat: vatIssued, vatAmount: vatIssued ? Math.round(finalTotal / 11) : 0, vatRegNo: vatIssued ? document.getElementById('modalVatRegNo').value.trim() : '', km: currentKm, carModel, lines: saleLineList, install: installMode, engineers: installMode === 'installed' ? engineers : [], notes, items: saleItems,
+                vat: vatIssued, vatAmount: vatIssued ? Math.round(finalTotal / 11) : 0, vatRegNo, km: currentKm, carModel, lines: saleLineList, install: installMode, engineers: installMode === 'installed' ? engineers : [], notes, items: saleItems,
                 subTotal, discount: discountAmount, total: finalTotal, isCredit, advancePaid, creditRemaining, dueDate,
                 status: isCredit ? (creditRemaining <= 0 ? 'completed' : 'credit_unpaid') : 'completed',
                 soldBy: currentUserEmail
@@ -3578,8 +3647,9 @@
             document.getElementById('modalVatRegNo').value = '';
             toggleVatFields();
 
+            printMeta = { paymentMethod, vat: vatIssued, vatAmount: vatIssued ? Math.round(finalTotal / 11) : 0, vatRegNo, soldBy: currentUserEmail };
             if (docType === 'THERMAL') {
-                printThermalReceipt(dateStr, custName, carNo, saleItems, subTotal, discountAmount, finalTotal);
+                printThermalReceipt({ invoiceNum: invNum, date: dateStr, customer: custName, phone, carNo, carModel, km: currentKm, items: saleItems, subTotal, discount: discountAmount, total: finalTotal, paymentMethod, isCredit, creditRemaining, ...printMeta });
             } else if (docType === 'A4_BOTH_CREDIT') {
                 printBothA4Documents(invNum, dateStr, custName, phone, carNo, currentKm, saleItems, subTotal, discountAmount, advancePaid, creditRemaining, dueDate);
                 saveCurrentA4AsPdf(saleRef.id, invNum, true);
@@ -3595,22 +3665,38 @@
                 setTimeout(() => { if (confirm('Баталгааны хуудас хэвлэх үү?')) printWarranty(savedSale); }, 900);
         }
 
-        function printThermalReceipt(dateStr, custName, carNo, items, subTotal, discountAmount, finalTotal) {
+        function printThermalReceipt(sale) {
             document.body.classList.remove('print-a4-mode');
             document.body.classList.add('print-receipt-mode');
-            document.getElementById('receiptDate').innerText = "Огноо: " + dateStr;
-            document.getElementById('receiptCustomer').innerText = "Харилцагч: " + custName;
-            document.getElementById('receiptCar').innerText = "Машин: " + carNo;
-            
-            const receiptItems = document.getElementById('receiptItems');
-            receiptItems.innerHTML = '';
-            items.forEach(item => {
-                let itemTotal = (item.price * item.qty) * (1 - (item.discountPercent || 0) / 100);
-                receiptItems.innerHTML += `<tr><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}</td><td style="text-align:right;">${itemTotal.toLocaleString()}₮</td></tr>`;
-            });
-            document.getElementById('receiptTotal').innerText = `НИЙТ: ${finalTotal.toLocaleString()}₮`;
-            window.print();
+            const items = sale.items || [], b = receiptBrand(items);
+            setLogo(document.getElementById('rcptLogoImg'), b.logo);
+            document.getElementById('rcptStoreText').innerText = b.store;
+            document.getElementById('rcptContact').innerText = [b.company, b.phone ? 'Утас: ' + b.phone : '', b.address].filter(Boolean).join(' · ');
+            document.getElementById('rcptNum').innerText = sale.invoiceNum || '';
+            document.getElementById('receiptDate').innerText = "Огноо: " + (sale.date || '');
+            const cust = sale.customer && sale.customer !== 'Энгийн үйлчлүүлэгч' ? sale.customer + (sale.phone ? ' (' + sale.phone + ')' : '') : (sale.phone || '');
+            document.getElementById('receiptCustomer').innerText = cust ? "Харилцагч: " + cust : '';
+            const car = [sale.carNo && sale.carNo !== 'Бүртгэлгүй' ? sale.carNo : '', sale.carModel || '', Number(sale.km) > 0 ? Number(sale.km).toLocaleString('en-US') + ' км' : ''].filter(Boolean).join(' · ');
+            document.getElementById('receiptCar').innerText = car ? "Машин: " + car : '';
+            document.getElementById('receiptItems').innerHTML = items.map(item => {
+                const d = Number(item.discountPercent) || 0;
+                return `<tr><td>${esc(item.name)}<br><small>${money(item.price)}₮${d ? ' −' + d + '%' : ''}</small>${wNote(item)}</td><td style="text-align:center;">${item.qty}</td><td style="text-align:right; white-space:nowrap;">${money(itemNet(item))}₮</td></tr>`;
+            }).join('');
+            const sub = Number(sale.subTotal) || 0, disc = Number(sale.discount) || 0, tot = Number(sale.total) || 0;
+            document.getElementById('rcptTotals').innerHTML = disc > 0 ? `<div class="rc-row"><span>Дүн:</span><span>${money(sub)}₮</span></div><div class="rc-row"><span>Хөнгөлөлт:</span><span>−${money(disc)}₮</span></div>` : '';
+            document.getElementById('receiptTotal').innerText = `НИЙТ: ${money(tot)}₮`;
+            const p = [];
+            if (sale.paymentMethod) p.push(`<div class="rc-row"><span>Төлбөр:</span><span>${esc(sale.paymentMethod)}</span></div>`);
+            if (sale.isCredit && Number(sale.creditRemaining) > 0) p.push(`<div class="rc-row"><span>Төлөх үлдэгдэл:</span><b>${money(sale.creditRemaining)}₮</b></div>`);
+            if (sale.vat) p.push(`<div class="rc-row"><span>НӨАТ (багтсан):</span><span>${money(sale.vatAmount)}₮</span></div>`);
+            if (sale.soldBy) p.push(`<div class="rc-row"><span>Кассчин:</span><span>${esc(staffLabel(sale.soldBy))}</span></div>`);
+            document.getElementById('rcptPayInfo').innerHTML = p.join('');
+            document.getElementById('rcptFooter').innerText = b.footer;
+            const img = document.getElementById('rcptLogoImg');
+            const go = () => window.print();
+            if (img.complete) go(); else { img.onload = img.onerror = () => { img.onload = img.onerror = null; go(); }; setTimeout(() => { if (img.onload) { img.onload = img.onerror = null; go(); } }, 1500); }
         }
+        function reprintThermal(saleId) { const s0 = salesData.find(x => x.id === saleId); if (s0) printThermalReceipt(s0); }
 
         function printA4Document(invNum, dateStr, custName, phone, carNo, currentKm, items, subTotal, discountAmount, advancePaid, finalTotalDisplay, docType, dueDate) {
             document.body.classList.remove('print-receipt-mode');
@@ -3645,9 +3731,7 @@
             document.getElementById('invCustCar').innerText = carNo;
             document.getElementById('invCustKm').innerText = currentKm;
 
-            if (receiptConfig.bankInfo) document.getElementById('invBankInfoContainer').innerText = receiptConfig.bankInfo;
-            if (receiptConfig.storeName) document.getElementById('invStoreName').innerText = receiptConfig.storeName;
-            if (receiptConfig.companyName) document.getElementById('invCompName').innerText = receiptConfig.companyName;
+            applyA4Branding(items);
 
             const priceCols = document.querySelectorAll('.price-col');
             priceCols.forEach(col => col.style.display = isPackingList ? 'none' : '');
@@ -3663,25 +3747,28 @@
                 if (isPackingList) {
                     list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;"><strong>${item.qty} ширхэг</strong></td></tr>`;
                 } else {
-                    list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}</td><td style="text-align:right;" class="price-col">${item.price.toLocaleString()}₮</td><td style="text-align:right;" class="price-col">${rowTotal.toLocaleString()}₮</td></tr>`;
+                    list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
                 }
             });
 
             document.getElementById('invTotalQtyText').innerText = totalQtyCount;
 
             if (!isPackingList) {
-                document.getElementById('invSubTotal').innerText = subTotal.toLocaleString();
-                document.getElementById('invDiscount').innerText = discountAmount.toLocaleString();
+                document.getElementById('invSubTotal').innerText = money(subTotal);
+                document.getElementById('invDiscount').innerText = money(discountAmount); document.getElementById('invDiscountRow').style.display = discountAmount > 0 ? '' : 'none';
                 
                 const advRow = document.getElementById('invAdvanceRow');
                 if (advancePaid > 0) {
                     advRow.style.display = 'block';
-                    document.getElementById('invAdvancePaid').innerText = advancePaid.toLocaleString();
+                    document.getElementById('invAdvancePaid').innerText = money(advancePaid);
                 } else {
                     advRow.style.display = 'none';
                 }
-                document.getElementById('invFinalTotal').innerText = finalTotalDisplay.toLocaleString();
+                document.getElementById('invFinalTotal').innerText = money(finalTotalDisplay);
             }
+            applyA4PayInfo(isPaidFull);
+            document.getElementById('invPayInfo').style.display = isPackingList ? 'none' : '';
+            document.getElementById('invSignRow').style.display = isPackingList ? 'none' : 'flex';
 
             window.print();
         }
@@ -3710,9 +3797,7 @@
             document.getElementById('invCustCar').innerText = carNo;
             document.getElementById('invCustKm').innerText = currentKm;
 
-            if (receiptConfig.bankInfo) document.getElementById('invBankInfoContainer').innerText = receiptConfig.bankInfo;
-            if (receiptConfig.storeName) document.getElementById('invStoreName').innerText = receiptConfig.storeName;
-            if (receiptConfig.companyName) document.getElementById('invCompName').innerText = receiptConfig.companyName;
+            applyA4Branding(items);
 
             document.querySelectorAll('.price-col').forEach(col => col.style.display = '');
             document.getElementById('invTotalsSection').style.display = 'block';
@@ -3722,21 +3807,24 @@
             items.forEach((item, idx) => {
                 totalQtyCount += (item.qty || 0);
                 let rowTotal = (item.price * item.qty) * (1 - (item.discountPercent || 0) / 100);
-                listHtml += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}</td><td style="text-align:right;" class="price-col">${item.price.toLocaleString()}₮</td><td style="text-align:right;" class="price-col">${rowTotal.toLocaleString()}₮</td></tr>`;
+                listHtml += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
             });
             document.getElementById('invItemsList').innerHTML = listHtml;
             document.getElementById('invTotalQtyText').innerText = totalQtyCount;
 
-            document.getElementById('invSubTotal').innerText = subTotal.toLocaleString();
-            document.getElementById('invDiscount').innerText = discountAmount.toLocaleString();
+            document.getElementById('invSubTotal').innerText = money(subTotal);
+            document.getElementById('invDiscount').innerText = money(discountAmount); document.getElementById('invDiscountRow').style.display = discountAmount > 0 ? '' : 'none';
             const advRow = document.getElementById('invAdvanceRow');
             if (advancePaid > 0) {
                 advRow.style.display = 'block';
-                document.getElementById('invAdvancePaid').innerText = advancePaid.toLocaleString();
+                document.getElementById('invAdvancePaid').innerText = money(advancePaid);
             } else {
                 advRow.style.display = 'none';
             }
-            document.getElementById('invFinalTotal').innerText = creditRemaining.toLocaleString();
+            document.getElementById('invFinalTotal').innerText = money(creditRemaining);
+            applyA4PayInfo(false);
+            document.getElementById('invPayInfo').style.display = '';
+            document.getElementById('invSignRow').style.display = 'flex';
 
             document.querySelector('.plNum').innerText = invNum + "-PL";
             document.querySelector('.plDate').innerText = dateStr.slice(0, 10);
@@ -3744,9 +3832,6 @@
             document.querySelector('.plCustPhone').innerText = phone;
             document.querySelector('.plCustCar').innerText = carNo;
             document.querySelector('.plCustKm').innerText = currentKm;
-            if (receiptConfig.storeName) document.querySelector('.plStoreName').innerText = receiptConfig.storeName;
-            if (receiptConfig.companyName) document.querySelector('.plCompName').innerText = receiptConfig.companyName;
-            if (receiptConfig.phone) document.querySelector('.plPhone').innerText = receiptConfig.phone;
 
             let plListHtml = '';
             items.forEach((item, idx) => {
@@ -4036,7 +4121,10 @@
                 // Хуучин борлуулалтад дутуу талбар байвал 0 гэж үзнэ (алдаа гаргахгүй)
                 const items = (s.items || []).map(it => ({ ...it, price: Number(it.price) || 0, qty: Number(it.qty) || 0, discountPercent: Number(it.discountPercent) || 0 }));
                 const n = v => Number(v) || 0;
-                printA4Document(s.invoiceNum || 'INV', s.date || '', s.customer || '', s.phone || '', s.carNo || '', s.km || '', items, n(s.subTotal), n(s.discount), n(s.advancePaid), isPaid ? n(s.total) : n(s.creditRemaining), s.docType || 'A4_PAID', s.dueDate);
+                // Төлөгдсөн бол «Төлбөрийн баримт», төлөгдөөгүй зээл бол нэхэмжлэх (+ падаан)
+                const docT = s.docType === 'A4_PACKING_LIST' ? s.docType : (isPaid ? 'A4_PAID' : (s.docType === 'A4_INVOICE' ? 'A4_INVOICE' : 'A4_BOTH_CREDIT'));
+                printMeta = { paymentMethod: s.paymentMethod || '', vat: !!s.vat, vatAmount: n(s.vatAmount), vatRegNo: s.vatRegNo || '', soldBy: s.soldBy || '' };
+                printA4Document(s.invoiceNum || 'INV', s.date || '', s.customer || '', s.phone || '', s.carNo || '', s.km || '', items, n(s.subTotal), n(s.discount), n(s.advancePaid), isPaid ? n(s.total) : n(s.creditRemaining), docT, s.dueDate);
             }
         }
 
@@ -4200,6 +4288,7 @@
                             ${sale.isCredit && !returned ? (sale.status === 'credit_unpaid' ? `<br><small style="color:var(--warning);">Зээл: ${(sale.creditRemaining || 0).toLocaleString()}₮</small>` : '<br><small style="color:var(--success);">✅ Зээл төлөгдсөн</small>') : ''}</td>
                         <td>
                             <button class="btn-sm btn-primary" onclick="reprintA4Document('${sale.id}')">A4</button>
+                            <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" title="80мм чек дахин хэвлэх" onclick="reprintThermal('${sale.id}')">🧾</button>
                             ${(sale.items || []).some(i => i.warrantyUntilKm || i.warrantyUntilDate || i.warrantyKm > 0) ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" title="Баталгааны хуудас" onclick="reprintWarranty('${sale.id}')">🛡️</button>` : ''}
                             ${attachBtn('sale', sale.id)}
                             ${currentUserRole === 'admin' && !returned ? `<button class="btn-danger btn-sm" onclick="openReturnModal('${sale.id}')"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
