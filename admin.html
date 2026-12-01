@@ -1143,6 +1143,9 @@
                 <div class="form-group"><label>Машины №</label><input type="text" id="cpCarNo"></div>
             </div>
             <div class="form-group"><label>Тэмдэглэл</label><input type="text" id="cpNote" maxlength="200" placeholder="Жишээ: 5W30 тос хэрэглэдэг"></div>
+            <div class="form-group"><label>И-мэйл <small style="text-transform:none; color:var(--text-muted);">(байгууллага бол нягтлангийн)</small></label><input type="email" id="cpEmail" maxlength="120" placeholder="name@example.com" autocomplete="off"></div>
+            <label style="display:block; font-size:0.85rem; margin:-4px 0 4px; cursor:pointer; text-transform:none;"><input type="checkbox" id="cpEmailOk" style="width:auto; margin-right:6px;">📧 Баримт, баталгааны хуудсыг и-мэйлээр авахыг зөвшөөрсөн</label>
+            <small id="cpEmailConsentInfo" style="display:block; color:var(--text-muted); margin-bottom:10px;"></small>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
                 <button class="btn-sm btn-primary" id="cpSaveBtn" onclick="saveCustomerProfile()"><i class="fa-solid fa-floppy-disk"></i> Хадгалах</button>
                 <button class="btn-sm" id="cpAttachBtn" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="profileCandidate && profileCandidate.registered ? openAttachModal('customer', profileCandidate.id, profileCandidate.name) : alert('Эхлээд харилцагчаар бүртгэнэ үү.')">📎 Гэрээ / баримт</button>
@@ -1456,6 +1459,13 @@
                 <div class="form-group"><label>КМ:</label><input type="number" id="modalKm" min="0" oninput="renderCheckoutHistory()"></div>
             </div>
             <div class="form-group"><label>Машины загвар:</label><input type="text" id="modalCarModel" placeholder="Жишээ: Harrier MHU38" maxlength="60"></div>
+            <div style="background:rgba(59,130,246,0.08); border:1px solid var(--border); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
+                <label style="cursor:pointer; margin:0; font-size:0.9rem; text-transform:none; color:var(--text-main);"><input type="checkbox" id="modalSendEmail" onchange="onSendEmailToggle()" style="width:auto; margin-right:6px;">📧 Баримтыг и-мэйлээр илгээх (цаас хэвлэхгүй)</label>
+                <div id="modalEmailFields" style="display:none; margin-top:8px;">
+                    <input type="email" id="modalEmail" maxlength="120" placeholder="Үйлчлүүлэгчийн и-мэйл" autocomplete="off">
+                    <small style="color:var(--text-muted); display:block; margin-top:4px;">Үйлчлүүлэгчээс зөвшөөрөл авсан байх ёстой. Зөвшөөрөл нь харилцагчийн картад хадгалагдана.</small>
+                </div>
+            </div>
             <div id="modalWarrantyNote" style="display:none; font-size:0.82rem; color:var(--warning); margin:-4px 0 10px;"></div>
             <div class="form-group" id="modalInstallWrap"><label>Суурилуулалт:</label>
                 <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:0.9rem;">
@@ -1640,6 +1650,75 @@
             if (item.warrantyUntilDate) p.push(`${item.warrantyUntilDate}`);
             return p.length ? 'Баталгаа: ' + p.join(' / ') + ' хүртэл' : '';
         }
+        // ===== И-МЭЙЛ =====
+        const cleanEmail = v => String(v || '').trim().toLowerCase();
+        const validEmail = v => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[a-z]{2,}$/i.test(v) && v.length <= 120;
+        function onSendEmailToggle() {
+            const on = document.getElementById('modalSendEmail').checked;
+            document.getElementById('modalEmailFields').style.display = on ? 'block' : 'none';
+            if (on) setTimeout(() => document.getElementById('modalEmail').focus(), 30);
+        }
+        function saleHasWarranty(sale) { return (sale.items || []).some(i => i.warrantyKm > 0 || i.warrantyMonths > 0 || i.warrantyUntilKm || i.warrantyUntilDate); }
+        let mailBySale = {};
+        function mailStatusOf(saleId) { return mailBySale[saleId] || null; }
+        function mailBtn(sale) {
+            const m = mailStatusOf(sale.id);
+            const st = m ? m.status : '';
+            const icon = st === 'sent' ? '📧✓' : st === 'error' ? '📧✗' : st === 'pending' ? '📧…' : '📧';
+            const title = st === 'sent' ? `Илгээсэн: ${m.to}` : st === 'error' ? `Илгээж чадсангүй (${m.to}): ${m.error || ''} — дахин илгээх` : st === 'pending' ? `Илгээж байна: ${m.to}` : 'Баримтыг и-мэйлээр илгээх';
+            const color = st === 'sent' ? 'var(--success)' : st === 'error' ? 'var(--danger)' : 'var(--text-main)';
+            return `<button class="btn-sm" style="background:var(--input-bg); color:${color}; border:1px solid var(--border);" title="${esc(title)}" onclick="emailSalePrompt('${sale.id}')">${icon}</button>`;
+        }
+        async function uploadSalePdf(saleId, invNum, blob, title, slug, category) {
+            const now = new Date();
+            const name = `${invNum}_${slug}.pdf`;
+            const path = `attachments/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${Date.now()}_${invNum}_${slug}.pdf`;
+            await storage.ref(path).put(blob, { contentType: 'application/pdf' });
+            await db.collection("attachments").add({
+                entityType: 'sale', entityId: saleId, entityLabel: invNum,
+                title: `${invNum} ${title}`, category, fileName: name, path, size: blob.size, contentType: 'application/pdf', auto: true,
+                uploadedBy: currentUserEmail, uploadedAt: firebase.firestore.FieldValue.serverTimestamp(), uploadedAtLocal: now.toLocaleString('mn-MN')
+            });
+            return { path, name };
+        }
+        // Борлуулалтын баримт (+ баталгааны хуудас) PDF үүсгээд илгээх дараалалд оруулна. Илгээхийг сервер функц хийнэ.
+        async function emailSaleDocs(sale, saleId, to) {
+            showToastMsg(`📧 ${esc(to)} руу илгээх баримт бэлдэж байна...`);
+            try {
+                const realPrint = window.print; window.print = () => { };
+                let paid;
+                try { paid = printSaleA4(sale, true); } finally { window.print = realPrint; }
+                const files = [];
+                const blob = await buildPdfFromSections(['firstPageSection']);
+                files.push(await uploadSalePdf(saleId, sale.invoiceNum || 'INV', blob, paid ? 'Төлбөрийн баримт' : 'Нэхэмжлэх', paid ? 'barimt' : 'nekhemjlekh', 'Нэхэмжлэх'));
+                if (saleHasWarranty(sale)) files.push(await uploadSalePdf(saleId, sale.invoiceNum || 'INV', await buildWarrantyPdf(sale), 'Баталгааны хуудас', 'batalgaa', 'Бусад'));
+                await db.collection('mailQueue').add({
+                    type: 'sale_docs', saleId, invoiceNum: sale.invoiceNum || '', to, customer: sale.customer || '',
+                    files, status: 'pending', createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                showToastMsg(`📧 ${esc(to)} руу илгээх дараалалд орлоо. Тайлан дээр 📧✓ болбол хүрсэн.`);
+                return true;
+            } catch (err) {
+                console.error('И-мэйл бэлдэж чадсангүй:', err);
+                showToastMsg(`⚠️ И-мэйл бэлдэж чадсангүй: ${esc(err.message)}. Борлуулалт хадгалагдсан — Тайлангаас 📧 товчоор дахин илгээнэ үү.`);
+                return false;
+            }
+        }
+        async function emailSalePrompt(saleId) {
+            const s0 = salesData.find(x => x.id === saleId); if (!s0) return;
+            const c = s0.customerId ? customers.find(x => x.id === s0.customerId) : null;
+            const last = mailStatusOf(saleId);
+            const def = (last && last.to) || s0.email || (c && c.email) || '';
+            const v = prompt(`${s0.invoiceNum || ''} — баримтыг илгээх и-мэйл хаяг:\n(Үйлчлүүлэгч и-мэйлээр авахыг зөвшөөрсөн байх ёстой)`, def);
+            if (v === null) return;
+            const to = cleanEmail(v);
+            if (!validEmail(to)) return alert('И-мэйл хаяг буруу байна.');
+            if (c && (c.email !== to || !c.emailReceipts)) {
+                db.collection('customers').doc(c.id).update({ email: to, emailReceipts: true, emailConsentAt: firebase.firestore.FieldValue.serverTimestamp(), emailConsentBy: currentUserEmail }).catch(e => console.warn('Харилцагчийн и-мэйл хадгалж чадсангүй:', e));
+            }
+            await emailSaleDocs(s0, saleId, to);
+        }
+
         // ===== БАРИМТЫН БРЭНД, ДҮН =====
         // Moty's тосноос бусад бүх бараа (амортизатор, таваг, пүрш) RUNS логогоор явна
         const LINE_LOGOS = { motys: "Moty's_logo.webp", shock: 'runs_logo.png' }, THERMAL_LOGOS = { 'runs_logo.png': 'runs_logo_bw.png' };
@@ -1776,6 +1855,12 @@
                 snap.forEach(d => attachmentsList.push({ id: d.id, ...d.data() }));
                 refreshAttachmentCounts();
             }, err => console.warn('Баримтын жагсаалт уншиж чадсангүй (Rules шинэчлэх хэрэгтэй):', err)));
+            unsubscribers.push(db.collection("mailQueue").orderBy("createdAt", "desc").limit(400).onSnapshot(snap => {
+                const m = {};
+                snap.forEach(d => { const x = d.data(); if (x.saleId && !m[x.saleId]) m[x.saleId] = { id: d.id, ...x }; });
+                mailBySale = m;
+                if (typeof currentSalesFilter !== 'undefined' && document.getElementById('salesHistory')) filterSales(currentSalesFilter);
+            }, err => console.warn('И-мэйлийн дараалал уншиж чадсангүй (Firestore Rules-д mailQueue нэмэх хэрэгтэй):', err)));
             if (currentUserRole === 'admin') setTimeout(remindBackup, 4000);
             // Хуучин "documents" цуглуулгыг байнга уншихаа больсон (файлууд том тул) — "Бүх баримт" нээхэд шалгана
             setupFirestoreListeners();
@@ -3189,6 +3274,10 @@
             document.getElementById('cpPhone').value = c.phone || '';
             document.getElementById('cpCarNo').value = c.carNo || '';
             document.getElementById('cpNote').value = c.note || '';
+            document.getElementById('cpEmail').value = c.email || '';
+            document.getElementById('cpEmailOk').checked = !!c.emailReceipts;
+            const ca = c.emailConsentAt && c.emailConsentAt.toDate ? localISODate(c.emailConsentAt.toDate()) : '';
+            document.getElementById('cpEmailConsentInfo').textContent = c.emailReceipts && ca ? `Зөвшөөрсөн: ${ca}${c.emailConsentBy ? ' · бүртгэсэн ' + staffLabel(c.emailConsentBy) : ''}` : '';
             document.getElementById('cpSaveBtn').innerHTML = c.registered ? '<i class="fa-solid fa-floppy-disk"></i> Хадгалах' : '<i class="fa-solid fa-user-plus"></i> Харилцагчаар бүртгэх';
             document.getElementById('cpDeleteBtn').style.display = (c.registered && currentUserRole === 'admin') ? 'inline-block' : 'none';
             document.getElementById('cpOpeningBtn').style.display = (c.registered && currentUserRole === 'admin') ? 'inline-block' : 'none';
@@ -3220,9 +3309,15 @@
                 name: document.getElementById('cpName').value.trim(),
                 phone: cleanPhone(document.getElementById('cpPhone').value),
                 carNo: cleanCarNo(document.getElementById('cpCarNo').value),
-                note: document.getElementById('cpNote').value.trim()
+                note: document.getElementById('cpNote').value.trim(),
+                email: cleanEmail(document.getElementById('cpEmail').value),
+                emailReceipts: document.getElementById('cpEmailOk').checked
             };
             if (!data.name && !data.phone && !data.carNo) return alert('Нэр, утас, машины дугаарын аль нэгийг бөглөнө үү.');
+            if (data.email && !validEmail(data.email)) return alert('И-мэйл хаяг буруу байна.');
+            if (data.emailReceipts && !data.email) return alert('Зөвшөөрөл тэмдэглэхийн тулд и-мэйл хаягаа бичнэ үү.');
+            if (data.emailReceipts && !(c.registered && c.emailReceipts)) { data.emailConsentAt = firebase.firestore.FieldValue.serverTimestamp(); data.emailConsentBy = currentUserEmail; }
+            if (!data.emailReceipts && c.registered && c.emailReceipts) { data.emailConsentWithdrawnAt = firebase.firestore.FieldValue.serverTimestamp(); }
             try {
                 if (c.registered) {
                     await db.collection("customers").doc(c.id).update({ ...data, updatedBy: currentUserEmail });
@@ -3271,6 +3366,9 @@
             document.getElementById('modalCustPhone').value = c.phone || '';
             document.getElementById('modalCarNo').value = c.carNo || '';
             if (c.carModel) document.getElementById('modalCarModel').value = c.carModel;
+            document.getElementById('modalEmail').value = c.email || '';
+            document.getElementById('modalSendEmail').checked = !!(c.email && c.emailReceipts);
+            onSendEmailToggle();
             document.getElementById('modalCustomerSearch').value = '';
             document.getElementById('modalCustomerResults').innerHTML = '';
             const picked = document.getElementById('modalCustomerPicked');
@@ -3310,9 +3408,9 @@
 
         // ===== БАТАЛГААНЫ ХУУДАС (A5) =====
         function warrantyNo(sale) { return 'БХ-' + String(sale.invoiceNum || '').replace(/^INV-/, ''); }
-        function printWarranty(sale) {
+        function warrantyParts(sale, S) {
             const items = (sale.items || []).filter(i => i.warrantyKm > 0 || i.warrantyMonths > 0 || i.warrantyUntilKm || i.warrantyUntilDate);
-            if (!items.length) return alert('Энэ борлуулалтад баталгаатай бараа алга.');
+            if (!items.length) return null;
             const rc = receiptConfig || {}, delivery = sale.install === 'delivery';
             const d = saleDate(sale) || new Date(), dStr = localISODate(d);
             const kmTxt = Number(sale.km) > 0 ? Number(sale.km).toLocaleString() : '';
@@ -3324,15 +3422,15 @@
                 return p.join(' / ');
             };
             const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-            const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${e(warrantyNo(sale))}</title><style>
-                @page { size: A5; margin: 10mm; } body { font-family: Arial, sans-serif; font-size: 11pt; color: #111; margin: 0; }
-                .top { display:flex; justify-content:space-between; border-bottom: 1.5px solid #111; padding-bottom: 6px; }
-                .muted { color:#555; font-size: 9pt; } h1 { font-size: 14pt; margin: 0; } .no { font-family: monospace; font-size: 12pt; }
-                .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; padding: 8px 0; border-bottom: 0.5px solid #999; font-size: 10pt; }
-                table { width:100%; border-collapse: collapse; margin: 8px 0; font-size: 10pt; } th { text-align:left; border-bottom: 0.5px solid #999; font-weight: 600; padding: 3px 0; }
-                td { padding: 3px 0; } .terms { border: 0.5px solid #999; border-radius: 6px; padding: 6px 8px; font-size: 8.5pt; color:#333; }
-                .sig { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; font-size: 9pt; } .line { border-bottom: 0.5px solid #111; height: 20px; }
-            </style></head><body>
+            return { css: `
+                ${S === 'body' ? '@page { size: A5; margin: 10mm; }' : ''} ${S} { font-family: Arial, sans-serif; font-size: 11pt; color: #111; margin: 0; }
+                ${S} .top { display:flex; justify-content:space-between; border-bottom: 1.5px solid #111; padding-bottom: 6px; }
+                ${S} .muted { color:#555; font-size: 9pt; } ${S} h1 { font-size: 14pt; margin: 0; } ${S} .no { font-family: monospace; font-size: 12pt; }
+                ${S} .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; padding: 8px 0; border-bottom: 0.5px solid #999; font-size: 10pt; }
+                ${S} table { width:100%; border-collapse: collapse; margin: 8px 0; font-size: 10pt; } ${S} th { text-align:left; border-bottom: 0.5px solid #999; font-weight: 600; padding: 3px 0; }
+                ${S} td { padding: 3px 0; } ${S} .terms { border: 0.5px solid #999; border-radius: 6px; padding: 6px 8px; font-size: 8.5pt; color:#333; }
+                ${S} .sig { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; font-size: 9pt; } ${S} .line { border-bottom: 0.5px solid #111; height: 20px; }
+            `, body: `
             <div class="top"><div><img src="${new URL(receiptBrand(sale.items).logo, location.href).href}" alt="" style="max-height:44px; max-width:200px; display:block; margin-bottom:4px;"><div class="muted">${e(rc.companyName || 'Эвримоторс ХХК')} · Kazama · RS★R · KIC · RUNS</div><div class="muted">Утас ${e(rc.phone || '')} · ${e(rc.address || '')}</div></div>
             <div style="text-align:right;"><div style="font-weight:700;">Баталгааны хуудас</div><div class="no">№ ${e(warrantyNo(sale))}</div><div class="muted">${e(dStr)}</div></div></div>
             <div class="grid"><div>Үйлчлүүлэгч: <b>${e(sale.customer || '')}</b></div><div>Утас: ${e(sale.phone || '')}</div>
@@ -3343,11 +3441,35 @@
             ${items.map(i => `<tr><td>${e(i.name)}</td><td style="text-align:center;">${e(i.qty)}</td><td style="text-align:right;"><b>${e(until(i))}</b></td></tr>`).join('')}</table>
             <div class="terms"><b>Баталгааны нөхцөл</b><br>1. Амортизатор 10,000 км, пүрш 12 сарын баталгаатай (аль түрүүлж хүрснээр).<br>2. Баталгаа хүчинтэй байхын тулд энэ хуудсыг хадгална.<br>3. Осол, буруу ашиглалт, зөвшөөрөлгүй задалсан тохиолдолд баталгаа хамаарахгүй.<br>4. Баталгаат солилтыг зөвхөн Every Motors-т хийнэ.</div>
             <div class="sig"><div>Суурилуулсан: <b>${delivery ? 'Хүргэлт / суурилуулалтгүй' : e((sale.engineers || []).join(', '))}</b><div class="line"></div>Гарын үсэг</div><div>Хүлээн авсан: <b>${e(sale.customer || '')}</b><div class="line"></div>Гарын үсэг</div></div>
-            </body></html>`;
+            `, title: warrantyNo(sale) };
+        }
+        function printWarranty(sale) {
+            const p = warrantyParts(sale, 'body');
+            if (!p) return alert('Энэ борлуулалтад баталгаатай бараа алга.');
+            const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(p.title)}</title><style>${p.css}</style></head><body>${p.body}</body></html>`;
             const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0;';
             document.body.appendChild(fr);
             fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
             setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e2) { } setTimeout(() => fr.remove(), 60000); }, 300);
+        }
+        // Баталгааны хуудсыг A5 PDF болгоно (и-мэйлд хавсаргах)
+        async function buildWarrantyPdf(sale) {
+            const p = warrantyParts(sale, '.wcap');
+            if (!p) throw new Error('баталгаатай бараа алга');
+            await loadScriptOnce('htmlToImage', PDF_LIBS.htmlToImage);
+            await loadScriptOnce('PDFLib', PDF_LIBS.PDFLib);
+            const box = document.createElement('div');
+            box.className = 'pdf-capture';
+            box.style.width = '559px'; box.style.padding = '38px';
+            box.innerHTML = `<style>${p.css}</style><div class="wcap">${p.body}</div>`;
+            document.body.appendChild(box);
+            let dataUrl;
+            try { dataUrl = await nodeToJpeg(box); } finally { box.remove(); }
+            const pdf = await PDFLib.PDFDocument.create();
+            const img = await pdf.embedJpg(Uint8Array.from(atob(dataUrl.split(',')[1]), c => c.charCodeAt(0)));
+            const W = 419.53, H = 595.28, k = Math.min(W / img.width, H / img.height);
+            pdf.addPage([W, H]).drawImage(img, { x: (W - img.width * k) / 2, y: H - img.height * k, width: img.width * k, height: img.height * k });
+            return new Blob([await pdf.save()], { type: 'application/pdf' });
         }
         function reprintWarranty(id) { const s0 = salesData.find(x => x.id === id); if (s0) printWarranty(s0); }
 
@@ -3427,7 +3549,8 @@
 
         function clearCheckoutCustomer() {
             checkoutCustomerId = null;
-            ['modalCustName', 'modalCustPhone', 'modalCarNo', 'modalKm', 'modalCustomerSearch'].forEach(id => document.getElementById(id).value = '');
+            ['modalCustName', 'modalCustPhone', 'modalCarNo', 'modalKm', 'modalCustomerSearch', 'modalEmail'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('modalSendEmail').checked = false; onSendEmailToggle();
             document.getElementById('modalCustomerPicked').style.display = 'none';
             document.getElementById('modalCustomerResults').innerHTML = '';
             coHist = null; renderCheckoutHistory();
@@ -3579,6 +3702,9 @@
             if (needInstall && !installMode) return alert('Суурилуулалтыг сонгоно уу: «Манайд суурилуулсан» эсвэл «Хүргэлт / суурилуулалтгүй».');
             if (installMode === 'installed' && !engineers.length) return alert('Суурилуулсан инженерийг сонгоно уу.');
             if (installMode !== 'delivery' && cart.some(i => i.warrantyKm > 0) && !(kmNum > 0)) { document.getElementById('modalKm').focus(); return alert('Баталгаатай бараанд машины одоогийн КМ-ийг заавал бичнэ үү.'); }
+            const sendEmail = document.getElementById('modalSendEmail').checked;
+            const emailTo = cleanEmail(document.getElementById('modalEmail').value);
+            if (sendEmail && !validEmail(emailTo)) { document.getElementById('modalEmail').focus(); return alert('Үйлчлүүлэгчийн и-мэйл хаягийг зөв бичнэ үү.'); }
             const currentKm = kmNum > 0 ? String(kmNum) : 'Бичигдээгүй';
             const carModel = document.getElementById('modalCarModel').value.trim();
             // Баталгаа: зарсан үеийн км + ангиллын баталгааны км
@@ -3621,20 +3747,28 @@
                     const custRef = db.collection("customers").doc();
                     batch.set(custRef, {
                         type: 'Хувь хүн', name: custName, phone, carNo: carNo === 'Бүртгэлгүй' ? '' : carNo, carModel,
+                        ...(sendEmail ? { email: emailTo, emailReceipts: true, emailConsentAt: firebase.firestore.FieldValue.serverTimestamp(), emailConsentBy: currentUserEmail } : {}),
                         createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp()
                     });
                     customerId = custRef.id;
                 }
             }
 
-            batch.set(saleRef, {
+            // Бүртгэлтэй харилцагчийн и-мэйл, зөвшөөрлийг шинэчилнэ
+            if (sendEmail && customerId) {
+                const ex = customers.find(x => x.id === customerId);
+                if (ex && (ex.email !== emailTo || !ex.emailReceipts)) batch.update(db.collection("customers").doc(customerId), { email: emailTo, emailReceipts: true, emailConsentAt: firebase.firestore.FieldValue.serverTimestamp(), emailConsentBy: currentUserEmail });
+            }
+            const saleData = {
                 invoiceNum: invNum, date: dateStr, timestamp: firebase.firestore.FieldValue.serverTimestamp(),
                 paymentMethod, docType, customer: custName, customerId: customerId || null, phone, carNo,
                 vat: vatIssued, vatAmount: vatIssued ? Math.round(finalTotal / 11) : 0, vatRegNo, km: currentKm, carModel, lines: saleLineList, install: installMode, engineers: installMode === 'installed' ? engineers : [], notes, items: saleItems,
                 subTotal, discount: discountAmount, total: finalTotal, isCredit, advancePaid, creditRemaining, dueDate,
                 status: isCredit ? (creditRemaining <= 0 ? 'completed' : 'credit_unpaid') : 'completed',
-                soldBy: currentUserEmail
-            });
+                soldBy: currentUserEmail,
+                ...(sendEmail ? { email: emailTo } : {})
+            };
+            batch.set(saleRef, saleData);
 
             try {
                 await batch.commit();
@@ -3647,6 +3781,14 @@
             document.getElementById('modalVat').checked = false;
             document.getElementById('modalVatRegNo').value = '';
             toggleVatFields();
+
+            if (sendEmail) {
+                // Цаасгүй: баримт, баталгааг PDF болгож и-мэйлээр илгээнэ
+                document.getElementById('modalCarModel').value = '';
+                cart = []; renderCart();
+                emailSaleDocs({ ...saleData, date: dateStr }, saleRef.id, emailTo);
+                return;
+            }
 
             printMeta = { paymentMethod, vat: vatIssued, vatAmount: vatIssued ? Math.round(finalTotal / 11) : 0, vatRegNo, soldBy: currentUserEmail };
             if (docType === 'THERMAL') {
@@ -4115,18 +4257,22 @@
                 </tr>`).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">Энэ хугацаанд зээлийн төлөлт алга.</td></tr>';
         }
 
+        // Борлуулалтын А4 баримтыг зурна (forEmail: падаангүй, зөвхөн 1-р хуудас). Төлөгдсөн эсэхийг буцаана.
+        function printSaleA4(s, forEmail) {
+            let isPaid = s.status === 'completed' && !s.creditRemaining;
+            // Хуучин борлуулалтад дутуу талбар байвал 0 гэж үзнэ (алдаа гаргахгүй)
+            const items = (s.items || []).map(it => ({ ...it, price: Number(it.price) || 0, qty: Number(it.qty) || 0, discountPercent: Number(it.discountPercent) || 0 }));
+            const n = v => Number(v) || 0;
+            // Төлөгдсөн бол «Төлбөрийн баримт», төлөгдөөгүй зээл бол нэхэмжлэх (+ падаан)
+            let docT = s.docType === 'A4_PACKING_LIST' ? s.docType : (isPaid ? 'A4_PAID' : (s.docType === 'A4_INVOICE' ? 'A4_INVOICE' : 'A4_BOTH_CREDIT'));
+            if (forEmail && docT !== 'A4_PAID') docT = 'A4_INVOICE';
+            printMeta = { paymentMethod: s.paymentMethod || '', vat: !!s.vat, vatAmount: n(s.vatAmount), vatRegNo: s.vatRegNo || '', soldBy: s.soldBy || '' };
+            printA4Document(s.invoiceNum || 'INV', s.date || '', s.customer || '', s.phone || '', s.carNo || '', s.km || '', items, n(s.subTotal), n(s.discount), n(s.advancePaid), isPaid ? n(s.total) : n(s.creditRemaining), docT, s.dueDate);
+            return isPaid;
+        }
         function reprintA4Document(saleId) {
             const s = salesData.find(item => item.id === saleId);
-            if (s) {
-                let isPaid = s.status === 'completed' && !s.creditRemaining;
-                // Хуучин борлуулалтад дутуу талбар байвал 0 гэж үзнэ (алдаа гаргахгүй)
-                const items = (s.items || []).map(it => ({ ...it, price: Number(it.price) || 0, qty: Number(it.qty) || 0, discountPercent: Number(it.discountPercent) || 0 }));
-                const n = v => Number(v) || 0;
-                // Төлөгдсөн бол «Төлбөрийн баримт», төлөгдөөгүй зээл бол нэхэмжлэх (+ падаан)
-                const docT = s.docType === 'A4_PACKING_LIST' ? s.docType : (isPaid ? 'A4_PAID' : (s.docType === 'A4_INVOICE' ? 'A4_INVOICE' : 'A4_BOTH_CREDIT'));
-                printMeta = { paymentMethod: s.paymentMethod || '', vat: !!s.vat, vatAmount: n(s.vatAmount), vatRegNo: s.vatRegNo || '', soldBy: s.soldBy || '' };
-                printA4Document(s.invoiceNum || 'INV', s.date || '', s.customer || '', s.phone || '', s.carNo || '', s.km || '', items, n(s.subTotal), n(s.discount), n(s.advancePaid), isPaid ? n(s.total) : n(s.creditRemaining), docT, s.dueDate);
-            }
+            if (s) printSaleA4(s);
         }
 
         function openEditProductModal(id) {
@@ -4290,6 +4436,7 @@
                         <td>
                             <button class="btn-sm btn-primary" onclick="reprintA4Document('${sale.id}')">A4</button>
                             <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" title="80мм чек дахин хэвлэх" onclick="reprintThermal('${sale.id}')">🧾</button>
+                            ${!returned ? mailBtn(sale) : ''}
                             ${(sale.items || []).some(i => i.warrantyUntilKm || i.warrantyUntilDate || i.warrantyKm > 0) ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" title="Баталгааны хуудас" onclick="reprintWarranty('${sale.id}')">🛡️</button>` : ''}
                             ${attachBtn('sale', sale.id)}
                             ${currentUserRole === 'admin' && !returned ? `<button class="btn-danger btn-sm" onclick="openReturnModal('${sale.id}')"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
@@ -4554,8 +4701,12 @@
             clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
             box.appendChild(clone);
             document.body.appendChild(box);
-            try {
+            try { return await nodeToJpeg(box); } finally { box.remove(); }
+        }
+        async function nodeToJpeg(box) {
+            {
                 await new Promise(r => setTimeout(r, 60));
+                await Promise.all([...box.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
                 // Ачаалагдахгүй зураг (лого г.м.) байвал хоосон зургаар орлуулж, бүх процесс зогсохгүй байна
                 const opts = { quality: 0.85, pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: false,
                     imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
@@ -4571,7 +4722,7 @@
                     console.warn('Фонттойгоор зурж чадсангүй, энгийн фонтоор дахин оролдож байна:', e);
                     return await htmlToImage.toJpeg(box, { ...opts, skipFonts: true });
                 }
-            } finally { box.remove(); }
+            }
         }
         async function buildPdfFromSections(sectionIds) {
             await loadScriptOnce('htmlToImage', PDF_LIBS.htmlToImage);
