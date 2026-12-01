@@ -397,6 +397,7 @@
         <button class="sb-item" data-nav="credit" onclick="showPage('credit')"><i class="fa-solid fa-hand-holding-dollar"></i> Зээл & Төлөлт <span class="sb-count" id="sbCreditCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="reports" onclick="showPage('reports')"><i class="fa-solid fa-chart-line"></i> Тайлан</button>
         <button class="sb-item admin-only" style="display:none;" data-nav="web" onclick="showPage('web')"><i class="fa-solid fa-globe"></i> Вэб сайт <span class="sb-count" id="sbWebCount" style="display:none;"></span></button>
+        <button class="sb-item admin-only" style="display:none;" data-nav="mail" onclick="showPage('mail')"><i class="fa-solid fa-envelope"></i> И-мэйл <span class="sb-count" id="sbMailErr" style="display:none;"></span></button>
         <button class="sb-item admin-only" style="display:none;" data-nav="manage" onclick="showPage('manage')"><i class="fa-solid fa-screwdriver-wrench"></i> Удирдлага</button>
         <div class="sb-label">Хэрэгсэл</div>
         <button class="sb-item" onclick="openOilCalculatorModal()"><i class="fa-solid fa-calculator"></i> Тосны тооцоолуур</button>
@@ -464,6 +465,22 @@
 
         <!-- ЗҮҮН БАГАНА -->
         <!-- ВЭБ САЙТ (менежер) -->
+        <div class="card admin-only" data-page="mail" style="display:none;">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-envelope"></i> Компанийн и-мэйл</h2>
+                <a class="btn-sm btn-primary" href="https://webmail.everymotors.mn" target="_blank" rel="noopener" style="text-decoration:none;"><i class="fa-solid fa-arrow-up-right-from-square"></i> info@everymotors.mn нээх</a>
+            </div>
+            <p style="color:var(--text-muted); font-size:0.85rem; margin:0 0 12px;">Мэйл унших, бичих бол дээрх товчоор webmail нээгдэнэ. Доорх жагсаалт нь касс автоматаар илгээсэн баримтууд (тэд webmail-ийн «Sent» хавтсанд ордоггүй).</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <input type="text" id="mailSearch" placeholder="🔍 И-мэйл, харилцагч, баримтын дугаар" oninput="renderMailLog()" style="flex:2; min-width:200px;">
+                <select id="mailStatusFilter" onchange="renderMailLog()" style="flex:1; min-width:140px;"><option value="">Бүх төлөв</option><option value="sent">✓ Илгээсэн</option><option value="error">✗ Алдаатай</option><option value="pending">… Хүлээгдэж буй</option></select>
+            </div>
+            <div style="overflow-x:auto;"><table>
+                <thead><tr><th>Огноо</th><th>Хэнд</th><th>Баримт</th><th>Төлөв</th><th></th></tr></thead>
+                <tbody id="mailLogBody"><tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Ачаалж байна...</td></tr></tbody>
+            </table></div>
+        </div>
+
         <div class="card admin-only" data-page="web" style="display:none;">
             <div class="card-header">
                 <h2><i class="fa-solid fa-globe"></i> everymotors.mn удирдлага</h2>
@@ -1659,7 +1676,22 @@
             if (on) setTimeout(() => document.getElementById('modalEmail').focus(), 30);
         }
         function saleHasWarranty(sale) { return (sale.items || []).some(i => i.warrantyKm > 0 || i.warrantyMonths > 0 || i.warrantyUntilKm || i.warrantyUntilDate); }
-        let mailBySale = {};
+        let mailBySale = {}, mailList = [];
+        function renderMailLog() {
+            const body = document.getElementById('mailLogBody'); if (!body) return;
+            const q = (document.getElementById('mailSearch').value || '').toLowerCase().trim();
+            const f = document.getElementById('mailStatusFilter').value;
+            const errs = mailList.filter(m => m.status === 'error').length;
+            const b = document.getElementById('sbMailErr'); if (b) { b.textContent = errs; b.style.display = errs ? '' : 'none'; }
+            const rows = mailList.filter(m => (!f || m.status === f) && (!q || [m.to, m.customer, m.invoiceNum].join(' ').toLowerCase().includes(q)));
+            body.innerHTML = rows.length ? rows.map(m => {
+                const d = m.createdAt && m.createdAt.toDate ? m.createdAt.toDate().toLocaleString('mn-MN') : '';
+                const st = m.status === 'sent' ? '<span style="color:var(--success);">✓ Илгээсэн</span>' : m.status === 'error' ? `<span style="color:var(--danger);" title="${esc(m.error || '')}">✗ ${esc(m.error || 'Алдаа')}</span>` : '<span style="color:var(--text-muted);">… Хүлээгдэж байна</span>';
+                const FN = { barimt: 'Төлбөрийн баримт', batalgaa: 'Баталгааны хуудас', nekhemjlekh: 'Нэхэмжлэх' };
+                const files = (m.files || []).map(x => { const k = String(x.name || '').replace(/^INV-\d+_/, '').replace('.pdf', ''); return esc(FN[k] || k); }).join(', ');
+                return `<tr><td><small>${esc(d)}</small></td><td>${esc(m.to)}<br><small style="color:var(--text-muted);">${esc(m.customer || '')}</small></td><td>${esc(m.invoiceNum || '')}<br><small style="color:var(--text-muted);">${files}</small></td><td style="font-size:0.82rem;">${st}</td><td>${m.status !== 'sent' && m.saleId ? `<button class="btn-sm btn-primary" onclick="emailSalePrompt('${esc(m.saleId)}')">Дахин</button>` : ''}</td></tr>`;
+            }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Илгээсэн мэйл алга.</td></tr>';
+        }
         function mailStatusOf(saleId) { return mailBySale[saleId] || null; }
         function mailBtn(sale) {
             const m = mailStatusOf(sale.id);
@@ -1856,9 +1888,9 @@
                 refreshAttachmentCounts();
             }, err => console.warn('Баримтын жагсаалт уншиж чадсангүй (Rules шинэчлэх хэрэгтэй):', err)));
             unsubscribers.push(db.collection("mailQueue").orderBy("createdAt", "desc").limit(400).onSnapshot(snap => {
-                const m = {};
-                snap.forEach(d => { const x = d.data(); if (x.saleId && !m[x.saleId]) m[x.saleId] = { id: d.id, ...x }; });
-                mailBySale = m;
+                const m = {}, all = [];
+                snap.forEach(d => { const x = { id: d.id, ...d.data() }; all.push(x); if (x.saleId && !m[x.saleId]) m[x.saleId] = x; });
+                mailBySale = m; mailList = all; renderMailLog();
                 if (typeof currentSalesFilter !== 'undefined' && document.getElementById('salesHistory')) filterSales(currentSalesFilter);
             }, err => console.warn('И-мэйлийн дараалал уншиж чадсангүй (Firestore Rules-д mailQueue нэмэх хэрэгтэй):', err)));
             if (currentUserRole === 'admin') setTimeout(remindBackup, 4000);
@@ -5599,14 +5631,14 @@
             } catch (e) { alert('Алдаа: ' + e.message); }
         }
 
-        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', web: 'Вэб сайт (everymotors.mn)' };
+        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл' };
         let currentPage = 'dashboard';
         let chartRange = 30;
 
         function showPage(page) {
             // Кассчинд самбар (орлогын тойм), удирдлага, вэб сайт харагдахгүй — касс руу шилжүүлнэ
             if (!PAGE_TITLES[page]) page = currentUserRole === 'admin' ? 'dashboard' : 'pos';
-            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web')) page = 'pos';
+            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail')) page = 'pos';
             currentPage = page;
             try { localStorage.setItem('lastPage', page); } catch (e) { }
             document.querySelectorAll('#mainSystemContainer [data-page]').forEach(el => el.classList.toggle('page-hidden', el.dataset.page !== page));
