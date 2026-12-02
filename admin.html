@@ -397,6 +397,7 @@
         <button class="sb-item" data-nav="credit" onclick="showPage('credit')"><i class="fa-solid fa-hand-holding-dollar"></i> Зээл & Төлөлт <span class="sb-count" id="sbCreditCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="reports" onclick="showPage('reports')"><i class="fa-solid fa-chart-line"></i> Тайлан</button>
         <button class="sb-item admin-only" style="display:none;" data-nav="web" onclick="showPage('web')"><i class="fa-solid fa-globe"></i> Вэб сайт <span class="sb-count" id="sbWebCount" style="display:none;"></span></button>
+        <button class="sb-item admin-only" style="display:none;" data-nav="edits" onclick="showPage('edits')"><i class="fa-solid fa-pen-to-square"></i> Засварууд <span class="sb-count" id="sbEditsNew" style="display:none;"></span></button>
         <button class="sb-item admin-only" style="display:none;" data-nav="mail" onclick="showPage('mail')"><i class="fa-solid fa-envelope"></i> И-мэйл <span class="sb-count" id="sbMailErr" style="display:none;"></span></button>
         <button class="sb-item admin-only" style="display:none;" data-nav="manage" onclick="showPage('manage')"><i class="fa-solid fa-screwdriver-wrench"></i> Удирдлага</button>
         <div class="sb-label">Хэрэгсэл</div>
@@ -465,6 +466,22 @@
 
         <!-- ЗҮҮН БАГАНА -->
         <!-- ВЭБ САЙТ (менежер) -->
+        <div class="card admin-only" data-page="edits" style="display:none;">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-pen-to-square"></i> Баримтын засвар, нөхөж бүртгэл</h2>
+                <button class="btn-sm btn-primary" onclick="markAllEditsReviewed()">Бүгдийг харсан ✓</button>
+            </div>
+            <p style="color:var(--text-muted); font-size:0.85rem; margin:0 0 12px;">Кассчин баримт засах эсвэл огноогоор нөхөж бүртгэх бүрт энд гарна. Шалгаад «Харсан» дарна. Асуудалтай бол баримтыг дахин засна эсвэл буцаана.</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <select id="editsFilter" onchange="renderEditsLog()" style="flex:1; min-width:160px;"><option value="new">🔴 Хараагүй</option><option value="">Бүгд</option></select>
+                <input type="text" id="editsSearch" placeholder="🔍 Баримт, харилцагч, ажилтан" oninput="renderEditsLog()" style="flex:2; min-width:200px;">
+            </div>
+            <div style="overflow-x:auto;"><table>
+                <thead><tr><th>Хэзээ / Хэн</th><th>Баримт</th><th>Юу өөрчилсөн</th><th>Дүн</th><th></th></tr></thead>
+                <tbody id="editsLogBody"><tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Ачаалж байна...</td></tr></tbody>
+            </table></div>
+        </div>
+
         <div class="card admin-only" data-page="mail" style="display:none;">
             <div class="card-header">
                 <h2><i class="fa-solid fa-envelope"></i> Компанийн и-мэйл</h2>
@@ -1545,7 +1562,7 @@
                 </div>
             </div>
             <div class="form-group"><label>Тэмдэглэл:</label><textarea id="modalNotes" rows="2"></textarea></div>
-            <div class="admin-only" id="modalBackdateBox" style="display:none; background:rgba(245,158,11,0.08); border:1px dashed rgba(245,158,11,0.5); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
+            <div id="modalBackdateBox" style="background:rgba(245,158,11,0.08); border:1px dashed rgba(245,158,11,0.5); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
                 <label style="text-transform:none; color:var(--text-main); margin-bottom:6px;">📅 Нөхөж бүртгэх: борлуулсан огноо <small style="color:var(--text-muted);">(хоосон бол одоо)</small></label>
                 <input type="datetime-local" id="modalSaleDate" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); border-radius:10px; padding:10px 12px; width:100%; color-scheme:dark;">
                 <label style="cursor:pointer; margin:6px 0 0; font-size:0.85rem; text-transform:none; color:var(--text-main);"><input type="checkbox" id="modalBackdateStock" checked style="width:auto; margin-right:6px;">Үлдэгдлээс хасах <small style="color:var(--text-muted);">(бараа тоолсны дараа хасагдсан бол чеклэхгүй)</small></label>
@@ -1726,6 +1743,33 @@
             if (on) setTimeout(() => document.getElementById('modalEmail').focus(), 30);
         }
         function saleHasWarranty(sale) { return (sale.items || []).some(i => i.warrantyKm > 0 || i.warrantyMonths > 0 || i.warrantyUntilKm || i.warrantyUntilDate); }
+        let editsList = [];
+        function renderEditsLog() {
+            const body = document.getElementById('editsLogBody'); if (!body) return;
+            const nNew = editsList.filter(e => !e.reviewed).length;
+            const b = document.getElementById('sbEditsNew'); if (b) { b.textContent = nNew; b.style.display = nNew ? '' : 'none'; }
+            const f = document.getElementById('editsFilter').value, q = (document.getElementById('editsSearch').value || '').toLowerCase().trim();
+            const rows = editsList.filter(e => (f !== 'new' || !e.reviewed) && (!q || [e.invoiceNum, e.customer, e.by, e.changes, e.reason].join(' ').toLowerCase().includes(q)));
+            body.innerHTML = rows.length ? rows.map(e => {
+                const diff = (Number(e.totalAfter) || 0) - (Number(e.totalBefore) || 0);
+                const stk = Object.keys(e.stockDelta || {}).map(id => { const p = inventory.find(x => x.id === id); const d = e.stockDelta[id]; return `${esc(p ? p.name : id)} ${d > 0 ? '+' : ''}${d}`; }).join(', ');
+                return `<tr style="${e.reviewed ? 'opacity:.6;' : ''}">
+                    <td><small>${esc(e.atLocal || '')}</small><br><b>${esc(staffLabel(e.by))}</b></td>
+                    <td>${esc(e.invoiceNum || '')}<br><small style="color:var(--text-muted);">${esc(e.customer || '')}</small><br>${e.type === 'backdate' ? '<span style="color:var(--warning); font-size:0.75rem;">📅 Нөхөж бүртгэл</span>' : '<span style="color:#f59e0b; font-size:0.75rem;">✏ Засвар</span>'}</td>
+                    <td style="font-size:0.8rem; max-width:380px;">${esc(e.changes || '')}${e.reason ? `<br><i style="color:var(--text-muted);">Шалтгаан: ${esc(e.reason)}</i>` : ''}${stk ? `<br><small style="color:var(--text-muted);">Үлдэгдэл: ${stk}</small>` : ''}</td>
+                    <td style="white-space:nowrap;">${e.type === 'backdate' ? money(e.totalAfter) + '₮' : `${money(e.totalBefore)} → ${money(e.totalAfter)}₮<br><small style="color:${diff < 0 ? 'var(--danger)' : diff > 0 ? 'var(--success)' : 'var(--text-muted)'};">${diff > 0 ? '+' : ''}${money(diff)}₮</small>`}</td>
+                    <td style="white-space:nowrap;">${e.reviewed ? `<small style="color:var(--success);">✓ ${esc(staffLabel(e.reviewedBy || ''))}</small>` : `<button class="btn-sm btn-primary" onclick="markEditReviewed('${esc(e.id)}')">Харсан ✓</button>`}</td></tr>`;
+            }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Хараагүй засвар алга.</td></tr>';
+        }
+        async function markEditReviewed(id) {
+            try { await db.collection('saleEdits').doc(id).update({ reviewed: true, reviewedBy: currentUserEmail, reviewedAt: firebase.firestore.FieldValue.serverTimestamp() }); }
+            catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
+        }
+        async function markAllEditsReviewed() {
+            const ids = editsList.filter(e => !e.reviewed).map(e => e.id); if (!ids.length) return;
+            if (!confirm(`${ids.length} засварыг бүгдийг «харсан» гэж тэмдэглэх үү?`)) return;
+            for (let i = 0; i < ids.length; i += 400) { const b = db.batch(); ids.slice(i, i + 400).forEach(id => b.update(db.collection('saleEdits').doc(id), { reviewed: true, reviewedBy: currentUserEmail, reviewedAt: firebase.firestore.FieldValue.serverTimestamp() })); await b.commit(); }
+        }
         let mailBySale = {}, mailList = [];
         function renderMailLog() {
             const body = document.getElementById('mailLogBody'); if (!body) return;
@@ -1937,6 +1981,9 @@
                 snap.forEach(d => attachmentsList.push({ id: d.id, ...d.data() }));
                 refreshAttachmentCounts();
             }, err => console.warn('Баримтын жагсаалт уншиж чадсангүй (Rules шинэчлэх хэрэгтэй):', err)));
+            if (currentUserRole === 'admin') unsubscribers.push(db.collection("saleEdits").orderBy("at", "desc").limit(500).onSnapshot(snap => {
+                editsList = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderEditsLog();
+            }, err => console.warn('Засварын бүртгэл уншиж чадсангүй (Firestore Rules-д saleEdits нэмэх хэрэгтэй):', err)));
             unsubscribers.push(db.collection("mailQueue").orderBy("createdAt", "desc").limit(400).onSnapshot(snap => {
                 const m = {}, all = [];
                 snap.forEach(d => { const x = { id: d.id, ...d.data() }; all.push(x); if (x.saleId && !m[x.saleId]) m[x.saleId] = x; });
@@ -3870,7 +3917,7 @@
             const discountAmount = parseFloat(document.getElementById('discountAmount').innerText.replace(/,/g, ''));
             const finalTotal = parseFloat(document.getElementById('cartTotal').innerText.replace(/,/g, ''));
             // 📅 Нөхөж бүртгэх (зөвхөн менежер)
-            const bdRaw = currentUserRole === 'admin' ? document.getElementById('modalSaleDate').value : '';
+            const bdRaw = document.getElementById('modalSaleDate').value;
             const backDate = bdRaw ? new Date(bdRaw) : null;
             if (backDate && (isNaN(backDate) || backDate > new Date())) return alert('Борлуулсан огноо буруу байна (ирээдүйн огноо байж болохгүй).');
             const skipStock = !!backDate && !document.getElementById('modalBackdateStock').checked;
@@ -3932,7 +3979,12 @@
             clearCheckoutCustomer();
             document.getElementById('modalNotes').value = '';
             document.getElementById('modalSaleDate').value = ''; document.getElementById('modalBackdateStock').checked = true;
-            if (backDate) logAudit('sale_backdate', `Нөхөж бүртгэв: ${invNum} ${custName} ${finalTotal.toLocaleString()}₮ → ${dateStr}${skipStock ? ' (үлдэгдэл хасаагүй)' : ''}`);
+            if (backDate) {
+                logAudit('sale_backdate', `Нөхөж бүртгэв: ${invNum} ${custName} ${finalTotal.toLocaleString()}₮ → ${dateStr}${skipStock ? ' (үлдэгдэл хасаагүй)' : ''}`);
+                db.collection('saleEdits').add({ type: 'backdate', saleId: saleRef.id, invoiceNum: invNum, customer: custName, by: currentUserEmail, at: firebase.firestore.FieldValue.serverTimestamp(), atLocal: new Date().toLocaleString('mn-MN'),
+                    reason: notes || '', changes: `Нөхөж бүртгэсэн: ${dateStr}, ${finalTotal.toLocaleString()}₮${skipStock ? ', үлдэгдэл хасаагүй' : ''} — ${saleItems.map(i => i.name + ' ×' + i.qty).join(', ')}`.slice(0, 900),
+                    totalBefore: 0, totalAfter: finalTotal, stockDelta: {}, reviewed: currentUserRole === 'admin' }).catch(e => console.warn('saleEdits:', e));
+            }
             document.getElementById('modalVat').checked = false;
             document.getElementById('modalVatRegNo').value = '';
             toggleVatFields();
@@ -4587,7 +4639,6 @@
         let esCtx = null;
         const toLocalInput = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
         function openEditSale(id) {
-            if (currentUserRole !== 'admin') return;
             const s0 = salesData.find(x => x.id === id); if (!s0 || s0.status === 'returned') return;
             esCtx = { id, orig: s0, items: (s0.items || []).map(i => ({ ...i, qty: Number(i.qty) || 0, price: Number(i.price) || 0, discountPercent: Number(i.discountPercent) || 0 })) };
             document.getElementById('esInv').textContent = s0.invoiceNum || '';
@@ -4686,15 +4737,22 @@
             if (!ch.length) return err('Өөрчлөлт алга.');
             if (!confirm(`${o.invoiceNum || ''} засах уу?\n\n• ${ch.join('\n• ')}`)) return;
             upd.edits = firebase.firestore.FieldValue.arrayUnion({ by: currentUserEmail, atLocal: new Date().toLocaleString('mn-MN'), reason, changes: ch.join('; ').slice(0, 900) });
-            const batch = db.batch();
-            batch.update(db.collection('sales').doc(esCtx.id), upd);
+            // Засвар бүр saleEdits-д бүртгэгдэж менежерт тайлагнагдана; үлдэгдлийн өөрчлөлт энэ бүртгэлтэй холбогдоно (Firestore дүрэм шалгана)
+            const eRef = db.collection('saleEdits').doc();
+            upd.lastEdit = eRef.id;
+            const stockDelta = {};
             if (document.getElementById('esStock').checked && !o.stockSkipped) {
                 ids.forEach(id => {
                     const delta = roundL((qOld[id] || 0) - (qNew[id] || 0)); // эерэг = агуулахад буцна
                     const p = inventory.find(x => x.id === id);
-                    if (delta && p && !isServiceProduct(p)) batch.update(db.collection('inventory').doc(id), { stock: inc(delta) });
+                    if (delta && p && !isServiceProduct(p)) stockDelta[id] = delta;
                 });
             }
+            const batch = db.batch();
+            batch.set(eRef, { type: 'edit', saleId: esCtx.id, invoiceNum: o.invoiceNum || '', customer: upd.customer, by: currentUserEmail, at: firebase.firestore.FieldValue.serverTimestamp(), atLocal: new Date().toLocaleString('mn-MN'),
+                reason, changes: ch.join('; ').slice(0, 900), totalBefore: Number(o.total) || 0, totalAfter: t.total, stockDelta, reviewed: currentUserRole === 'admin' });
+            batch.update(db.collection('sales').doc(esCtx.id), upd);
+            Object.keys(stockDelta).forEach(id => batch.update(db.collection('inventory').doc(id), { stock: inc(stockDelta[id]), lastEdit: eRef.id }));
             try { await batch.commit(); }
             catch (e) { return err('Хадгалагдсангүй: ' + e.message); }
             logAudit('sale_edit', `Борлуулалт засав: ${o.invoiceNum || ''} — ${reason} (${ch.join('; ')})`.slice(0, 1500));
@@ -4757,7 +4815,7 @@
                             ${!returned ? mailBtn(sale) : ''}
                             ${(sale.items || []).some(i => i.warrantyUntilKm || i.warrantyUntilDate || i.warrantyKm > 0) ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" title="Баталгааны хуудас" onclick="reprintWarranty('${sale.id}')">🛡️</button>` : ''}
                             ${attachBtn('sale', sale.id)}
-                            ${currentUserRole === 'admin' && !returned ? `<button class="btn-sm" style="background:#f59e0b; color:white;" title="Борлуулалт засах" onclick="openEditSale('${sale.id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
+                            ${!returned ? `<button class="btn-sm" style="background:#f59e0b; color:white;" title="Борлуулалт засах" onclick="openEditSale('${sale.id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
                             ${currentUserRole === 'admin' && !returned ? `<button class="btn-danger btn-sm" onclick="openReturnModal('${sale.id}')"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
                             ${currentUserRole === 'admin' && returned ? `<button class="btn-danger btn-sm" title="Буцаагдсан борлуулалтыг бүрмөсөн устгах" onclick="deleteReturnedSales(['${sale.id}'])"><i class="fa-solid fa-trash"></i></button>` : ''}
                         </td>
@@ -5937,14 +5995,14 @@
             } catch (e) { alert('Алдаа: ' + e.message); }
         }
 
-        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл' };
+        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд' };
         let currentPage = 'dashboard';
         let chartRange = 30;
 
         function showPage(page) {
             // Кассчинд самбар (орлогын тойм), удирдлага, вэб сайт харагдахгүй — касс руу шилжүүлнэ
             if (!PAGE_TITLES[page]) page = currentUserRole === 'admin' ? 'dashboard' : 'pos';
-            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail')) page = 'pos';
+            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail' || page === 'edits')) page = 'pos';
             currentPage = page;
             try { localStorage.setItem('lastPage', page); } catch (e) { }
             document.querySelectorAll('#mainSystemContainer [data-page]').forEach(el => el.classList.toggle('page-hidden', el.dataset.page !== page));
