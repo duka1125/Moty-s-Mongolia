@@ -1453,6 +1453,40 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="editSaleModal">
+        <div class="modal" style="max-width:760px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-pen-to-square"></i> Борлуулалт засах <small id="esInv" style="color:var(--text-muted);"></small></h2>
+                <button onclick="document.getElementById('editSaleModal').style.display='none'" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Борлуулсан огноо, цаг</label><input type="datetime-local" id="esDate" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); border-radius:10px; padding:10px 12px; width:100%; color-scheme:dark;"></div>
+                <div class="form-group"><label>Төлбөрийн хэлбэр</label><select id="esPay"></select></div>
+            </div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Харилцагч</label><input type="text" id="esCust" maxlength="80"></div>
+                <div class="form-group"><label>Утас</label><input type="text" id="esPhone" maxlength="20"></div>
+            </div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Машины дугаар</label><input type="text" id="esCar" maxlength="20"></div>
+                <div class="form-group"><label>Машины загвар</label><input type="text" id="esModel" maxlength="60"></div>
+                <div class="form-group"><label>Км</label><input type="number" id="esKm" min="0"></div>
+            </div>
+            <label>Бараа</label>
+            <div style="overflow-x:auto;"><table><thead><tr><th>Бараа</th><th style="width:90px;">Тоо</th><th style="width:120px;">Нэгж үнэ</th><th style="width:80px;">Хөн %</th><th style="width:110px; text-align:right;">Дүн</th><th style="width:36px;"></th></tr></thead><tbody id="esItems"></tbody></table></div>
+            <div style="display:flex; gap:6px; margin:8px 0 12px;">
+                <input list="esProdList" id="esAddName" placeholder="+ Бараа нэмэх (нэрээр хайх)" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); border-radius:10px; padding:10px 12px; width:100%; color-scheme:dark; flex:1; width:auto;"><datalist id="esProdList"></datalist>
+                <button class="btn-sm btn-primary" onclick="esAddItem()">Нэмэх</button>
+            </div>
+            <div class="form-group"><label>Тэмдэглэл</label><textarea id="esNotes" rows="2"></textarea></div>
+            <label style="cursor:pointer; font-size:0.85rem; text-transform:none; color:var(--text-main);"><input type="checkbox" id="esStock" checked style="width:auto; margin-right:6px;">Тоо өөрчлөгдсөн барааны үлдэгдлийг тохируулах</label>
+            <div class="form-group" style="margin-top:10px;"><label>Засварын шалтгаан <span style="color:var(--danger);">*</span></label><input type="text" id="esReason" maxlength="200" placeholder="Жишээ: үнэ буруу бичигдсэн, огноо буруу"></div>
+            <div id="esSummary" style="background:var(--input-bg); padding:12px; border-radius:10px; text-align:right; margin-bottom:10px;"></div>
+            <small id="esErr" style="color:var(--danger); display:block; margin-bottom:6px;"></small>
+            <button class="btn-brand" style="width:100%; padding:12px;" onclick="saveSaleEdit()"><i class="fa-solid fa-floppy-disk"></i> Хадгалах</button>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="checkoutModal">
         <div class="modal">
             <div class="modal-header">
@@ -1511,6 +1545,11 @@
                 </div>
             </div>
             <div class="form-group"><label>Тэмдэглэл:</label><textarea id="modalNotes" rows="2"></textarea></div>
+            <div class="admin-only" id="modalBackdateBox" style="display:none; background:rgba(245,158,11,0.08); border:1px dashed rgba(245,158,11,0.5); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
+                <label style="text-transform:none; color:var(--text-main); margin-bottom:6px;">📅 Нөхөж бүртгэх: борлуулсан огноо <small style="color:var(--text-muted);">(хоосон бол одоо)</small></label>
+                <input type="datetime-local" id="modalSaleDate" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); border-radius:10px; padding:10px 12px; width:100%; color-scheme:dark;">
+                <label style="cursor:pointer; margin:6px 0 0; font-size:0.85rem; text-transform:none; color:var(--text-main);"><input type="checkbox" id="modalBackdateStock" checked style="width:auto; margin-right:6px;">Үлдэгдлээс хасах <small style="color:var(--text-muted);">(бараа тоолсны дараа хасагдсан бол чеклэхгүй)</small></label>
+            </div>
             <div style="margin-top: 14px; background:var(--input-bg); padding:14px; border-radius:12px; text-align:right;">
                 <span style="font-size:0.82rem; color:var(--text-muted);">Эцсийн дүн:</span>
                 <div style="font-size:1.5rem; font-weight:900; color:var(--moty-red);" id="modalFinalTotal">0 ₮</div>
@@ -3830,7 +3869,12 @@
             const subTotal = parseFloat(document.getElementById('subTotal').innerText.replace(/,/g, ''));
             const discountAmount = parseFloat(document.getElementById('discountAmount').innerText.replace(/,/g, ''));
             const finalTotal = parseFloat(document.getElementById('cartTotal').innerText.replace(/,/g, ''));
-            const dateStr = new Date().toLocaleString('mn-MN');
+            // 📅 Нөхөж бүртгэх (зөвхөн менежер)
+            const bdRaw = currentUserRole === 'admin' ? document.getElementById('modalSaleDate').value : '';
+            const backDate = bdRaw ? new Date(bdRaw) : null;
+            if (backDate && (isNaN(backDate) || backDate > new Date())) return alert('Борлуулсан огноо буруу байна (ирээдүйн огноо байж болохгүй).');
+            const skipStock = !!backDate && !document.getElementById('modalBackdateStock').checked;
+            const dateStr = (bdRaw ? new Date(bdRaw) : new Date()).toLocaleString('mn-MN');
 
             const isCredit = isCreditPay;
             let advancePaid = isCredit ? parseFloat(document.getElementById('creditAdvanceInput').value) || 0 : 0;
@@ -3843,7 +3887,7 @@
             cart.forEach(item => {
                 const product = inventory.find(p => p.id === item.id);
                 // lastSale: үлдэгдэл хасалтыг энэ борлуулалттай холбоно (Firestore-ийн дүрэм шалгана)
-                if (product && !isServiceProduct(product)) batch.update(db.collection("inventory").doc(product.id), { stock: inc(-item.qty), lastSale: saleRef.id });
+                if (product && !isServiceProduct(product) && !skipStock) batch.update(db.collection("inventory").doc(product.id), { stock: inc(-item.qty), lastSale: saleRef.id });
             });
 
             // Шинэ харилцагчийг борлуулалттай хамт хадгалах
@@ -3868,7 +3912,8 @@
                 if (ex && (ex.email !== emailTo || !ex.emailReceipts)) batch.update(db.collection("customers").doc(customerId), { email: emailTo, emailReceipts: true, emailConsentAt: firebase.firestore.FieldValue.serverTimestamp(), emailConsentBy: currentUserEmail });
             }
             const saleData = {
-                invoiceNum: invNum, date: dateStr, timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                invoiceNum: invNum, date: dateStr, timestamp: backDate ? firebase.firestore.Timestamp.fromDate(backDate) : firebase.firestore.FieldValue.serverTimestamp(),
+                ...(backDate ? { backdated: true, enteredAt: firebase.firestore.FieldValue.serverTimestamp(), stockSkipped: skipStock } : {}),
                 paymentMethod, docType, customer: custName, customerId: customerId || null, phone, carNo,
                 vat: vatIssued, vatAmount: vatIssued ? Math.round(finalTotal / 11) : 0, vatRegNo, km: currentKm, carModel, lines: saleLineList, install: installMode, engineers: installMode === 'installed' ? engineers : [], notes, items: saleItems,
                 subTotal, discount: discountAmount, total: finalTotal, isCredit, advancePaid, creditRemaining, dueDate,
@@ -3886,6 +3931,8 @@
             closeCheckoutModal();
             clearCheckoutCustomer();
             document.getElementById('modalNotes').value = '';
+            document.getElementById('modalSaleDate').value = ''; document.getElementById('modalBackdateStock').checked = true;
+            if (backDate) logAudit('sale_backdate', `Нөхөж бүртгэв: ${invNum} ${custName} ${finalTotal.toLocaleString()}₮ → ${dateStr}${skipStock ? ' (үлдэгдэл хасаагүй)' : ''}`);
             document.getElementById('modalVat').checked = false;
             document.getElementById('modalVatRegNo').value = '';
             toggleVatFields();
@@ -4536,6 +4583,125 @@
             closeReturnModal();
         }
 
+        // ===== БОРЛУУЛАЛТ ЗАСАХ (менежер) =====
+        let esCtx = null;
+        const toLocalInput = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+        function openEditSale(id) {
+            if (currentUserRole !== 'admin') return;
+            const s0 = salesData.find(x => x.id === id); if (!s0 || s0.status === 'returned') return;
+            esCtx = { id, orig: s0, items: (s0.items || []).map(i => ({ ...i, qty: Number(i.qty) || 0, price: Number(i.price) || 0, discountPercent: Number(i.discountPercent) || 0 })) };
+            document.getElementById('esInv').textContent = s0.invoiceNum || '';
+            document.getElementById('esDate').value = toLocalInput(saleDate(s0));
+            document.getElementById('esDate').max = toLocalInput(new Date());
+            const pm = document.getElementById('esPay');
+            const names = paymentMethods.map(m => m.name); if (s0.paymentMethod && !names.includes(s0.paymentMethod)) names.push(s0.paymentMethod);
+            pm.innerHTML = names.map(n => `<option ${n === s0.paymentMethod ? 'selected' : ''}>${esc(n)}</option>`).join('');
+            document.getElementById('esCust').value = s0.customer || '';
+            document.getElementById('esPhone').value = s0.phone || '';
+            document.getElementById('esCar').value = s0.carNo && s0.carNo !== 'Бүртгэлгүй' ? s0.carNo : '';
+            document.getElementById('esModel').value = s0.carModel || '';
+            document.getElementById('esKm').value = Number(s0.km) > 0 ? Number(s0.km) : '';
+            document.getElementById('esNotes').value = s0.notes || '';
+            document.getElementById('esReason').value = ''; document.getElementById('esErr').textContent = '';
+            document.getElementById('esStock').checked = !s0.stockSkipped;
+            document.getElementById('esProdList').innerHTML = inventory.filter(p => productStatus(p) !== 'archived').map(p => `<option value="${esc(p.name)}">`).join('');
+            document.getElementById('esAddName').value = '';
+            renderEsItems();
+            document.getElementById('editSaleModal').style.display = 'flex';
+        }
+        function esTotals() {
+            const sub = esCtx.items.reduce((a, i) => a + Math.round(i.price * i.qty), 0);
+            const net = esCtx.items.reduce((a, i) => a + Math.round(itemNet(i)), 0);
+            return { sub, disc: sub - net, total: net };
+        }
+        function renderEsItems() {
+            document.getElementById('esItems').innerHTML = esCtx.items.map((i, k) => `<tr>
+                <td>${esc(i.name)}</td>
+                <td><input type="number" min="0" step="${i.unit === 'л' ? '0.1' : '1'}" value="${i.qty}" style="width:70px;" onchange="esSet(${k},'qty',this.value)">${i.unit === 'л' ? ' л' : ''}</td>
+                <td><input type="number" min="0" step="100" value="${i.price}" style="width:110px;" onchange="esSet(${k},'price',this.value)"></td>
+                <td><input type="number" min="0" max="100" value="${i.discountPercent || 0}" style="width:60px;" onchange="esSet(${k},'discountPercent',this.value)"></td>
+                <td style="text-align:right;">${money(itemNet(i))}₮</td>
+                <td><button class="btn-danger btn-sm" title="Хасах" onclick="esCtx.items.splice(${k},1); renderEsItems();">x</button></td></tr>`).join('') || '<tr><td colspan="6" style="color:var(--text-muted); text-align:center;">Бараа алга</td></tr>';
+            const t = esTotals(), o = esCtx.orig;
+            const paid = o.isCredit ? Math.max(0, (Number(o.total) || 0) - (Number(o.creditRemaining) || 0)) : 0;
+            document.getElementById('esSummary').innerHTML = `Дүн: ${money(t.sub)}₮ · Хөнгөлөлт: −${money(t.disc)}₮<br><b style="font-size:1.1rem;">Нийт: ${money(t.total)}₮</b> <small style="color:var(--text-muted);">(өмнө ${money(o.total)}₮)</small>${o.isCredit ? `<br><small>Зээлээс төлөгдсөн: ${money(paid)}₮</small>` : ''}`;
+        }
+        function esSet(k, f, v) {
+            const it = esCtx.items[k]; let n = Number(String(v).replace(',', '.'));
+            if (!(n >= 0)) n = 0;
+            if (f === 'qty') n = it.unit === 'л' ? roundL(n) : Math.round(n);
+            if (f === 'discountPercent') n = Math.min(100, n);
+            it[f] = n; renderEsItems();
+        }
+        function esAddItem() {
+            const nm = document.getElementById('esAddName').value.trim();
+            const p = inventory.find(x => x.name === nm); if (!p) return alert('Жагсаалтаас бараагаа сонгоно уу.');
+            const ex = esCtx.items.find(i => i.id === p.id);
+            if (ex) ex.qty = isLoose(p) ? roundL(ex.qty + 1) : ex.qty + 1;
+            else esCtx.items.push({ id: p.id, name: p.name, price: Number(p.price) || 0, qty: 1, ...(isLoose(p) ? { unit: 'л' } : {}), discountPercent: 0, line: lineOfProduct(p), warrantyKm: warrantyKmOf(p), warrantyMonths: warrantyMonthsOf(p), service: isServiceProduct(p) });
+            document.getElementById('esAddName').value = ''; renderEsItems();
+        }
+        async function saveSaleEdit() {
+            const err = m => { document.getElementById('esErr').textContent = m; };
+            const o = esCtx.orig, items = esCtx.items.filter(i => i.qty > 0);
+            const reason = document.getElementById('esReason').value.trim();
+            if (!reason) return err('Засварын шалтгаанаа бичнэ үү.');
+            if (!items.length) return err('Дор хаяж нэг бараа байх ёстой. Бүхэлд нь цуцлах бол «Буцаах» товчийг ашиглана уу.');
+            const dRaw = document.getElementById('esDate').value, d = new Date(dRaw);
+            if (!dRaw || isNaN(d) || d > new Date(Date.now() + 60000)) return err('Огноо буруу байна.');
+            const km = Number(document.getElementById('esKm').value) || 0;
+            const pay = document.getElementById('esPay').value, credit = pay.includes('Зээл');
+            // Баталгааны км/хугацааг шинэ км-ээр дахин тооцно
+            items.forEach(i => { if (i.warrantyKm > 0) { if (km > 0) i.warrantyUntilKm = km + i.warrantyKm; else delete i.warrantyUntilKm; } if (i.warrantyMonths > 0 && !i.warrantyUntilDate) i.warrantyUntilDate = addMonthsISO(i.warrantyMonths); });
+            esCtx.items = items; const t = esTotals();
+            const paidBefore = o.isCredit ? Math.max(0, (Number(o.total) || 0) - (Number(o.creditRemaining) || 0)) : 0;
+            const upd = {
+                timestamp: firebase.firestore.Timestamp.fromDate(d), date: d.toLocaleString('mn-MN'),
+                customer: document.getElementById('esCust').value.trim() || 'Энгийн үйлчлүүлэгч', phone: document.getElementById('esPhone').value.trim(),
+                carNo: document.getElementById('esCar').value.trim().toUpperCase() || 'Бүртгэлгүй', carModel: document.getElementById('esModel').value.trim(),
+                km: km > 0 ? String(km) : 'Бичигдээгүй', notes: document.getElementById('esNotes').value.trim(),
+                items, lines: [...new Set(items.map(i => i.line || 'motys'))], subTotal: t.sub, discount: t.disc, total: t.total,
+                paymentMethod: pay, isCredit: credit, vatAmount: o.vat ? Math.round(t.total / 11) : 0
+            };
+            if (credit) {
+                const rem = Math.max(0, t.total - (o.isCredit ? paidBefore : 0));
+                Object.assign(upd, { creditRemaining: rem, status: rem > 0 ? 'credit_unpaid' : 'completed', advancePaid: o.isCredit ? (Number(o.advancePaid) || 0) : 0 });
+            } else {
+                if (o.isCredit && (o.payments || []).length && !confirm('Энэ зээлийн борлуулалтад төлөлт бүртгэгдсэн байна. Бэлэн төлбөр болгож өөрчлөх үү? (Үлдэгдэл зээл 0 болно)')) return;
+                Object.assign(upd, { creditRemaining: 0, status: 'completed', advancePaid: 0 });
+            }
+            // Өөрчлөлтийн товч тайлбар
+            const ch = [];
+            if (saleDate(o).getTime() !== d.getTime()) ch.push(`огноо: ${o.date} → ${upd.date}`);
+            if ((Number(o.total) || 0) !== t.total) ch.push(`дүн: ${money(o.total)} → ${money(t.total)}₮`);
+            if (o.paymentMethod !== pay) ch.push(`төлбөр: ${o.paymentMethod} → ${pay}`);
+            const FL = { customer: 'харилцагч', phone: 'утас', carNo: 'машин', carModel: 'загвар', km: 'км', notes: 'тэмдэглэл' };
+            Object.keys(FL).forEach(f => { if (String(o[f] || '') !== String(upd[f] || '')) ch.push(`${FL[f]}: ${o[f] || '-'} → ${upd[f] || '-'}`); });
+            const qOld = {}, qNew = {};
+            (o.items || []).forEach(i => qOld[i.id] = (qOld[i.id] || 0) + (Number(i.qty) || 0));
+            items.forEach(i => qNew[i.id] = (qNew[i.id] || 0) + (Number(i.qty) || 0));
+            const ids = [...new Set([...Object.keys(qOld), ...Object.keys(qNew)])];
+            ids.forEach(id => { const a = qOld[id] || 0, b = qNew[id] || 0; if (a !== b) { const nm = (items.find(i => i.id === id) || (o.items || []).find(i => i.id === id) || {}).name || id; ch.push(`${nm}: ${a} → ${b}`); } });
+            (o.items || []).forEach(i => { const n = items.find(x => x.id === i.id); if (n && (Number(n.price) !== Number(i.price) || Number(n.discountPercent || 0) !== Number(i.discountPercent || 0))) ch.push(`${i.name}: үнэ ${money(i.price)}${i.discountPercent ? ' −' + i.discountPercent + '%' : ''} → ${money(n.price)}${n.discountPercent ? ' −' + n.discountPercent + '%' : ''}`); });
+            if (!ch.length) return err('Өөрчлөлт алга.');
+            if (!confirm(`${o.invoiceNum || ''} засах уу?\n\n• ${ch.join('\n• ')}`)) return;
+            upd.edits = firebase.firestore.FieldValue.arrayUnion({ by: currentUserEmail, atLocal: new Date().toLocaleString('mn-MN'), reason, changes: ch.join('; ').slice(0, 900) });
+            const batch = db.batch();
+            batch.update(db.collection('sales').doc(esCtx.id), upd);
+            if (document.getElementById('esStock').checked && !o.stockSkipped) {
+                ids.forEach(id => {
+                    const delta = roundL((qOld[id] || 0) - (qNew[id] || 0)); // эерэг = агуулахад буцна
+                    const p = inventory.find(x => x.id === id);
+                    if (delta && p && !isServiceProduct(p)) batch.update(db.collection('inventory').doc(id), { stock: inc(delta) });
+                });
+            }
+            try { await batch.commit(); }
+            catch (e) { return err('Хадгалагдсангүй: ' + e.message); }
+            logAudit('sale_edit', `Борлуулалт засав: ${o.invoiceNum || ''} — ${reason} (${ch.join('; ')})`.slice(0, 1500));
+            document.getElementById('editSaleModal').style.display = 'none';
+            showToastMsg('✅ Борлуулалт засагдлаа');
+        }
+
         function saleDate(sale) {
             if (sale.timestamp && sale.timestamp.toDate) return sale.timestamp.toDate();
             return new Date(); // серверийн цаг хараахан ирээгүй шинэ борлуулалт
@@ -4578,7 +4744,7 @@
                 if (!returned) totalRev += amt(sale);
                 return `
                     <tr style="${returned ? 'opacity:0.5;' : ''}">
-                        <td style="font-size:0.75rem;">${esc(sale.date)}<br><small>${esc(sale.paymentMethod || '')}</small></td>
+                        <td style="font-size:0.75rem;">${esc(sale.date)}${sale.backdated ? ' <span title="Нөхөж бүртгэсэн" style="color:var(--warning);">📅</span>' : ''}${(sale.edits || []).length ? ` <span title="Засварласан: ${esc((sale.edits || []).map(e => (e.atLocal || '') + ' ' + staffLabel(e.by) + ': ' + (e.reason || '')).join('\n'))}" style="color:var(--warning);">✏${sale.edits.length}</span>` : ''}<br><small>${esc(sale.paymentMethod || '')}</small></td>
                         <td><strong>${esc(sale.carNo || '')}</strong> (${esc(sale.customer)})</td>
                         <td><strong>${returned ? 'Буцаагдсан' : (sale.total || 0).toLocaleString() + '₮'}</strong>
                             ${currentUserRole === 'admin' && !returned
@@ -4591,6 +4757,7 @@
                             ${!returned ? mailBtn(sale) : ''}
                             ${(sale.items || []).some(i => i.warrantyUntilKm || i.warrantyUntilDate || i.warrantyKm > 0) ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" title="Баталгааны хуудас" onclick="reprintWarranty('${sale.id}')">🛡️</button>` : ''}
                             ${attachBtn('sale', sale.id)}
+                            ${currentUserRole === 'admin' && !returned ? `<button class="btn-sm" style="background:#f59e0b; color:white;" title="Борлуулалт засах" onclick="openEditSale('${sale.id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
                             ${currentUserRole === 'admin' && !returned ? `<button class="btn-danger btn-sm" onclick="openReturnModal('${sale.id}')"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
                             ${currentUserRole === 'admin' && returned ? `<button class="btn-danger btn-sm" title="Буцаагдсан борлуулалтыг бүрмөсөн устгах" onclick="deleteReturnedSales(['${sale.id}'])"><i class="fa-solid fa-trash"></i></button>` : ''}
                         </td>
