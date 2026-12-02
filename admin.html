@@ -4500,7 +4500,9 @@
                 lb.style.display = 'none'; ln.style.display = 'block';
                 ln.innerHTML = `🛢 Энэ бол <b>${esc(d ? d.name : '?')}</b> савыг задалсан тос (литрээр). Үнэ нь 1 литрийнх. Үлдэгдэл нь сав задлахад нэмэгдэж, зарахад хасагдана.`;
             } else {
-                lb.style.display = 'block'; ln.style.display = 'none';
+                // Задлах боломж зөвхөн Moty's тосонд (аль хэдийн асаалттай бол хэвээр харуулна)
+                const canLoose = (lineOfProduct(product) === 'motys' && !isServiceProduct(product)) || !!product.drumLiters;
+                lb.style.display = canLoose ? 'block' : 'none'; ln.style.display = 'none';
                 const l = product.looseId ? inventory.find(x => x.id === product.looseId) : null;
                 document.getElementById('editLooseOn').checked = !!(product.looseId && product.drumLiters > 0);
                 document.getElementById('editDrumLiters').value = product.drumLiters || 20;
@@ -4566,7 +4568,7 @@
             if (woQty > 0) upd.stock = inc(-woQty);
             // 🛢 Задгай (литрээр) зарах тохиргоо
             const batch = db.batch(), loMsg = [];
-            if (!isLoose(before)) {
+            if (!isLoose(before) && document.getElementById('editLooseBox').style.display !== 'none') {
                 const looseOn = document.getElementById('editLooseOn').checked;
                 const liters = parseInt(document.getElementById('editDrumLiters').value) || 0;
                 const lPrice = parseFloat(document.getElementById('editLoosePrice').value);
