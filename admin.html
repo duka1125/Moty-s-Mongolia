@@ -5390,6 +5390,26 @@
             try { const url = await storage.ref(path).getDownloadURL(); if (w) w.location = url; else window.location = url; }
             catch (err) { if (w) w.close(); alert('Нээж чадсангүй: ' + err.message); }
         }
+        // Хуучин (баримтгүй) packing list-д нийлүүлэгчийн баримтыг нөхөж хавсаргах — зөвхөн менежер харна (packingListPrivate)
+        function plAddScan(id) {
+            if (currentUserRole !== 'admin') return;
+            const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,image/*'; inp.multiple = true;
+            inp.onchange = async () => {
+                const files = [...inp.files]; if (!files.length) return;
+                const p = packingLists.find(x => x.id === id) || {}, pr = plPrivate[id] || {};
+                showToastMsg(`📎 ${files.length} файл хуулж байна...`);
+                try {
+                    const paths = [];
+                    for (const f of files) paths.push(await rcUpload(f, `packingLists/${id}`));
+                    const upd = pr.scanPath ? { scanExtra: firebase.firestore.FieldValue.arrayUnion(...paths) } : { scanPath: paths[0], scanName: files[0].name, ...(paths.length > 1 ? { scanExtra: paths.slice(1) } : {}) };
+                    upd.scanAddedBy = currentUserEmail; upd.scanAddedAt = firebase.firestore.FieldValue.serverTimestamp();
+                    await db.collection('packingListPrivate').doc(id).set(upd, { merge: true });
+                    logAudit('pl_scan_add', `Packing list ${p.code || id}: ${files.length} баримт хавсаргав`);
+                    showToastMsg(`✅ ${p.code || 'Packing list'}: баримт хавсаргагдлаа`);
+                } catch (e) { alert('Хавсаргаж чадсангүй: ' + e.message); }
+            };
+            inp.click();
+        }
         async function rcUpload(file, folder) {
             const isPdf = file.type === 'application/pdf', isImg = /^image\//.test(file.type);
             if (!isPdf && !isImg) throw new Error('Зөвхөн PDF эсвэл зураг оруулна уу.');
@@ -5433,6 +5453,8 @@
                 const cost = pr.totalCost ? ` · өртөг ${Number(pr.totalCost).toLocaleString()}₮` : '';
                 const btns = [
                     pr.scanPath ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="rcOpenFile('${esc(pr.scanPath)}')">📄 Баримт</button>` : '',
+                    ...(pr.scanExtra || []).map((x, k) => `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="rcOpenFile('${esc(x)}')">📄 ${k + 2}</button>`),
+                    `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px ${pr.scanPath ? 'solid' : 'dashed'} var(--border);" title="Нийлүүлэгчийн баримт (зөвхөн менежер харна)" onclick="plAddScan('${esc(p.id)}')">${pr.scanPath ? '＋' : '📎 Баримт хавсаргах'}</button>`,
                     p.status ? `<button class="btn-sm ${p.status === 'counted' ? 'btn-brand' : ''}" style="${p.status === 'counted' ? '' : 'background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);'}" onclick="openPlReview('${esc(p.id)}')">${p.status === 'counted' ? '⚠️ Шалгах' : 'Дэлгэрэнгүй'}</button>` : ''
                 ].join(' ');
                 return `<div class="rc-item"><div><b>${esc(p.code || '—')}</b>${rcBadge(p.status)}<br><small>${esc(p.supplier || '')} ${esc(p.date || '')} · ${(p.items || []).length || '?'} төрөл${cost}</small></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${btns}</div></div>`;
