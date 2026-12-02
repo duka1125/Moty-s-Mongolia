@@ -295,6 +295,87 @@
         .modal-header { border-bottom: none; }
         .scroll-box thead th { background: var(--bg-card); }
         #page-pos .scroll-box, [data-page="pos"] .scroll-box { max-height: calc(100vh - 300px); }
+        /* ===== GESTALT: Касс, сагс, төлбөр =====
+           Төсөөт байдал: улаан = зөвхөн гол үйлдэл (Төлбөр). Нэмэх товч саармаг, устгах товч бүдэг.
+           Ойрын зарчим / нийтлэг талбар: холбоотой талбаруудыг нэг хүрээнд бүлэглэнэ. */
+        :root { --line-motys: #f59e0b; --line-shock: #38bdf8; }
+        .inv-cat { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--text-muted); }
+        .inv-cat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--line-motys); }
+        .inv-cat.shock::before { background: var(--line-shock); }
+        .inv-name { display: block; font-weight: 700; margin-top: 2px; }
+        .inv-sub { display: block; font-size: 0.74rem; margin-top: 2px; color: var(--text-muted); }
+        .inv-sub.loose { color: #22c55e; }
+        .inv-price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .stock-pill { display: inline-block; min-width: 34px; text-align: center; padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; background: var(--input-bg); border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+        .stock-pill.low { color: var(--warning); border-color: rgba(245,158,11,0.45); }
+        .stock-pill.out { color: var(--text-muted); }
+        .stock-sub { display: block; font-size: 0.72rem; color: #22c55e; font-weight: 600; margin-top: 3px; }
+        tr.inv-out td { opacity: 0.45; }
+        tr.inv-group td { background: transparent; padding: 14px 12px 6px; font-size: 0.72rem; font-weight: 700; color: var(--text-muted); letter-spacing: .02em; border-bottom: 1px solid var(--border); }
+        .btn-add { width: 34px; height: 34px; padding: 0; border-radius: 10px; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+        .btn-add:hover:not(:disabled) { border-color: var(--moty-red); color: var(--moty-red); }
+        .btn-add:disabled { cursor: not-allowed; opacity: .5; }
+        .btn-liter { height: 34px; padding: 0 12px; border-radius: 10px; background: rgba(34,197,94,0.1); color: #22c55e; border: 1px solid rgba(34,197,94,0.4); cursor: pointer; font-size: 0.8rem; font-weight: 700; margin-right: 4px; }
+        .btn-liter:hover { background: rgba(34,197,94,0.2); }
+        .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+        .btn-ghost:hover { color: var(--text-main); border-color: var(--text-muted); }
+        /* Сагс */
+        .cart-list { display: flex; flex-direction: column; }
+        .cart-item { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 12px 2px; border-bottom: 1px solid var(--border); }
+        .cart-item .ci-name { font-weight: 600; font-size: 0.9rem; line-height: 1.3; }
+        .cart-item .ci-del { width: 26px; height: 26px; padding: 0; border-radius: 8px; background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 1rem; }
+        .cart-item .ci-del:hover { color: var(--moty-red); background: var(--input-bg); }
+        .cart-item .ci-ctrl { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .ci-price { font-size: 0.8rem; color: var(--text-muted); min-width: 90px; font-variant-numeric: tabular-nums; }
+        .qty-step { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--input-bg); }
+        .qty-step button { width: 30px; height: 32px; padding: 0; border-radius: 0; background: transparent; color: var(--text-main); border: none; cursor: pointer; font-size: 1rem; }
+        .qty-step button:hover { background: rgba(255,255,255,0.06); }
+        .qty-step input { width: 52px; height: 32px; border: none !important; border-radius: 0 !important; background: transparent !important; text-align: center; padding: 0 !important; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .qty-step .unit { font-size: 0.75rem; color: var(--text-muted); padding-right: 8px; }
+        .ci-disc { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; color: var(--text-muted); }
+        .ci-disc input { width: 52px; height: 32px; padding: 0 6px !important; text-align: center; border-radius: 10px !important; }
+        .ci-total { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .ci-total small { display: block; text-align: right; font-weight: 500; color: var(--warning); font-size: 0.72rem; }
+        .cart-empty { padding: 28px 10px; text-align: center; color: var(--text-muted); font-size: 0.88rem; border: 1px dashed var(--border); border-radius: 12px; margin-top: 6px; }
+        .cart-sum { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--input-bg); border: 1px solid var(--border); }
+        .cart-sum .row { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted); padding: 2px 0; font-variant-numeric: tabular-nums; }
+        .cart-sum .row b { color: var(--text-main); font-weight: 600; }
+        .cart-sum .row.disc b { color: var(--warning); }
+        .cart-sum .grand { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+        .cart-sum .grand > span { font-size: 0.85rem; font-weight: 600; }
+        .cart-sum .grand b { font-size: 1.7rem; font-weight: 800; color: var(--moty-red); font-family: 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; }
+        .btn-pay { width: 100%; padding: 15px; margin-top: 12px; font-size: 1rem; }
+        .btn-pay:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+        /* Төлбөрийн цонх */
+        #checkoutModal .modal { max-width: 640px; padding-bottom: 0; }
+        .co-sec { border: 1px solid var(--border); border-radius: 14px; padding: 14px 14px 4px; margin-bottom: 12px; background: var(--input-bg); }
+        .co-sec > h3 { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 10px; }
+        .co-sec > h3 .n { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; background: var(--border); color: var(--text-main); }
+        .co-sec .form-group { margin-bottom: 10px; }
+        .co-row { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+        .co-row.r3 { grid-template-columns: 1fr 0.8fr 1.2fr; }
+        @media (max-width: 560px) { .co-row, .co-row.r3 { grid-template-columns: 1fr; } }
+        .opt { display: block; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: transparent; }
+        .opt:has(> label input:checked) { border-color: var(--text-muted); background: rgba(255,255,255,0.03); }
+        .opt > label { cursor: pointer; margin: 0; font-size: 0.88rem; text-transform: none; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+        .opt > label input { width: auto; margin: 0; }
+        .opt .opt-body { margin-top: 8px; }
+        .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+        .seg label { flex: 1; min-width: 160px; cursor: pointer; text-transform: none; margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 0.88rem; color: var(--text-main); }
+        .seg label input { position: absolute; opacity: 0; pointer-events: none; }
+        .seg label:has(input:checked) { border-color: var(--moty-red); background: rgba(230,25,36,0.08); font-weight: 700; }
+        details.co-more { border: 1px dashed var(--border); border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; }
+        details.co-more > summary { cursor: pointer; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); list-style: none; }
+        details.co-more > summary::-webkit-details-marker { display: none; }
+        details.co-more > summary::before { content: '▸ '; }
+        details.co-more[open] > summary::before { content: '▾ '; }
+        details.co-more[open] > summary { margin-bottom: 10px; }
+        .co-foot { position: sticky; bottom: 0; margin: 0 -26px; padding: 14px 26px 18px; background: var(--modal-bg); border-top: 1px solid var(--border); display: flex; align-items: center; gap: 14px; }
+        .co-foot .tot { flex: 1; }
+        .co-foot .tot > span { display: block; font-size: 0.75rem; color: var(--text-muted); }
+        .co-foot .tot b { font-size: 1.55rem; font-weight: 800; color: var(--moty-red); font-family: 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; }
+        .co-foot .btn-brand { padding: 14px 22px; font-size: 0.98rem; }
+
 
         /* Хуудасны доторх шүүлтүүрийн товчнууд (зурган дээрх шиг дугуй) */
         .card .btn-sm[onclick^="filterSales"] { background: transparent !important; border: 1px solid var(--border) !important; }
@@ -563,11 +644,10 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>Ангилал / Нэр</th>
-                                <th>Парти</th>
+                                <th>Бараа</th>
                                 <th>Үнэ</th>
                                 <th>Үлдэгдэл</th>
-                                <th style="width: 80px; text-align:right;">Сагслах</th>
+                                <th style="width: 120px; text-align:right;"></th>
                             </tr>
                         </thead>
                         <tbody id="inventoryList"></tbody>
@@ -643,33 +723,20 @@
             <!-- 4. КАСС / САГС -->
             <div class="card span-5" data-page="pos" style="border: 1px solid rgba(255,77,94,0.45); align-self:start; position:sticky; top:18px;">
                 <div class="card-header">
-                    <h2><i class="fa-solid fa-receipt"></i> Борлуулалтын Сагс & Касс</h2>
-                    <button class="btn-brand btn-sm" onclick="openOilCalculatorModal()" style="background:var(--moty-red);">
-                        <i class="fa-solid fa-calculator"></i> Тосны Тооцоолуур
+                    <h2><i class="fa-solid fa-receipt"></i> Сагс</h2>
+                    <button class="btn-sm btn-ghost" onclick="openOilCalculatorModal()">
+                        <i class="fa-solid fa-calculator"></i> Тосны тооцоолуур
                     </button>
                 </div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Бараа</th>
-                            <th>Үнэ</th>
-                            <th>Тоо</th>
-                            <th>Хөнгөлөлт %</th>
-                            <th>Нийт</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody id="cartList"></tbody>
-                </table>
-                <div style="margin-top: 14px; text-align: right; font-size: 0.85rem; color: var(--text-muted);">
-                    Нийт барааны тоо ширхэг: <strong style="color:var(--text-main);" id="cartTotalQtyCount">0</strong> ш | 
-                    Нийт Дүн: <span id="subTotal">0</span> ₮ | Хөнгөлөлт: <span id="discountAmount" style="color:var(--warning);">0</span> ₮
+                <div id="cartList" class="cart-list"></div>
+                <div class="cart-sum">
+                    <div class="row"><span>Бараа</span><b><span id="cartTotalQtyCount">0</span> төрөл</b></div>
+                    <div class="row"><span>Дүн</span><b><span id="subTotal">0</span> ₮</b></div>
+                    <div class="row disc"><span>Хөнгөлөлт</span><b>−<span id="discountAmount">0</span> ₮</b></div>
+                    <div class="grand"><span>Төлөх дүн</span><b><span id="cartTotal">0</span> ₮</b></div>
                 </div>
-                <div style="text-align: right; font-size: 1.6rem; font-weight: 900; margin-top:2px; color: var(--moty-red); font-family:'Space Grotesk', sans-serif;">
-                    Төлөх Дүн: <span id="cartTotal">0</span> ₮
-                </div>
-                <button class="btn-brand" style="width: 100%; padding: 14px; margin-top: 12px; font-size: 1rem;" onclick="openCheckoutModal()">
-                    <i class="fa-solid fa-arrow-right-to-bracket"></i> Төлбөр Төлөх & Баримт Хэвлэх
+                <button class="btn-brand btn-pay" id="btnPay" onclick="openCheckoutModal()">
+                    <i class="fa-solid fa-arrow-right-to-bracket"></i> Төлбөр төлөх
                 </button>
             </div>
 
@@ -1510,68 +1577,92 @@
                 <h2><i class="fa-solid fa-file-invoice-dollar"></i> Төлбөр & Баримт</h2>
                 <button onclick="closeCheckoutModal()" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
             </div>
-            <div class="form-group"><label>Төлбөрийн хэлбэр:</label><select id="paymentMethod" onchange="toggleCreditOptions()"></select></div>
-            <div class="form-group" style="background:var(--input-bg); padding:10px; border-radius:8px;">
-                <label>Баримтын Төрөл:</label>
-                <select id="docTypeSelect" onchange="if(!document.getElementById('paymentMethod').value.includes('Зээл')) this.dataset.lastPaid = this.value;">
-                    <option value="THERMAL">🧾 80mm Чех (PDF хадгалахгүй)</option>
-                    <option value="A4_PAID">✅ А4 Төлбөрийн Баримт</option>
-                    <option value="A4_INVOICE">📄 А4 Нэхэмжлэх (Зээл / Захиалга)</option>
-                    <option value="A4_PACKING_LIST">📦 А4 Packing List (Үнэгүй Бараа Падаан)</option>
-                    <option value="A4_BOTH_CREDIT" style="color:var(--warning); font-weight:bold;">📄📦 Нэхэмжлэх + Packing List (Зээлийн үед давхар гаргах)</option>
-                </select>
+            <!-- 1. Харилцагч ба машин -->
+            <div class="co-sec">
+                <h3><span class="n">1</span> Харилцагч ба машин</h3>
+                <div class="form-group">
+                    <input type="text" id="modalCustomerSearch" placeholder="🔍 Харилцагч хайх: утас, машины №, нэр" autocomplete="off" oninput="renderCheckoutCustomerSearch()">
+                    <div id="modalCustomerResults" class="cust-results"></div>
+                    <div id="modalCustomerPicked" class="cust-picked" style="display:none;"></div>
+                    <div id="modalCustHistory" style="display:none; margin-top:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--modal-bg); font-size:0.82rem; line-height:1.5;"></div>
+                </div>
+                <div class="co-row">
+                    <div class="form-group"><label>Нэр</label><input type="text" id="modalCustName" placeholder="Энгийн үйлчлүүлэгч" oninput="onCheckoutCustomerFieldEdit()"></div>
+                    <div class="form-group"><label>Утас</label><input type="tel" id="modalCustPhone" oninput="onCheckoutCustomerFieldEdit()"></div>
+                </div>
+                <div class="co-row r3">
+                    <div class="form-group"><label>Машины №</label><input type="text" id="modalCarNo" oninput="onCheckoutCustomerFieldEdit()"></div>
+                    <div class="form-group"><label>КМ</label><input type="number" id="modalKm" min="0" oninput="renderCheckoutHistory()"></div>
+                    <div class="form-group"><label>Машины загвар</label><input type="text" id="modalCarModel" placeholder="Harrier MHU38" maxlength="60"></div>
+                </div>
+                <label id="modalSaveCustWrap" style="display:none; font-size:0.82rem; margin:-2px 0 10px; cursor:pointer; text-transform:none; color:var(--text-main);"><input type="checkbox" id="modalSaveCust" checked style="width:auto; margin-right:6px;">Шинэ харилцагч — автоматаар бүртгэж, энэ худалдан авалтыг түүхэнд нь нэмнэ</label>
             </div>
-            <div id="creditOptionsSection" style="display:none; background:rgba(245, 158, 11, 0.1); padding:12px; border-radius:10px; border:1px solid var(--warning); margin-bottom:12px;">
-                <div class="form-group"><label>Урьдчилгаа дүн:</label><input type="number" id="creditAdvanceInput" value="0" min="0"></div>
-                <div class="form-group"><label>Төлөх эцсийн хугацаа (Due Date):</label><input type="date" id="creditDueDateInput"></div>
-            </div>
-            <div class="form-group"><label>Харилцагч хайх (утас, машины №, нэр):</label>
-                <input type="text" id="modalCustomerSearch" placeholder="🔍 Бичээд сонгоно уу" autocomplete="off" oninput="renderCheckoutCustomerSearch()">
-                <div id="modalCustomerResults" class="cust-results"></div>
-                <div id="modalCustomerPicked" class="cust-picked" style="display:none;"></div>
-                <div id="modalCustHistory" style="display:none; margin-top:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); font-size:0.82rem; line-height:1.5;"></div>
-            </div>
-            <div class="form-group"><label>Нэр:</label><input type="text" id="modalCustName" placeholder="Энгийн үйлчлүүлэгч" oninput="onCheckoutCustomerFieldEdit()"></div>
-            <div class="form-group"><label>Утас:</label><input type="tel" id="modalCustPhone" oninput="onCheckoutCustomerFieldEdit()"></div>
-            <div class="flex-grid">
-                <div class="form-group"><label>Машины №:</label><input type="text" id="modalCarNo" oninput="onCheckoutCustomerFieldEdit()"></div>
-                <div class="form-group"><label>КМ:</label><input type="number" id="modalKm" min="0" oninput="renderCheckoutHistory()"></div>
-            </div>
-            <div class="form-group"><label>Машины загвар:</label><input type="text" id="modalCarModel" placeholder="Жишээ: Harrier MHU38" maxlength="60"></div>
-            <div style="background:rgba(59,130,246,0.08); border:1px solid var(--border); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
-                <label style="cursor:pointer; margin:0; font-size:0.9rem; text-transform:none; color:var(--text-main);"><input type="checkbox" id="modalSendEmail" onchange="onSendEmailToggle()" style="width:auto; margin-right:6px;">📧 Баримтыг и-мэйлээр илгээх (цаас хэвлэхгүй)</label>
-                <div id="modalEmailFields" style="display:none; margin-top:8px;">
-                    <input type="email" id="modalEmail" maxlength="120" placeholder="Үйлчлүүлэгчийн и-мэйл" autocomplete="off">
-                    <small style="color:var(--text-muted); display:block; margin-top:4px;">Үйлчлүүлэгчээс зөвшөөрөл авсан байх ёстой. Зөвшөөрөл нь харилцагчийн картад хадгалагдана.</small>
+
+            <!-- 2. Суурилуулалт (баталгаатай бараа байвал) -->
+            <div class="co-sec" id="modalInstallSec">
+                <h3><span class="n">2</span> Суурилуулалт ба баталгаа</h3>
+                <div id="modalWarrantyNote" style="display:none; font-size:0.82rem; color:var(--warning); margin:-2px 0 10px;"></div>
+                <div class="form-group" id="modalInstallWrap">
+                    <div class="seg">
+                        <label><input type="radio" name="installMode" value="installed" onchange="onInstallModeChange()"> 🔧 Манайд суурилуулсан</label>
+                        <label><input type="radio" name="installMode" value="delivery" onchange="onInstallModeChange()"> 🚚 Хүргэлт / суурилуулалтгүй</label>
+                    </div>
+                    <div id="modalEngineers" style="display:none; margin-top:8px; gap:12px; flex-wrap:wrap; font-size:0.88rem;"></div>
                 </div>
             </div>
-            <div id="modalWarrantyNote" style="display:none; font-size:0.82rem; color:var(--warning); margin:-4px 0 10px;"></div>
-            <div class="form-group" id="modalInstallWrap"><label>Суурилуулалт:</label>
-                <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:0.9rem;">
-                    <label style="cursor:pointer; text-transform:none; margin:0;"><input type="radio" name="installMode" value="installed" style="width:auto;" onchange="onInstallModeChange()"> 🔧 Манайд суурилуулсан</label>
-                    <label style="cursor:pointer; text-transform:none; margin:0;"><input type="radio" name="installMode" value="delivery" style="width:auto;" onchange="onInstallModeChange()"> 🚚 Хүргэлт / суурилуулалтгүй</label>
+
+            <!-- 3. Төлбөр ба баримт -->
+            <div class="co-sec">
+                <h3><span class="n" id="modalPaySecNo">3</span> Төлбөр ба баримт</h3>
+                <div class="co-row">
+                    <div class="form-group"><label>Төлбөрийн хэлбэр</label><select id="paymentMethod" onchange="toggleCreditOptions()"></select></div>
+                    <div class="form-group"><label>Баримтын төрөл</label>
+                        <select id="docTypeSelect" onchange="if(!document.getElementById('paymentMethod').value.includes('Зээл')) this.dataset.lastPaid = this.value;">
+                            <option value="THERMAL">🧾 80мм чек</option>
+                            <option value="A4_PAID">✅ А4 төлбөрийн баримт</option>
+                            <option value="A4_INVOICE">📄 А4 нэхэмжлэх</option>
+                            <option value="A4_PACKING_LIST">📦 А4 падаан (үнэгүй)</option>
+                            <option value="A4_BOTH_CREDIT">📄📦 Нэхэмжлэх + падаан</option>
+                        </select>
+                    </div>
                 </div>
-                <div id="modalEngineers" style="display:none; margin-top:6px; gap:12px; flex-wrap:wrap; font-size:0.88rem;"></div>
-            </div>
-            <label id="modalSaveCustWrap" style="display:none; font-size:0.85rem; margin-bottom:10px; cursor:pointer;"><input type="checkbox" id="modalSaveCust" checked style="width:auto; margin-right:6px;">Шинэ харилцагч — автоматаар бүртгэж, энэ худалдан авалтыг түүхэнд нь нэмнэ</label>
-            <div style="background:rgba(16,185,129,0.08); border:1px solid var(--border); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
-                <label style="cursor:pointer; margin:0; font-size:0.9rem; text-transform:none; color:var(--text-main);"><input type="checkbox" id="modalVat" onchange="toggleVatFields()" style="width:auto; margin-right:6px;">🧾 НӨАТ-ын баримт (И-баримт) олгосон</label>
-                <div id="modalVatFields" style="display:none; margin-top:8px;">
-                    <div class="form-group" style="margin-bottom:4px;"><label>Байгууллагын РД (байгууллагад олгосон бол)</label><input type="text" id="modalVatRegNo" maxlength="20" placeholder="1234567"></div>
-                    <small style="color:var(--text-muted);">НӨАТ (10%, үнэд багтсан): <strong id="modalVatAmount">0</strong> ₮</small>
+                <div id="creditOptionsSection" style="display:none; padding:10px 12px 2px; border-radius:12px; border:1px solid rgba(245,158,11,0.5); margin-bottom:10px;">
+                    <div class="co-row">
+                        <div class="form-group"><label>Урьдчилгаа дүн</label><input type="number" id="creditAdvanceInput" value="0" min="0"></div>
+                        <div class="form-group"><label>Төлөх эцсийн хугацаа</label><input type="date" id="creditDueDateInput"></div>
+                    </div>
+                </div>
+                <div class="opt">
+                    <label><input type="checkbox" id="modalVat" onchange="toggleVatFields()">🧾 НӨАТ-ын баримт (И-баримт) олгосон</label>
+                    <div id="modalVatFields" class="opt-body" style="display:none;">
+                        <div class="form-group" style="margin-bottom:4px;"><label>Байгууллагын РД (байгууллагад олгосон бол)</label><input type="text" id="modalVatRegNo" maxlength="20" placeholder="1234567"></div>
+                        <small style="color:var(--text-muted);">НӨАТ (10%, үнэд багтсан): <strong id="modalVatAmount">0</strong> ₮</small>
+                    </div>
+                </div>
+                <div class="opt">
+                    <label><input type="checkbox" id="modalSendEmail" onchange="onSendEmailToggle()">📧 Баримтыг и-мэйлээр илгээх (цаас хэвлэхгүй)</label>
+                    <div id="modalEmailFields" class="opt-body" style="display:none;">
+                        <input type="email" id="modalEmail" maxlength="120" placeholder="Үйлчлүүлэгчийн и-мэйл" autocomplete="off">
+                        <small style="color:var(--text-muted); display:block; margin-top:4px;">Үйлчлүүлэгчээс зөвшөөрөл авсан байх ёстой. Зөвшөөрөл нь харилцагчийн картад хадгалагдана.</small>
+                    </div>
                 </div>
             </div>
-            <div class="form-group"><label>Тэмдэглэл:</label><textarea id="modalNotes" rows="2"></textarea></div>
-            <div id="modalBackdateBox" style="background:rgba(245,158,11,0.08); border:1px dashed rgba(245,158,11,0.5); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
-                <label style="text-transform:none; color:var(--text-main); margin-bottom:6px;">📅 Нөхөж бүртгэх: борлуулсан огноо <small style="color:var(--text-muted);">(хоосон бол одоо)</small></label>
-                <input type="datetime-local" id="modalSaleDate" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); border-radius:10px; padding:10px 12px; width:100%; color-scheme:dark;">
-                <label style="cursor:pointer; margin:6px 0 0; font-size:0.85rem; text-transform:none; color:var(--text-main);"><input type="checkbox" id="modalBackdateStock" checked style="width:auto; margin-right:6px;">Үлдэгдлээс хасах <small style="color:var(--text-muted);">(бараа тоолсны дараа хасагдсан бол чеклэхгүй)</small></label>
+
+            <!-- Нэмэлт: ховор хэрэглэдэг -->
+            <details class="co-more" id="modalMore">
+                <summary>Нэмэлт: тэмдэглэл, нөхөж бүртгэх</summary>
+                <div class="form-group"><label>Тэмдэглэл</label><textarea id="modalNotes" rows="2"></textarea></div>
+                <div id="modalBackdateBox" class="form-group">
+                    <label>📅 Нөхөж бүртгэх: борлуулсан огноо <small style="color:var(--text-muted);">(хоосон бол одоо)</small></label>
+                    <input type="datetime-local" id="modalSaleDate" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); border-radius:12px; padding:11px 14px; width:100%; color-scheme:dark;">
+                    <label style="cursor:pointer; margin:8px 0 0; font-size:0.82rem; text-transform:none; color:var(--text-main);"><input type="checkbox" id="modalBackdateStock" checked style="width:auto; margin-right:6px;">Үлдэгдлээс хасах <small style="color:var(--text-muted);">(бараа тоолсны дараа хасагдсан бол чеклэхгүй)</small></label>
+                </div>
+            </details>
+
+            <div class="co-foot">
+                <div class="tot"><span>Эцсийн дүн</span><b id="modalFinalTotal">0 ₮</b></div>
+                <button class="btn-brand" onclick="confirmCheckoutAndPrint()"><i class="fa-solid fa-check"></i> Хадгалах & хэвлэх</button>
             </div>
-            <div style="margin-top: 14px; background:var(--input-bg); padding:14px; border-radius:12px; text-align:right;">
-                <span style="font-size:0.82rem; color:var(--text-muted);">Эцсийн дүн:</span>
-                <div style="font-size:1.5rem; font-weight:900; color:var(--moty-red);" id="modalFinalTotal">0 ₮</div>
-            </div>
-            <button class="btn-brand" style="width:100%; padding:12px; margin-top:14px;" onclick="confirmCheckoutAndPrint()">Хэвлэх & Хадгалах</button>
         </div>
     </div>
 
@@ -2967,23 +3058,28 @@
             const cmp = { name: (a, b) => N(a).localeCompare(N(b), 'mn'), nameDesc: (a, b) => N(b).localeCompare(N(a), 'mn'),
                 cat: (a, b) => String(a.category || '').localeCompare(String(b.category || ''), 'mn') || N(a).localeCompare(N(b), 'mn'),
                 stockDesc: (a, b) => S(b) - S(a), stockAsc: (a, b) => S(a) - S(b), priceDesc: (a, b) => P(b) - P(a), priceAsc: (a, b) => P(a) - P(b) }[srt] || (() => 0);
+            let lastGroup = null;
             inventory.filter(i => !(isLoose(i) && stView === 'active') && (i.name.toLowerCase().includes(searchVal) || String(i.category || '').toLowerCase().includes(searchVal)) && productStatus(i) === stView && (stView !== 'active' || filterCat === "Бүгд" || i.category === filterCat)).sort(cmp).forEach(item => {
-                let boxInfo = item.boxSize ? `<br><small style="color:var(--warning);">Хайрцагт: ${item.boxSize}ш</small>` : '';
-                const lo = looseOfDrum(item);
-                if (lo) boxInfo += `<br><small style="color:#22c55e;">🛢 Задгай: <b>${fmtL(lo.stock)} л</b> · 1л ${Number(lo.price).toLocaleString()}₮</small>`;
-                if (isLoose(item)) boxInfo += `<br><small style="color:#22c55e;">🛢 Задгай (литрээр)</small>`;
+                // Ангиллаар эрэмбэлсэн үед бүлгийн гарчиг (нийтлэг талбар)
+                if (srt === 'cat' && item.category !== lastGroup) { lastGroup = item.category; list.innerHTML += `<tr class="inv-group"><td colspan="4">${esc(item.category || 'Ангилалгүй')}</td></tr>`; }
+                const lo = looseOfDrum(item), svc = isServiceProduct(item);
+                const st = Number(item.stock) || 0, out = !svc && !isLoose(item) && st <= 0 && !(lo && Number(lo.stock) > 0);
+                const subs = [];
+                if (item.boxSize > 1) subs.push(`<span class="inv-sub">Хайрцагт ${item.boxSize}ш</span>`);
+                if (lo) subs.push(`<span class="inv-sub loose">🛢 Задгай ${fmtL(lo.stock)} л · 1л ${Number(lo.price).toLocaleString()}₮</span>`);
+                if (isLoose(item)) subs.push('<span class="inv-sub loose">🛢 Задгай (литрээр)</span>');
+                const pill = svc ? '<span class="stock-pill out" title="Үйлчилгээ — үлдэгдэлгүй">∞</span>'
+                    : `<span class="stock-pill ${st <= 0 ? 'out' : st <= 3 ? 'low' : ''}" title="${lo ? 'Задлаагүй сав' : 'Үлдэгдэл'}">${isLoose(item) ? fmtL(st) + ' л' : st}${lo ? ' сав' : ''}</span>${lo ? `<span class="stock-sub">${fmtL(lo.stock)} л</span>` : ''}`;
+                const actions = stView === 'active'
+                    ? `${lo && productStatus(lo) === 'active' ? `<button class="btn-liter" title="Задгайгаар (литрээр) зарах" onclick="sellLoose('${item.id}')">🛢 Литр</button>` : ''}<button class="btn-add" title="${out ? 'Үлдэгдэлгүй' : 'Сагсанд нэмэх'}" ${out && !lo ? 'disabled' : ''} onclick="addToCart('${item.id}')"><i class="fa-solid fa-plus"></i></button>`
+                    : `<small style="color:var(--text-muted);">${stView === 'archived' ? '🗄 Архив' : '🚫 Зарагдахгүй'}</small>`;
                 list.innerHTML += `
-                    <tr>
-                        <td><small style="color:var(--text-muted);">${esc(item.category || '')}</small><br><strong>${esc(item.name)}</strong>${boxInfo}</td>
-                        <td>-</td>
-                        <td>${item.price.toLocaleString()}₮</td>
-                        <td><span style="background:var(--input-bg); padding:3px 8px; border-radius:8px; font-weight:bold;" title="${lo ? 'Задлаагүй сав' : ''}">${isLoose(item) ? fmtL(item.stock) + ' л' : item.stock}${lo ? ' сав' : ''}</span>${lo ? `<br><small style="color:#22c55e; font-weight:600;">${fmtL(lo.stock)} л</small>` : ''}</td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            ${stView === 'active' ? `<button class="btn-brand btn-sm" title="Сав бүтнээр нь" onclick="addToCart('${item.id}')"><i class="fa-solid fa-plus"></i></button>${lo && productStatus(lo) === 'active' ? ` <button class="btn-sm" style="background:#16a34a; color:#fff;" title="Задгайгаар (литрээр) зарах" onclick="sellLoose('${item.id}')">🛢 Литр</button>` : ''}` : `<small style="color:var(--text-muted);">${stView === 'archived' ? '🗄 Архив' : '🚫 Зарагдахгүй'}</small>`}
-                            ${currentUserRole === 'admin' ? `<button class="btn-sm" style="background:#f59e0b; color:white; margin-left:2px;" onclick="openEditProductModal('${item.id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
-                        </td>
-                    </tr>
-                `;
+                    <tr class="${out ? 'inv-out' : ''}">
+                        <td><span class="inv-cat ${lineOfProduct(item) === 'shock' ? 'shock' : ''}">${esc(item.category || '')}</span><span class="inv-name">${esc(item.name)}</span>${subs.join('')}</td>
+                        <td class="inv-price">${Number(item.price || 0).toLocaleString()}₮${isLoose(item) ? '<small>/л</small>' : ''}</td>
+                        <td>${pill}</td>
+                        <td style="text-align:right; white-space:nowrap;">${actions}${currentUserRole === 'admin' ? ` <button class="btn-add" style="margin-left:4px;" title="Засах" onclick="openEditProductModal('${item.id}')"><i class="fa-solid fa-pen" style="font-size:0.75rem;"></i></button>` : ''}</td>
+                    </tr>`;
             });
         }
 
@@ -3529,7 +3625,12 @@
             const box = document.getElementById('modalEngineers');
             box.innerHTML = engineersList.map(n => `<label style="cursor:pointer; text-transform:none; margin:0;"><input type="checkbox" class="eng-pick" value="${esc(n)}" style="width:auto;"> ${esc(n)}</label>`).join('');
             box.style.display = 'none';
-            document.getElementById('modalInstallWrap').style.display = cart.some(i => !i.service) ? 'block' : 'none';
+            const showInst = cart.some(i => !i.service);
+            document.getElementById('modalInstallWrap').style.display = showInst ? 'block' : 'none';
+            document.getElementById('modalInstallSec').style.display = showInst ? 'block' : 'none';
+            document.getElementById('modalPaySecNo').textContent = showInst ? '3' : '2';
+            const more = document.getElementById('modalMore');
+            if (more) more.open = !!(document.getElementById('modalSaleDate').value || document.getElementById('modalNotes').value);
         }
         function onInstallModeChange() {
             const m = (document.querySelector('input[name="installMode"]:checked') || {}).value;
@@ -3818,34 +3919,28 @@
         function renderCart() {
             const l = document.getElementById('cartList');
             if(!l) return;
-            l.innerHTML = '';
-            let sub = 0, totalDisc = 0, totalQty = 0;
-            cart.forEach((item, index) => {
-                totalQty += (item.qty || 0);
-                let base = Math.round(item.price * item.qty);
-                let discAmt = (base * (item.discountPercent || 0)) / 100;
-                let final = base - discAmt;
-                sub += base;
-                totalDisc += discAmt;
-                l.innerHTML += `
-                    <tr>
-                        <td>${esc(item.name)}</td>
-                        <td>${item.price.toLocaleString()}₮${item.unit === 'л' ? '<small>/л</small>' : ''}</td>
-                        <td>
-                            <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main);" onclick="changeCartQty(${index}, -1)">-</button>
-                            <input type="number" min="${item.unit === 'л' ? '0.1' : '1'}" step="${item.unit === 'л' ? '0.1' : '1'}" value="${item.qty}" style="width:${item.unit === 'л' ? 58 : 50}px; padding:2px; text-align:center; display:inline-block;" onchange="updateItemQtyDirect(${index}, this.value)">${item.unit === 'л' ? ' л' : ''}
-                            <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main);" onclick="changeCartQty(${index}, 1)">+</button>
-                        </td>
-                        <td><input type="number" min="0" max="100" value="${item.discountPercent || 0}" style="width:50px; padding:2px; text-align:center;" onchange="updateItemDiscount(${index}, this.value)">%</td>
-                        <td>${final.toLocaleString()}₮</td>
-                        <td><button class="btn-danger btn-sm" onclick="cart.splice(${index},1); renderCart();">x</button></td>
-                    </tr>
-                `;
-            });
-            document.getElementById('cartTotalQtyCount').innerText = totalQty;
+            let sub = 0, totalDisc = 0;
+            l.innerHTML = cart.length ? cart.map((item, index) => {
+                const base = Math.round(item.price * item.qty);
+                const discAmt = (base * (item.discountPercent || 0)) / 100;
+                sub += base; totalDisc += discAmt;
+                const L = item.unit === 'л';
+                return `<div class="cart-item">
+                    <div class="ci-name">${esc(item.name)}</div>
+                    <button class="ci-del" title="Сагснаас хасах" onclick="cart.splice(${index},1); renderCart(); renderInventory();">×</button>
+                    <div class="ci-ctrl">
+                        <span class="ci-price">${item.price.toLocaleString()}₮${L ? '/л' : ''}</span>
+                        <span class="qty-step"><button onclick="changeCartQty(${index}, -1)" title="Хасах">−</button><input type="number" min="${L ? '0.1' : '1'}" step="${L ? '0.1' : '1'}" value="${item.qty}" onchange="updateItemQtyDirect(${index}, this.value)">${L ? '<span class="unit">л</span>' : ''}<button onclick="changeCartQty(${index}, 1)" title="Нэмэх">+</button></span>
+                        <span class="ci-disc"><input type="number" min="0" max="100" value="${item.discountPercent || 0}" onchange="updateItemDiscount(${index}, this.value)" title="Хөнгөлөлт %">%</span>
+                        <span class="ci-total">${(base - discAmt).toLocaleString()}₮${discAmt ? `<small>−${Math.round(discAmt).toLocaleString()}₮</small>` : ''}</span>
+                    </div>
+                </div>`;
+            }).join('') : '<div class="cart-empty">Сагс хоосон байна.<br>Зүүн талын жагсаалтаас <b>+</b> дарж бараа нэмнэ үү.</div>';
+            document.getElementById('cartTotalQtyCount').innerText = cart.length;
             document.getElementById('subTotal').innerText = sub.toLocaleString();
-            document.getElementById('discountAmount').innerText = totalDisc.toLocaleString();
-            document.getElementById('cartTotal').innerText = (sub - totalDisc).toLocaleString();
+            document.getElementById('discountAmount').innerText = Math.round(totalDisc).toLocaleString();
+            document.getElementById('cartTotal').innerText = Math.round(sub - totalDisc).toLocaleString();
+            const bp = document.getElementById('btnPay'); if (bp) bp.disabled = !cart.length;
         }
 
         function toggleCreditOptions() {
@@ -6032,7 +6127,7 @@
 
         function updateNavCounts() {
             const set = (id, n) => { const el = document.getElementById(id); if (!el) return; el.textContent = n; el.style.display = n ? 'inline-block' : 'none'; };
-            set('sbCartCount', cart.reduce((a, c) => a + (Number(c.qty) || 0), 0));
+            set('sbCartCount', cart.length);
             set('sbBookingCount', bookingsList.filter(b => b.status === 'new').length);
             set('sbCreditCount', salesData.filter(s => s.isCredit && s.status === 'credit_unpaid').length);
         }
