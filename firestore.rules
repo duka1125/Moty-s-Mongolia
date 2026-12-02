@@ -1,0 +1,231 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function staffPath() { return /databases/$(database)/documents/users/$(request.auth.token.email.lower()); }
+    function isStaff() { return signedIn() && exists(staffPath()) && get(staffPath()).data.role in ['admin', 'cashier']; }
+    function isAdmin() { return signedIn() && exists(staffPath()) && get(staffPath()).data.role == 'admin'; }
+
+    function bookingPerSlot() {
+      return exists(/databases/$(database)/documents/settings/booking)
+        ? get(/databases/$(database)/documents/settings/booking).data.get('perSlot', 1) : 1;
+    }
+    function validSlotIncrement() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let k = changed.toList()[0];
+      return changed.size() == 1
+        && request.resource.data[k] == resource.data.get(k, 0) + 1
+        && request.resource.data[k] <= bookingPerSlot();
+    }
+
+    match /users/{email} {
+      allow read: if signedIn() && (request.auth.token.email.lower() == email || isAdmin());
+      allow write: if isAdmin();
+    }
+    match /carsDb/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /oilsDb/{id} { allow read: if true; allow write: if isAdmin(); }
+
+    match /bookings/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'phone', 'car', 'date', 'time', 'service', 'status', 'timestamp'])
+                    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+                    && request.resource.data.phone is string && request.resource.data.phone.matches('^[0-9]{8}$')
+                    && request.resource.data.car is string && request.resource.data.car.size() <= 80
+                    && request.resource.data.date is string && request.resource.data.date.size() == 10
+                    && request.resource.data.time is string && request.resource.data.time.size() <= 5
+                    && request.resource.data['service'] is string && request.resource.data['service'].size() <= 300
+                    && request.resource.data.status == 'new'
+                    && request.resource.data.timestamp == request.time;
+      allow read, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /bookingSlots/{date} {
+      allow read: if true;
+      allow create: if isStaff() || (request.resource.data.size() == 1 && request.resource.data.values()[0] == 1);
+      allow update: if isStaff() || validSlotIncrement();
+      allow delete: if isStaff();
+    }
+
+    match /slotCounts/{slot} {
+      allow read: if true;
+      allow create: if isStaff() || (
+           request.resource.data.keys().hasOnly(['date', 'time', 'count'])
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.time is string && request.resource.data.time.size() == 5
+        && slot == request.resource.data.date + '_' + request.resource.data.time
+        && request.resource.data.count == 1);
+      allow update: if isStaff() || (
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.count <= bookingPerSlot());
+      allow delete: if isStaff();
+    }
+
+    match /settings/booking { allow read: if true; }
+
+    match /sales/{id}     { allow read, create, update: if isStaff(); allow delete: if isAdmin(); }
+    match /customers/{id} { allow read, create, update: if isStaff(); allow delete: if isAdmin(); }
+    // Баримтыг и-мэйлээр илгээх дараалал (сервер функц илгээнэ)
+    match /mailQueue/{id} { allow read: if isStaff(); allow create: if isStaff() && request.resource.data.status == 'pending' && request.resource.data.createdBy == request.auth.token.email.lower(); allow update: if false; allow delete: if isAdmin(); }
+    // Salesforce-оос шилжүүлсэн түүх (2023–2026/11): зөвхөн унших, бичих нь менежер
+    match /sfSales/{id}   { allow read: if isStaff(); allow write: if isAdmin(); }
+    match /sfStats/{id}   { allow read: if isStaff(); allow write: if isAdmin(); }
+
+    // Бараа: менежер бүрэн эрхтэй. Кассчин зөвхөн борлуулалтаар хасах, баталгаажсан packing list-ээр нэмэх
+    match /inventory/{id} {
+      function onlyChanged(allowed) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed); }
+      function saleDecrement() {
+        return onlyChanged(['stock', 'lastSale'])
+          && request.resource.data.lastSale is string
+          && request.resource.data.stock < resource.data.stock
+          && !exists(/databases/$(database)/documents/sales/$(request.resource.data.lastSale))
+          && existsAfter(/databases/$(database)/documents/sales/$(request.resource.data.lastSale));
+      }
+      function receiptIncrement() {
+        let pl = /databases/$(database)/documents/packingLists/$(request.resource.data.lastReceipt);
+        return onlyChanged(['stock', 'lastReceipt'])
+          && request.resource.data.lastReceipt is string
+          && get(pl).data.status == 'counted'
+          && getAfter(pl).data.status == 'received'
+          && request.resource.data.stock - resource.data.stock == getAfter(pl).data.receivedQty[id];
+      }
+      // 20л сав задлах: сав яг 1-ээр хасагдаж, задгай яг тэр литрээр нэмэгдэнэ (drumOpenings бүртгэлтэй хамт)
+      function drumOpen() {
+        let op = /databases/$(database)/documents/drumOpenings/$(request.resource.data.lastOpen);
+        return onlyChanged(['stock', 'lastOpen'])
+          && request.resource.data.lastOpen is string
+          && !exists(op) && existsAfter(op)
+          && ((getAfter(op).data.drumId == id && resource.data.stock >= 1 && request.resource.data.stock == resource.data.stock - 1)
+           || (getAfter(op).data.looseId == id && request.resource.data.stock == resource.data.stock + getAfter(op).data.liters));
+      }
+      // Баримт засварын үлдэгдлийн өөрчлөлт: saleEdits бүртгэлд бичсэн тоотой яг таарна
+      function saleEditAdjust() {
+        let e = /databases/$(database)/documents/saleEdits/$(request.resource.data.lastEdit);
+        return onlyChanged(['stock', 'lastEdit'])
+          && request.resource.data.lastEdit is string
+          && !exists(e) && existsAfter(e)
+          && math.abs((request.resource.data.stock - resource.data.stock) - getAfter(e).data.stockDelta[id]) < 0.001;
+      }
+      allow read: if isStaff();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isStaff() && (saleDecrement() || receiptIncrement() || drumOpen() || saleEditAdjust()));
+    }
+
+    // Баримтын засвар, нөхөж бүртгэлийн тайлан: ажилтан үүсгэнэ, менежер харж «харсан» гэж тэмдэглэнэ
+    match /saleEdits/{id} {
+      function salePath() { return /databases/$(database)/documents/sales/$(request.resource.data.saleId); }
+      allow read: if isAdmin();
+      allow create: if isStaff()
+        && request.resource.data.by == request.auth.token.email.lower()
+        && (request.resource.data.reviewed == false || isAdmin())
+        && (request.resource.data.type == 'backdate'
+              ? (exists(salePath()) && get(salePath()).data.backdated == true)
+              : getAfter(salePath()).data.lastEdit == id);
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reviewed', 'reviewedBy', 'reviewedAt']);
+      allow delete: if false;
+    }
+
+    // Сав задлах бүртгэл: кассчин үүсгэнэ, хэн ч засахгүй
+    match /drumOpenings/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.by == request.auth.token.email.lower()
+        && get(/databases/$(database)/documents/inventory/$(request.resource.data.drumId)).data.looseId == request.resource.data.looseId
+        && get(/databases/$(database)/documents/inventory/$(request.resource.data.drumId)).data.drumLiters == request.resource.data.liters
+        && getAfter(/databases/$(database)/documents/inventory/$(request.resource.data.drumId)).data.lastOpen == id
+        && getAfter(/databases/$(database)/documents/inventory/$(request.resource.data.looseId)).data.lastOpen == id;
+      allow update, delete: if false;
+    }
+
+    // Packing list: менежер үүсгэнэ. Кассчин зөвхөн тоолох, тоо таарвал орлогдуулах
+    match /packingLists/{id} {
+      function plCount() {
+        return resource.data.status == 'pending'
+          && request.resource.data.status == 'counted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'countedQty', 'countedBy', 'countedAt', 'photoPath'])
+          && request.resource.data.countedBy == request.auth.token.email.lower()
+          && request.resource.data.countedAt == request.time
+          && request.resource.data.countedQty is map
+          && request.resource.data.countedQty.size() == resource.data.items.size();
+      }
+      function plAutoReceive() {
+        return resource.data.status == 'counted'
+          && request.resource.data.status == 'received'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'receivedQty', 'receivedBy', 'receivedAt', 'autoApproved'])
+          && request.resource.data.autoApproved == true
+          && request.resource.data.receivedAt == request.time
+          && request.resource.data.receivedQty == resource.data.countedQty
+          && resource.data.countedQty == get(/databases/$(database)/documents/packingListPrivate/$(id)).data.expectedQty;
+      }
+      allow read: if isStaff();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isStaff() && (plCount() || plAutoReceive()));
+    }
+
+    // Хүлээгдэж буй тоо, өртөг, scan — зөвхөн менежер
+    match /packingListPrivate/{id} { allow read, write: if isAdmin(); }
+
+    // Тооллого: менежер эхлүүлнэ, кассчин тоолно (хэсэгчлэн хадгалж болно), менежер баталгаажуулна
+    match /stocktakes/{id} {
+      function stV1Count() {
+        return resource.data.status == 'open'
+          && request.resource.data.status == 'counted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'countedQty', 'systemQty', 'countedBy', 'countedAt'])
+          && request.resource.data.countedBy == request.auth.token.email.lower()
+          && request.resource.data.countedAt == request.time;
+      }
+      function stV2Draft() {
+        return resource.data.status == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['draft'])
+          && request.resource.data.draft.diff(resource.data.get('draft', {})).affectedKeys()
+               .intersection(resource.data.get('approved', {}).keys().toSet()).size() == 0;
+      }
+      allow read: if isStaff();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isStaff() && (stV1Count() || stV2Draft()));
+    }
+
+    // everymotors.mn вэб сайт: хүн бүр уншина, зөвхөн менежер засна
+    match /webProducts/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /webBrands/{id}   { allow read: if true; allow write: if isAdmin(); }
+    match /webPosts/{id}    { allow read: if true; allow write: if isAdmin(); }
+    match /webSettings/{id} { allow read: if true; allow write: if isAdmin(); }
+
+    // Вэб сайтаас ирэх захиалга: хэн ч үүсгэж болно (шалгалттай), зөвхөн ажилтан харна
+    match /webOrders/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['type', 'productId', 'productName', 'brand', 'price', 'qty', 'name', 'phone', 'car', 'note', 'status', 'createdAt'])
+                    && request.resource.data.type in ['order', 'preorder', 'request']
+                    && request.resource.data.productId is string && request.resource.data.productId.size() <= 40
+                    && request.resource.data.productName is string && request.resource.data.productName.size() > 0 && request.resource.data.productName.size() <= 120
+                    && request.resource.data.brand is string && request.resource.data.brand.size() <= 60
+                    && request.resource.data.price is number && request.resource.data.price >= 0
+                    && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 99
+                    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+                    && request.resource.data.phone is string && request.resource.data.phone.matches('^[0-9]{8}$')
+                    && request.resource.data.car is string && request.resource.data.car.size() <= 80
+                    && request.resource.data.note is string && request.resource.data.note.size() <= 500
+                    && request.resource.data.status == 'new'
+                    && request.resource.data.createdAt == request.time;
+      allow read, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /attachments/{id} {
+      allow read, create: if isStaff();
+      allow update, delete: if isAdmin();
+    }
+    match /auditLog/{id} {
+      allow create: if isStaff() && request.resource.data.by == request.auth.token.email.lower();
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /settings/{id}       { allow read: if isStaff(); allow write: if isAdmin(); }
+    match /categories/{id}     { allow read: if isStaff(); allow write: if isAdmin(); }
+    match /paymentMethods/{id} { allow read: if isStaff(); allow write: if isAdmin(); }
+    match /documents/{id}      { allow read, write: if isAdmin(); }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}
