@@ -1336,6 +1336,17 @@
             </div>
             <div class="form-group"><label>Үнэ:</label><input type="number" id="editProdPrice" required></div>
             <div class="form-group"><label>Одоогийн үлдэгдэл:</label><input type="text" id="editProdStock" readonly style="opacity:.7;"></div>
+            <div id="editLooseBox" style="background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.35); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
+                <label style="cursor:pointer; margin:0; text-transform:none; color:var(--text-main);"><input type="checkbox" id="editLooseOn" onchange="onEditLooseToggle()" style="width:auto; margin-right:6px;">🛢 Задлаж литрээр зарна (их савлагаатай тос)</label>
+                <div id="editLooseFields" style="display:none; margin-top:8px;">
+                    <div class="flex-grid">
+                        <div class="form-group"><label>Нэг саванд (литр)</label><input type="number" id="editDrumLiters" min="1" step="1" value="20"></div>
+                        <div class="form-group"><label>Задгай 1 литрийн үнэ (₮)</label><input type="number" id="editLoosePrice" min="0" step="100"></div>
+                    </div>
+                    <small id="editLooseInfo" style="color:var(--text-muted); display:block;"></small>
+                </div>
+            </div>
+            <div id="editLooseOfNote" style="display:none; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.35); padding:10px 12px; border-radius:10px; margin-bottom:12px; font-size:0.85rem;"></div>
             <div class="form-group"><label>Төлөв:</label>
                 <select id="editProdStatus" onchange="onEditStatusChange()">
                     <option value="active">✅ Идэвхтэй — касс дээр зарагдана</option>
@@ -2870,16 +2881,19 @@
             const cmp = { name: (a, b) => N(a).localeCompare(N(b), 'mn'), nameDesc: (a, b) => N(b).localeCompare(N(a), 'mn'),
                 cat: (a, b) => String(a.category || '').localeCompare(String(b.category || ''), 'mn') || N(a).localeCompare(N(b), 'mn'),
                 stockDesc: (a, b) => S(b) - S(a), stockAsc: (a, b) => S(a) - S(b), priceDesc: (a, b) => P(b) - P(a), priceAsc: (a, b) => P(a) - P(b) }[srt] || (() => 0);
-            inventory.filter(i => (i.name.toLowerCase().includes(searchVal) || String(i.category || '').toLowerCase().includes(searchVal)) && productStatus(i) === stView && (stView !== 'active' || filterCat === "Бүгд" || i.category === filterCat)).sort(cmp).forEach(item => {
+            inventory.filter(i => !(isLoose(i) && stView === 'active') && (i.name.toLowerCase().includes(searchVal) || String(i.category || '').toLowerCase().includes(searchVal)) && productStatus(i) === stView && (stView !== 'active' || filterCat === "Бүгд" || i.category === filterCat)).sort(cmp).forEach(item => {
                 let boxInfo = item.boxSize ? `<br><small style="color:var(--warning);">Хайрцагт: ${item.boxSize}ш</small>` : '';
+                const lo = looseOfDrum(item);
+                if (lo) boxInfo += `<br><small style="color:#22c55e;">🛢 Задгай: <b>${fmtL(lo.stock)} л</b> · 1л ${Number(lo.price).toLocaleString()}₮</small>`;
+                if (isLoose(item)) boxInfo += `<br><small style="color:#22c55e;">🛢 Задгай (литрээр)</small>`;
                 list.innerHTML += `
                     <tr>
                         <td><small style="color:var(--text-muted);">${esc(item.category || '')}</small><br><strong>${esc(item.name)}</strong>${boxInfo}</td>
                         <td>-</td>
                         <td>${item.price.toLocaleString()}₮</td>
-                        <td><span style="background:var(--input-bg); padding:3px 8px; border-radius:8px; font-weight:bold;">${item.stock}</span></td>
-                        <td style="text-align:right;">
-                            ${stView === 'active' ? `<button class="btn-brand btn-sm" onclick="addToCart('${item.id}')"><i class="fa-solid fa-plus"></i></button>` : `<small style="color:var(--text-muted);">${stView === 'archived' ? '🗄 Архив' : '🚫 Зарагдахгүй'}</small>`}
+                        <td><span style="background:var(--input-bg); padding:3px 8px; border-radius:8px; font-weight:bold;" title="${lo ? 'Задлаагүй сав' : ''}">${isLoose(item) ? fmtL(item.stock) + ' л' : item.stock}${lo ? ' сав' : ''}</span>${lo ? `<br><small style="color:#22c55e; font-weight:600;">${fmtL(lo.stock)} л</small>` : ''}</td>
+                        <td style="text-align:right; white-space:nowrap;">
+                            ${stView === 'active' ? `<button class="btn-brand btn-sm" title="Сав бүтнээр нь" onclick="addToCart('${item.id}')"><i class="fa-solid fa-plus"></i></button>${lo && productStatus(lo) === 'active' ? ` <button class="btn-sm" style="background:#16a34a; color:#fff;" title="Задгайгаар (литрээр) зарах" onclick="sellLoose('${item.id}')">🛢 Литр</button>` : ''}` : `<small style="color:var(--text-muted);">${stView === 'archived' ? '🗄 Архив' : '🚫 Зарагдахгүй'}</small>`}
                             ${currentUserRole === 'admin' ? `<button class="btn-sm" style="background:#f59e0b; color:white; margin-left:2px;" onclick="openEditProductModal('${item.id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
                         </td>
                     </tr>
@@ -3608,8 +3622,57 @@
             document.getElementById('modalSaveCustWrap').style.display = show ? 'block' : 'none';
         }
 
+        // ===== 🛢 ЗАДГАЙ ТОС (их савыг задалж литрээр зарах) =====
+        const isLoose = p => !!(p && p.looseOf);
+        const fmtL = v => { const n = Math.round((Number(v) || 0) * 10) / 10; return Number.isInteger(n) ? String(n) : n.toFixed(1); };
+        const roundL = v => Math.round((Number(v) || 0) * 10) / 10;
+        function looseOfDrum(drum) { return drum && drum.looseId && drum.drumLiters > 0 ? inventory.find(x => x.id === drum.looseId) : null; }
+        function cartQtyOf(id) { return cart.filter(c => c.id === id).reduce((a, c) => a + (Number(c.qty) || 0), 0); }
+        // Задгай үлдэгдэл хүрэлцэхгүй бол хэдэн сав задлахыг асууж, задална. Хүрэлцсэн бол true.
+        async function ensureLoose(loose, needLiters) {
+            const drum = inventory.find(x => x.id === loose.looseOf);
+            if (!drum || !(drum.drumLiters > 0)) { alert('Энэ задгай тосны сав олдсонгүй.'); return false; }
+            const avail = roundL((Number(loose.stock) || 0) - cartQtyOf(loose.id));
+            if (avail >= needLiters - 1e-9) return true;
+            const need = Math.ceil(roundL(needLiters - avail) / drum.drumLiters);
+            const drumFree = (Number(drum.stock) || 0) - cartQtyOf(drum.id);
+            if (drumFree < need) { alert(`Задгай үлдэгдэл ${fmtL(Math.max(avail, 0))} л. Задлах ${drum.drumLiters}л сав хүрэлцэхгүй байна (үлдэгдэл ${drumFree} ш).`); return false; }
+            if (!confirm(`🛢 ${drum.name}\n\nЗадгай үлдэгдэл: ${fmtL(Math.max(avail, 0))} л — хүрэлцэхгүй байна.\n\n${need} шинэ ${drum.drumLiters}л сав задлах уу?\n(Савны үлдэгдэл ${drum.stock} → ${drum.stock - need} ш, задгай +${need * drum.drumLiters} л)`)) return false;
+            for (let k = 0; k < need; k++) {
+                try {
+                    const op = db.collection('drumOpenings').doc(), b = db.batch();
+                    b.set(op, { drumId: drum.id, looseId: loose.id, liters: drum.drumLiters, drumName: drum.name, by: currentUserEmail, at: firebase.firestore.FieldValue.serverTimestamp() });
+                    b.update(db.collection('inventory').doc(drum.id), { stock: inc(-1), lastOpen: op.id });
+                    b.update(db.collection('inventory').doc(loose.id), { stock: inc(drum.drumLiters), lastOpen: op.id });
+                    await b.commit();
+                    drum.stock = (Number(drum.stock) || 0) - 1; loose.stock = roundL((Number(loose.stock) || 0) + drum.drumLiters);
+                    logAudit('drum_open', `Сав задлав: ${drum.name} (${drum.drumLiters} л) → задгай ${fmtL(loose.stock)} л`);
+                } catch (e) {
+                    alert('Сав задалж чадсангүй: ' + e.message + (String(e.message).includes('permission') ? '\n\nFirestore Rules-д сав задлах дүрмийг нэмэх хэрэгтэй.' : ''));
+                    return false;
+                }
+            }
+            showToastMsg(`🛢 ${need} сав задлагдлаа. Задгай: ${fmtL(loose.stock)} л`);
+            return true;
+        }
+        async function sellLoose(drumId) {
+            const drum = inventory.find(x => x.id === drumId), loose = looseOfDrum(drum);
+            if (!loose) return;
+            if (productStatus(loose) !== 'active') return alert('Задгай борлуулалт идэвхгүй байна.');
+            const v = prompt(`🛢 ${drum.name}\nЗадгайгаар хэдэн литр зарах вэ? (1л = ${Number(loose.price).toLocaleString()}₮)\nЗадгай үлдэгдэл: ${fmtL(loose.stock - cartQtyOf(loose.id))} л`, '1');
+            if (v === null) return;
+            const l = roundL(String(v).replace(',', '.'));
+            if (!(l > 0)) return alert('Литрийг зөв бичнэ үү (жишээ: 4 эсвэл 4.5).');
+            if (!(await ensureLoose(loose, l))) return;
+            const item = cart.find(c => c.id === loose.id);
+            if (item) item.qty = roundL(item.qty + l);
+            else cart.push({ id: loose.id, name: loose.name, price: loose.price, qty: l, unit: 'л', discountPercent: 0, line: lineOfProduct(loose), warrantyKm: 0, warrantyMonths: 0, service: false });
+            renderCart(); renderInventory();
+        }
+
         function addToCart(id) {
             const p = inventory.find(i => i.id === id);
+            if (isLoose(p)) return sellLoose(p.looseOf);
             const svc = isServiceProduct(p);
             if (p && productStatus(p) !== 'active') return alert('Энэ бараа зарагдахгүй / архивлагдсан байна.');
             if (!p || (!svc && p.stock <= 0)) return alert('Үлдэгдэл хүрэлцэхгүй!');
@@ -3623,20 +3686,33 @@
             renderCart();
         }
 
-        function changeCartQty(index, change) {
+        async function changeCartQty(index, change) {
             const item = cart[index];
             const p = inventory.find(i => i.id === item.id);
+            if (isLoose(p)) {
+                const q = roundL(item.qty + change);
+                if (change > 0 && !(await ensureLoose(p, change))) return;
+                item.qty = q; if (item.qty <= 0) cart.splice(index, 1);
+                renderCart(); renderInventory(); return;
+            }
             if(change > 0 && !isServiceProduct(p) && item.qty + 1 > p.stock) return alert('Үлдэгдэл хүрэлцэхгүй!');
             item.qty += change;
             if(item.qty <= 0) cart.splice(index, 1);
             renderCart();
         }
 
-        function updateItemQtyDirect(index, val) {
-            let q = parseInt(val);
-            if (isNaN(q) || q < 0) q = 0;
+        async function updateItemQtyDirect(index, val) {
             const item = cart[index];
             const p = inventory.find(i => i.id === item.id);
+            if (isLoose(p)) {
+                let q = roundL(String(val).replace(',', '.')); if (!(q > 0)) q = 0;
+                const add = roundL(q - item.qty);
+                if (add > 0 && !(await ensureLoose(p, add))) { renderCart(); return; }
+                item.qty = q; if (!q) cart.splice(index, 1);
+                renderCart(); renderInventory(); return;
+            }
+            let q = parseInt(val);
+            if (isNaN(q) || q < 0) q = 0;
             if (!isServiceProduct(p) && q > p.stock) {
                 alert('Үлдэгдэл хүрэлцэхгүй! Хамгийн их үлдэгдэл: ' + p.stock);
                 q = p.stock;
@@ -3660,7 +3736,7 @@
             let sub = 0, totalDisc = 0, totalQty = 0;
             cart.forEach((item, index) => {
                 totalQty += (item.qty || 0);
-                let base = item.price * item.qty;
+                let base = Math.round(item.price * item.qty);
                 let discAmt = (base * (item.discountPercent || 0)) / 100;
                 let final = base - discAmt;
                 sub += base;
@@ -3668,10 +3744,10 @@
                 l.innerHTML += `
                     <tr>
                         <td>${esc(item.name)}</td>
-                        <td>${item.price.toLocaleString()}₮</td>
+                        <td>${item.price.toLocaleString()}₮${item.unit === 'л' ? '<small>/л</small>' : ''}</td>
                         <td>
                             <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main);" onclick="changeCartQty(${index}, -1)">-</button>
-                            <input type="number" min="1" value="${item.qty}" style="width:50px; padding:2px; text-align:center; display:inline-block;" onchange="updateItemQtyDirect(${index}, this.value)">
+                            <input type="number" min="${item.unit === 'л' ? '0.1' : '1'}" step="${item.unit === 'л' ? '0.1' : '1'}" value="${item.qty}" style="width:${item.unit === 'л' ? 58 : 50}px; padding:2px; text-align:center; display:inline-block;" onchange="updateItemQtyDirect(${index}, this.value)">${item.unit === 'л' ? ' л' : ''}
                             <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main);" onclick="changeCartQty(${index}, 1)">+</button>
                         </td>
                         <td><input type="number" min="0" max="100" value="${item.discountPercent || 0}" style="width:50px; padding:2px; text-align:center;" onchange="updateItemDiscount(${index}, this.value)">%</td>
@@ -3855,7 +3931,7 @@
             document.getElementById('receiptCar').innerText = car ? "Машин: " + car : '';
             document.getElementById('receiptItems').innerHTML = items.map(item => {
                 const d = Number(item.discountPercent) || 0;
-                return `<tr><td>${esc(item.name)}<br><small>${money(item.price)}₮${d ? ' −' + d + '%' : ''}</small>${wNote(item)}</td><td style="text-align:center;">${item.qty}</td><td style="text-align:right; white-space:nowrap;">${money(itemNet(item))}₮</td></tr>`;
+                return `<tr><td>${esc(item.name)}<br><small>${money(item.price)}₮${d ? ' −' + d + '%' : ''}</small>${wNote(item)}</td><td style="text-align:center;">${item.qty}${item.unit === 'л' ? 'л' : ''}</td><td style="text-align:right; white-space:nowrap;">${money(itemNet(item))}₮</td></tr>`;
             }).join('');
             const sub = Number(sale.subTotal) || 0, disc = Number(sale.discount) || 0, tot = Number(sale.total) || 0;
             document.getElementById('rcptTotals').innerHTML = disc > 0 ? `<div class="rc-row"><span>Дүн:</span><span>${money(sub)}₮</span></div><div class="rc-row"><span>Хөнгөлөлт:</span><span>−${money(disc)}₮</span></div>` : '';
@@ -3922,7 +3998,7 @@
                 if (isPackingList) {
                     list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;"><strong>${item.qty} ширхэг</strong></td></tr>`;
                 } else {
-                    list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
+                    list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}${item.unit === 'л' ? ' л' : ''}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮${item.unit === 'л' ? '/л' : ''}</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
                 }
             });
 
@@ -3982,7 +4058,7 @@
             items.forEach((item, idx) => {
                 totalQtyCount += (item.qty || 0);
                 let rowTotal = (item.price * item.qty) * (1 - (item.discountPercent || 0) / 100);
-                listHtml += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
+                listHtml += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}${item.unit === 'л' ? ' л' : ''}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮${item.unit === 'л' ? '/л' : ''}</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
             });
             document.getElementById('invItemsList').innerHTML = listHtml;
             document.getElementById('invTotalQtyText').innerText = totalQtyCount;
@@ -4318,6 +4394,21 @@
             document.getElementById('editProdPackingType').value = product.packingType || 'Standard';
             document.getElementById('editProdBoxSize').value = product.boxSize || 1;
             editOpenStock = Number(product.stock) || 0;
+            if (isLoose(product)) document.getElementById('editProdStock').value = fmtL(product.stock) + ' л';
+            const lb = document.getElementById('editLooseBox'), ln = document.getElementById('editLooseOfNote');
+            if (isLoose(product)) {
+                const d = inventory.find(x => x.id === product.looseOf);
+                lb.style.display = 'none'; ln.style.display = 'block';
+                ln.innerHTML = `🛢 Энэ бол <b>${esc(d ? d.name : '?')}</b> савыг задалсан тос (литрээр). Үнэ нь 1 литрийнх. Үлдэгдэл нь сав задлахад нэмэгдэж, зарахад хасагдана.`;
+            } else {
+                lb.style.display = 'block'; ln.style.display = 'none';
+                const l = product.looseId ? inventory.find(x => x.id === product.looseId) : null;
+                document.getElementById('editLooseOn').checked = !!(product.looseId && product.drumLiters > 0);
+                document.getElementById('editDrumLiters').value = product.drumLiters || 20;
+                document.getElementById('editLoosePrice').value = l ? l.price : '';
+                document.getElementById('editLooseInfo').textContent = l ? `Задгай үлдэгдэл: ${fmtL(l.stock)} л · Задлаагүй сав: ${Number(product.stock) || 0} ш` : 'Хадгалахад «задгай» бараа автоматаар үүснэ (үлдэгдэл 0 л).';
+                onEditLooseToggle();
+            }
             document.getElementById('editProdStatus').value = product.status || 'active';
             document.getElementById('editStatusHint').textContent = '';
             document.getElementById('editWoQty').value = ''; document.getElementById('editWoReason').value = ''; document.getElementById('editWoNote').value = '';
@@ -4329,6 +4420,7 @@
             });
             document.getElementById('editProductModal').style.display = 'flex';
         }
+        function onEditLooseToggle() { document.getElementById('editLooseFields').style.display = document.getElementById('editLooseOn').checked ? 'block' : 'none'; }
         function closeEditProductModal() { document.getElementById('editProductModal').style.display = 'none'; }
 
         let editOpenStock = 0;
@@ -4373,8 +4465,36 @@
             const before = inventory.find(p => p.id === id) || {};
             const upd = { name, category: cat, packingType, boxSize, price, status };
             if (woQty > 0) upd.stock = inc(-woQty);
-            try { await db.collection("inventory").doc(id).update(upd); }
+            // 🛢 Задгай (литрээр) зарах тохиргоо
+            const batch = db.batch(), loMsg = [];
+            if (!isLoose(before)) {
+                const looseOn = document.getElementById('editLooseOn').checked;
+                const liters = parseInt(document.getElementById('editDrumLiters').value) || 0;
+                const lPrice = parseFloat(document.getElementById('editLoosePrice').value);
+                const lp = before.looseId ? inventory.find(x => x.id === before.looseId) : null;
+                if (looseOn) {
+                    if (!(liters >= 1) || !(lPrice > 0)) return alert('Нэг савны литр болон задгай 1 литрийн үнийг оруулна уу.');
+                    upd.drumLiters = liters;
+                    const lName = `${name} · задгай (1л)`;
+                    if (lp) {
+                        batch.update(db.collection('inventory').doc(lp.id), { name: lName, category: cat, price: lPrice, status: status === 'archived' ? 'unsellable' : (status || 'active') });
+                        if (Number(lp.price) !== lPrice) loMsg.push(`задгай 1л: ${Number(lp.price || 0).toLocaleString()} → ${lPrice.toLocaleString()}₮`);
+                    } else {
+                        const ref = db.collection('inventory').doc();
+                        batch.set(ref, { name: lName, category: cat, packingType: 'Standard', boxSize: 1, price: lPrice, stock: 0, unit: 'л', looseOf: id, status: 'active', createdBy: currentUserEmail });
+                        upd.looseId = ref.id;
+                        loMsg.push(`задгайгаар зарна (${liters}л сав, 1л ${lPrice.toLocaleString()}₮)`);
+                    }
+                } else if (before.drumLiters) {
+                    upd.drumLiters = firebase.firestore.FieldValue.delete();
+                    if (lp) batch.update(db.collection('inventory').doc(lp.id), { status: 'unsellable' });
+                    loMsg.push('задгай борлуулалт зогсов');
+                }
+            }
+            batch.update(db.collection("inventory").doc(id), upd);
+            try { await batch.commit(); }
             catch (err) { return alert('Хадгалагдсангүй: ' + err.message); }
+            if (loMsg.length) logAudit('product_loose', `${name}: ${loMsg.join(', ')}`);
             const ch = [];
             if (before.name !== name) ch.push(`нэр: ${before.name} → ${name}`);
             if (Number(before.price) !== price) ch.push(`үнэ: ${Number(before.price || 0).toLocaleString()} → ${price.toLocaleString()}₮`);
@@ -5336,7 +5456,7 @@
                 const el = document.getElementById(`cntQ_${i}`), raw = el.value.trim();
                 el.classList.remove('miss');
                 if (raw === '' || appr[it.productId]) return;
-                const n = rcInt(raw);
+                const n = isLoose(inventory.find(z => z.id === it.productId)) ? (Number(raw.replace(',', '.')) >= 0 ? roundL(raw.replace(',', '.')) : null) : rcInt(raw);
                 if (n === null) { bad.push(i); el.classList.add('miss'); return; }
                 const old = draft[it.productId];
                 if (old && Number(old.q) === n) return; // өөрчлөгдөөгүй
