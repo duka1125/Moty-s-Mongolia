@@ -3565,8 +3565,8 @@
         function toggleVatFields() {
             const on = document.getElementById('modalVat').checked;
             document.getElementById('modalVatFields').style.display = on ? 'block' : 'none';
-            const total = parseFloat(document.getElementById('cartTotal').innerText.replace(/,/g, '')) || 0;
-            document.getElementById('modalVatAmount').innerText = Math.round(total / 11).toLocaleString();
+            const total = cartTotals().total;
+            document.getElementById('modalVatAmount').innerText = money(Math.round(total / 11));
         }
         async function toggleSaleVat(id) {
             const sale = salesData.find(x => x.id === id);
@@ -4072,6 +4072,12 @@
             renderCart();
         }
 
+        // Сагсны дүнг шууд сагснаас бодно (дэлгэцийн бичвэрээс уншвал компьютерийн хэлний тохиргооноос болж буруу гарч болно)
+        function cartTotals() {
+            let sub = 0, disc = 0;
+            cart.forEach(item => { const base = Math.round((Number(item.price) || 0) * (Number(item.qty) || 0)); sub += base; disc += base * (Number(item.discountPercent) || 0) / 100; });
+            return { subTotal: sub, discount: Math.round(disc), total: Math.round(sub - disc) };
+        }
         function renderCart() {
             const l = document.getElementById('cartList');
             if(!l) return;
@@ -4088,14 +4094,15 @@
                         <span class="ci-price">${item.price.toLocaleString()}₮${L ? '/л' : ''}</span>
                         <span class="qty-step"><button onclick="changeCartQty(${index}, -1)" title="Хасах">−</button><input type="number" min="${L ? '0.1' : '1'}" step="${L ? '0.1' : '1'}" value="${item.qty}" onchange="updateItemQtyDirect(${index}, this.value)">${L ? '<span class="unit">л</span>' : ''}<button onclick="changeCartQty(${index}, 1)" title="Нэмэх">+</button></span>
                         <span class="ci-disc"><input type="number" min="0" max="100" value="${item.discountPercent || 0}" onchange="updateItemDiscount(${index}, this.value)" title="Хөнгөлөлт %">%</span>
-                        <span class="ci-total">${(base - discAmt).toLocaleString()}₮${discAmt ? `<small>−${Math.round(discAmt).toLocaleString()}₮</small>` : ''}</span>
+                        <span class="ci-total">${money(base - discAmt)}₮${discAmt ? `<small>−${Math.round(discAmt).toLocaleString()}₮</small>` : ''}</span>
                     </div>
                 </div>`;
             }).join('') : '<div class="cart-empty">Сагс хоосон байна.<br>Зүүн талын жагсаалтаас <b>+</b> дарж бараа нэмнэ үү.</div>';
             document.getElementById('cartTotalQtyCount').innerText = cart.length;
-            document.getElementById('subTotal').innerText = sub.toLocaleString();
-            document.getElementById('discountAmount').innerText = Math.round(totalDisc).toLocaleString();
-            document.getElementById('cartTotal').innerText = Math.round(sub - totalDisc).toLocaleString();
+            const ct = cartTotals();
+            document.getElementById('subTotal').innerText = money(ct.subTotal);
+            document.getElementById('discountAmount').innerText = money(ct.discount);
+            document.getElementById('cartTotal').innerText = money(ct.total);
             const bp = document.getElementById('btnPay'); if (bp) bp.disabled = !cart.length;
         }
 
@@ -4164,9 +4171,8 @@
             const vatIssued = document.getElementById('modalVat').checked;
             const vatRegNo = vatIssued ? document.getElementById('modalVatRegNo').value.trim() : '';
 
-            const subTotal = parseFloat(document.getElementById('subTotal').innerText.replace(/,/g, ''));
-            const discountAmount = parseFloat(document.getElementById('discountAmount').innerText.replace(/,/g, ''));
-            const finalTotal = parseFloat(document.getElementById('cartTotal').innerText.replace(/,/g, ''));
+            const { subTotal, discount: discountAmount, total: finalTotal } = cartTotals();
+            if (!(finalTotal >= 0) || !isFinite(finalTotal)) return alert('Нийт дүн буруу байна. Сагсаа шалгана уу.');
             // 📅 Нөхөж бүртгэх (зөвхөн менежер)
             const bdRaw = document.getElementById('modalSaleDate').value;
             const backDate = bdRaw ? new Date(bdRaw) : null;
@@ -4177,8 +4183,10 @@
             const isCredit = isCreditPay;
             let advancePaid = isCredit ? parseFloat(document.getElementById('creditAdvanceInput').value) || 0 : 0;
             let dueDate = isCredit ? document.getElementById('creditDueDateInput').value || '' : '';
+            if (isCredit && (advancePaid < 0 || advancePaid > finalTotal)) { document.getElementById('creditAdvanceInput').focus(); return alert(`Урьдчилгаа 0-ээс ${money(finalTotal)}₮-ийн хооронд байна.`); }
             let creditRemaining = isCredit ? finalTotal - advancePaid : 0;
-            const invNum = "INV-" + Date.now().toString().slice(-6);
+            // Баримтын дугаар: огноо+цаг (ОНСарӨдөрЦагМинСек) — давтагдахгүй, дарааллаар эрэмбэлэгдэнэ
+            const invNum = (() => { const d = backDate || new Date(), z = n => String(n).padStart(2, '0'); return 'INV-' + String(d.getFullYear()).slice(2) + z(d.getMonth() + 1) + z(d.getDate()) + z(d.getHours()) + z(d.getMinutes()) + z(new Date().getSeconds()); })();
 
             const batch = db.batch();
             const saleRef = db.collection("sales").doc();
@@ -4709,16 +4717,18 @@
             const rows = [];
             salesData.forEach(sl => (sl.payments || []).forEach(p => rows.push({ sl, p })));
             const list = rows.filter(r => !from || new Date(r.p.at) >= from).sort((a, b) => String(b.p.at).localeCompare(String(a.p.at)));
-            const total = list.reduce((a, r) => a + (Number(r.p.amount) || 0), 0);
+            // Буцаагдсан борлуулалтын төлөлт мөнгө буцааж өгсөн тул орлогод тооцохгүй
+            const counted = list.filter(r => r.sl.status !== 'returned');
+            const total = counted.reduce((a, r) => a + (Number(r.p.amount) || 0), 0);
             const byMethod = {};
-            list.forEach(r => byMethod[r.p.method || '—'] = (byMethod[r.p.method || '—'] || 0) + (Number(r.p.amount) || 0));
+            counted.forEach(r => byMethod[r.p.method || '—'] = (byMethod[r.p.method || '—'] || 0) + (Number(r.p.amount) || 0));
             document.getElementById('creditPaySummaryLine').innerHTML = `Нийт орсон: ${total.toLocaleString()}₮ <small style="color:var(--text-muted); font-weight:500;">(${list.length} төлөлт${Object.keys(byMethod).length ? ' · ' + Object.entries(byMethod).map(([m, v]) => esc(m) + ' ' + v.toLocaleString() + '₮').join(' · ') : ''})</small>`;
             body.innerHTML = list.length ? list.map(({ sl, p }) => `
                 <tr>
                     <td><small>${esc(p.date || '')}</small><br><small style="color:var(--text-muted);">${esc(p.method || '')}</small></td>
                     <td><strong>${esc(sl.customer || '')}</strong> (${esc(sl.carNo || '')})<br><small style="color:var(--text-muted);">${esc(sl.invoiceNum || '')} · ${esc(String(p.by || '').split('@')[0])}</small></td>
                     <td style="text-align:right; font-weight:700; color:var(--success);">${(Number(p.amount) || 0).toLocaleString()}₮</td>
-                    <td>${p.remainingAfter > 0 ? `<small style="color:var(--warning);">Хэсэгчлэн<br>Үлдсэн ${Number(p.remainingAfter).toLocaleString()}₮</small>` : '<span class="vat-badge">✅ Зээл төлөгдсөн</span>'}</td>
+                    <td>${sl.status === 'returned' ? '<small style="color:var(--danger);">↩ Буцаагдсан — орлогод тооцохгүй</small>' : p.remainingAfter > 0 ? `<small style="color:var(--warning);">Хэсэгчлэн<br>Үлдсэн ${Number(p.remainingAfter).toLocaleString()}₮</small>` : '<span class="vat-badge">✅ Зээл төлөгдсөн</span>'}</td>
                 </tr>`).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">Энэ хугацаанд зээлийн төлөлт алга.</td></tr>';
         }
 
@@ -4887,17 +4897,21 @@
             if (!sale) return;
             if (sale.status === 'returned') return alert('Энэ борлуулалт аль хэдийн буцаагдсан байна.');
             const batch = db.batch();
-            sale.items.forEach(item => {
+            // Нөхөж бүртгэхдээ үлдэгдэл хасаагүй борлуулалтыг буцаахад үлдэгдэл нэмэхгүй
+            if (!sale.stockSkipped) (sale.items || []).forEach(item => {
                 const product = inventory.find(p => p.id === item.id);
                 if (product && !item.service && !isServiceProduct(product)) batch.update(db.collection("inventory").doc(product.id), { stock: inc(item.qty) });
             });
+            // Үйлчлүүлэгчид буцааж өгөх мөнгө: зээл бол бодитоор төлсөн хэсэг, бусад үед нийт дүн
+            const refundAmount = sale.isCredit ? Math.max(0, Number(sale.advancePaid) || 0) : (Number(sale.total) || 0);
+            if (!confirm(`${sale.invoiceNum || ''} буцаах уу?\n\nҮйлчлүүлэгчид буцааж өгөх мөнгө: ${money(refundAmount)}₮${sale.stockSkipped ? '\n(Энэ борлуулалт үлдэгдэл хасаагүй тул үлдэгдэл нэмэгдэхгүй)' : ''}`)) return;
             batch.update(db.collection("sales").doc(saleId), {
-                status: 'returned', originalTotal: sale.total, total: 0, creditRemaining: 0,
+                status: 'returned', originalTotal: sale.total, total: 0, creditRemaining: 0, refundAmount,
                 returnReason: document.getElementById('returnReasonInput').value.trim(),
                 returnedBy: currentUserEmail
             });
-            await batch.commit();
-            logAudit('sale_return', `Борлуулалт буцаав: ${sale.invoiceNum || ''} ${sale.customer || ''} (${sale.carNo || ''}) ${(sale.total || 0).toLocaleString()}₮ — шалтгаан: ${document.getElementById('returnReasonInput').value.trim() || '-'}`);
+            try { await batch.commit(); } catch (e) { return alert('Буцаалт хадгалагдсангүй: ' + e.message); }
+            logAudit('sale_return', `Борлуулалт буцаав: ${sale.invoiceNum || ''} ${sale.customer || ''} (${sale.carNo || ''}) ${money(sale.total)}₮, буцааж өгөх ${money(refundAmount)}₮ — шалтгаан: ${document.getElementById('returnReasonInput').value.trim() || '-'}`);
             alert('Борлуулалт амжилттай буцаагдлаа.');
             closeReturnModal();
         }
