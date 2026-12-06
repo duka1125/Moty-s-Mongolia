@@ -1552,6 +1552,10 @@
             </div>
             <div class="form-group"><label>Scan хийсэн баримт (PDF эсвэл зураг) * — зөвхөн менежерт харагдана</label><input type="file" id="plScan" accept="application/pdf,image/*"></div>
             <div class="form-group"><label>Тэмдэглэл</label><input type="text" id="plNotes"></div>
+            <label style="display:flex; gap:8px; align-items:flex-start; padding:10px; border:1px dashed var(--warning); border-radius:8px; margin:6px 0; cursor:pointer;">
+                <input type="checkbox" id="plHistorical" style="margin-top:3px;">
+                <span><b>Бараа аль хэдийн үлдэгдэлд орсон — зөвхөн өртөг бүртгэх</b><br><small style="color:var(--text-muted);">Үлдэгдэл өөрчлөгдөхгүй, кассчин тоолохгүй. Зөвхөн байгаа бараанд хэрэглэнэ.</small></span>
+            </label>
             <div class="rc-h3">Бараанууд</div>
             <div class="scroll-box" style="max-height:40vh;">
                 <table>
@@ -5655,7 +5659,7 @@
                     `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px ${pr.scanPath ? 'solid' : 'dashed'} var(--border);" title="Нийлүүлэгчийн баримт (зөвхөн менежер харна)" onclick="plAddScan('${esc(p.id)}')">${pr.scanPath ? '＋' : '📎 Баримт хавсаргах'}</button>`,
                     p.status ? `<button class="btn-sm ${p.status === 'counted' ? 'btn-brand' : ''}" style="${p.status === 'counted' ? '' : 'background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);'}" onclick="openPlReview('${esc(p.id)}')">${p.status === 'counted' ? '⚠️ Шалгах' : 'Дэлгэрэнгүй'}</button>` : ''
                 ].join(' ');
-                return `<div class="rc-item"><div><b>${esc(p.code || '—')}</b>${rcBadge(p.status)}<br><small>${esc(p.supplier || '')} ${esc(p.date || '')} · ${(p.items || []).length || '?'} төрөл${cost}</small></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${btns}</div></div>`;
+                return `<div class="rc-item"><div><b>${esc(p.code || '—')}</b>${rcBadge(p.status)}${p.historical ? ' <small style="color:var(--warning);">· зөвхөн өртөг</small>' : ''}<br><small>${esc(p.supplier || '')} ${esc(p.date || '')} · ${(p.items || []).length || '?'} төрөл${cost}</small></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${btns}</div></div>`;
             }).join('') || '<div class="rc-empty">Packing list алга.</div>';
 
             const sts = stocktakes.slice().sort((a, b) => (a.status === 'counted' ? -1 : 0) - (b.status === 'counted' ? -1 : 0) || rcTime(b) - rcTime(a));
@@ -5670,6 +5674,7 @@
             plFromPo = null;
             plDraft = [{ kind: 'existing', productId: '', qty: '', cost: '' }];
             ['plCode', 'plSupplier', 'plNotes', 'plScan'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('plHistorical').checked = false;
             document.getElementById('plDate').value = localISODate(new Date());
             document.getElementById('plErr').textContent = '';
             const sup = [...new Set(packingLists.map(p => p.supplier).filter(Boolean))];
@@ -5725,6 +5730,8 @@
             if (packingLists.some(p => String(p.code || '').trim().toLowerCase() === code.toLowerCase())) return err(`«${code}» дугаартай packing list аль хэдийн бүртгэлтэй байна.`);
             if (!file) return err('Scan хийсэн баримтыг заавал хавсаргана.');
             if (!plDraft.length) return err('Дор хаяж нэг бараа нэмнэ үү.');
+            const historical = document.getElementById('plHistorical').checked;
+            if (historical && plDraft.some(l => l.kind !== 'existing')) return err('«Зөвхөн өртөг бүртгэх» үед шинэ бараа нэмэх боломжгүй (үлдэгдэлд ороогүй бараа). Шинэ барааг тусдаа packing list-ээр оруулна уу.');
             const seen = new Set();
             for (const [i, l] of plDraft.entries()) {
                 const row = `${i + 1}-р мөр: `;
@@ -5758,13 +5765,16 @@
                     expectedQty[pid] = rcInt(l.qty); cost[pid] = Number(l.cost);
                 }
                 const totalCost = plTotals();
-                batch.set(plRef, { v: 2, code, supplier, date, notes, status: 'pending', items, createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                // historical: бараа өмнө нь үлдэгдэлд орсон — үлдэгдэлд хүрэхгүй, тооллогогүйгээр «хүлээн авсан» төлөвтэй хадгална
+                batch.set(plRef, historical
+                    ? { v: 2, code, supplier, date, notes, status: 'received', historical: true, items, receivedQty: expectedQty, receivedBy: currentUserEmail, receivedAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() }
+                    : { v: 2, code, supplier, date, notes, status: 'pending', items, createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
                 batch.set(db.collection('packingListPrivate').doc(plRef.id), { expectedQty, cost, totalCost, scanPath, scanName: file.name });
                 await batch.commit();
-                logAudit('pl_create', `Packing list үүсгэв: ${code} (${supplier}), ${items.length} төрөл, өртөг ${totalCost.toLocaleString()}₮`);
+                logAudit('pl_create', `Packing list үүсгэв${historical ? ' (зөвхөн өртөг, үлдэгдэл өөрчлөөгүй)' : ''}: ${code} (${supplier}), ${items.length} төрөл, өртөг ${totalCost.toLocaleString()}₮`);
                 if (plFromPo) { db.collection('purchaseOrders').doc(plFromPo).update({ status: 'received', packingListId: plRef.id, receivedAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(e => console.warn(e)); plFromPo = null; }
                 rcClose('plCreateModal');
-                alert('Packing list хадгалагдлаа. Бараа ирэхэд кассчин «Бараа хүлээн авах» хэсгээс тоолж хүлээн авна.');
+                alert(historical ? 'Өртөг бүртгэгдлээ. Үлдэгдэл өөрчлөгдөөгүй.' : 'Packing list хадгалагдлаа. Бараа ирэхэд кассчин «Бараа хүлээн авах» хэсгээс тоолж хүлээн авна.');
             } catch (e) {
                 if (scanPath) storage.ref(scanPath).delete().catch(() => {});
                 err('Хадгалагдсангүй: ' + e.message);
