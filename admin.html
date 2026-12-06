@@ -5740,7 +5740,7 @@
         const PO_STATUS = { draft: 'Ноорог', sent: 'Илгээсэн', received: 'Ирсэн', cancelled: 'Цуцалсан' };
         const PO_COLOR = { draft: 'var(--text-muted)', sent: 'var(--accent-blue)', received: 'var(--success)', cancelled: 'var(--danger)' };
         function supById(id) { return suppliers.find(x => x.id === id); }
-        function orderableProducts() { return inventory.filter(p => productStatus(p) !== 'archived' && !isLoose(p) && !isServiceProduct(p)); }
+        function orderableProducts() { return inventory.filter(p => productStatus(p) === 'active' && !isLoose(p) && !isServiceProduct(p)); }
         function minStockOf(p) { return p.minStock !== undefined && p.minStock !== null && p.minStock !== '' ? Number(p.minStock) : 3; }
         // Барааны нийлүүлэгч: бараан дээр тохируулсан, эсвэл хамгийн сүүлийн packing list-ийн нийлүүлэгчийн нэрээр таамаглана
         function supplierIdOf(p) {
@@ -6613,7 +6613,7 @@
             const creditSum = credits.reduce((a, sl) => a + (Number(sl.creditRemaining) || 0), 0);
             const todayISO = localISODate(now);
             const todayBookings = bookingsList.filter(b => b.date === todayISO && b.status !== 'done').sort((a, b) => String(a.time).localeCompare(String(b.time)));
-            const lowStock = inventory.filter(i => productStatus(i) !== 'archived' && !isServiceProduct(i) && (Number(i.stock) || 0) <= minStockOf(i)).sort((a, b) => (a.stock || 0) - (b.stock || 0));
+            const lowStock = inventory.filter(i => productStatus(i) === 'active' && !isServiceProduct(i) && (Number(i.stock) || 0) <= minStockOf(i)).sort((a, b) => (a.stock || 0) - (b.stock || 0));
             const vatMonth = mList.filter(sl => sl.vat);
             const kpi = (icon, label, value, sub, page, hero) => `<div class="kpi ${hero ? 'hero' : ''}" onclick="showPage('${page}')"><div class="kpi-label"><i class="fa-solid ${icon}"></i>${label}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div></div>`;
             grid.innerHTML =
