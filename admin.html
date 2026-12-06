@@ -1575,7 +1575,10 @@
                 <div class="form-group"><label>Холбоо барих хүн</label><input type="text" id="supContact"></div>
             </div>
             <div class="rc-h3">Энэ нийлүүлэгчийн бараа</div>
-            <input type="text" id="supProdSearch" placeholder="🔍 Бараа хайх..." oninput="renderSupProducts()" style="margin-bottom:8px;">
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+                <input type="text" id="supProdSearch" placeholder="🔍 Бараа хайх..." oninput="renderSupProducts()" style="flex:2;">
+                <select id="supProdCat" onchange="renderSupProducts()" style="flex:1;"></select>
+            </div>
             <div class="scroll-box" style="max-height:34vh;" id="supProducts"></div>
             <p id="supErr" class="rc-err"></p>
             <button class="btn-brand" style="width:100%; padding:12px; margin-top:6px;" onclick="saveSupplier()">Хадгалах</button>
@@ -1602,6 +1605,7 @@
                 </table>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+                <select id="poAddCat" onchange="renderPoLines()" style="max-width:170px;"></select>
                 <select id="poAddSel" style="flex:1; min-width:200px;"></select>
                 <button type="button" class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="poAddLine()">+ Бараа нэмэх</button>
                 <span style="margin-left:auto;">Нийт: <b id="poTotal">0 ш</b></span>
@@ -5753,6 +5757,10 @@
             }
             return '';
         }
+        function catSelectHtml(list, cur) {
+            const cats = [...new Set(list.map(p => p.category || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'mn'));
+            return '<option value="">Бүх ангилал</option>' + cats.map(c => `<option value="${esc(c)}" ${c === cur ? 'selected' : ''}>${esc(c)}</option>`).join('');
+        }
         function productsOfSupplier(sid) { return orderableProducts().filter(p => supplierIdOf(p) === sid); }
         function isLowStock(p) { return (Number(p.stock) || 0) <= minStockOf(p); }
         function suggestQty(p) { const mn = minStockOf(p), st = Math.max(0, Number(p.stock) || 0), box = Math.max(1, Number(p.boxSize) || 1); let q = Math.max(1, mn * 2 - st); return Math.ceil(q / box) * box; }
@@ -5815,6 +5823,7 @@
             document.getElementById('supPhone').value = sp ? sp.phone || '' : '';
             document.getElementById('supContact').value = sp ? sp.contact || '' : '';
             document.getElementById('supProdSearch').value = '';
+            document.getElementById('supProdCat').innerHTML = catSelectHtml(orderableProducts(), '');
             document.getElementById('supErr').textContent = '';
             supChecked = new Set(id ? productsOfSupplier(id).map(p => p.id) : []);
             renderSupProducts();
@@ -5823,11 +5832,12 @@
         function renderSupProducts() {
             const id = document.getElementById('supId').value;
             const q = document.getElementById('supProdSearch').value.toLowerCase().trim();
-            const list = orderableProducts().filter(p => !q || String(p.name).toLowerCase().includes(q))
+            const cat = document.getElementById('supProdCat').value;
+            const list = orderableProducts().filter(p => (!cat || p.category === cat) && (!q || (String(p.name) + ' ' + (p.category || '')).toLowerCase().includes(q)))
                 .sort((a, b) => (supChecked.has(b.id) ? 1 : 0) - (supChecked.has(a.id) ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'mn'));
             document.getElementById('supProducts').innerHTML = list.map(p => {
                 const other = supplierIdOf(p); const o = other && other !== id ? supById(other) : null;
-                return `<label style="display:flex; gap:8px; align-items:center; padding:5px 4px; cursor:pointer; text-transform:none; font-weight:400; color:var(--text-main); margin:0;"><input type="checkbox" style="width:auto;" ${supChecked.has(p.id) ? 'checked' : ''} onchange="this.checked ? supChecked.add('${esc(p.id)}') : supChecked.delete('${esc(p.id)}')"> ${esc(p.name)}${o ? ` <small style="color:var(--text-muted);">(одоо: ${esc(o.name)})</small>` : ''}</label>`;
+                return `<label style="display:flex; gap:8px; align-items:center; padding:5px 4px; cursor:pointer; text-transform:none; font-weight:400; color:var(--text-main); margin:0;"><input type="checkbox" style="width:auto;" ${supChecked.has(p.id) ? 'checked' : ''} onchange="this.checked ? supChecked.add('${esc(p.id)}') : supChecked.delete('${esc(p.id)}')"> ${esc(p.name)} <small style="color:var(--text-muted);">· ${esc(p.category || '')}</small>${o ? ` <small style="color:var(--text-muted);">(одоо: ${esc(o.name)})</small>` : ''}</label>`;
             }).join('') || '<div class="rc-empty">Бараа олдсонгүй</div>';
         }
         async function saveSupplier() {
@@ -5894,7 +5904,10 @@
                     <td><button type="button" class="btn-sm btn-danger" onclick="poDraft.lines.splice(${i},1); renderPoLines()" title="Хасах">✕</button></td></tr>`;
             }).join('') || `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">${sid ? 'Доороос бараа нэмнэ үү.' : 'Эхлээд нийлүүлэгчээ сонгоно уу.'}</td></tr>`;
             const used = new Set(poDraft.lines.map(l => l.productId));
-            const avail = sid ? productsOfSupplier(sid).filter(p => !used.has(p.id)) : [];
+            const all = sid ? productsOfSupplier(sid).filter(p => !used.has(p.id)) : [];
+            const catEl = document.getElementById('poAddCat'), cat = all.some(p => p.category === catEl.value) ? catEl.value : '';
+            catEl.innerHTML = catSelectHtml(all, cat);
+            const avail = all.filter(p => !cat || p.category === cat);
             const sel = document.getElementById('poAddSel');
             sel.innerHTML = !sid ? '<option value="">Нийлүүлэгч сонгоогүй</option>'
                 : avail.length ? '<option value="">-- ' + esc((supById(sid) || {}).name || '') + '-ийн бараа --</option>' + avail.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(Number(p.stock) || 0)} ш)</option>`).join('')
