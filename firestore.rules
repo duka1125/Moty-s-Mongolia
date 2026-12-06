@@ -225,6 +225,9 @@ service cloud.firestore {
     match /categories/{id}     { allow read: if isStaff(); allow write: if isAdmin(); }
     match /paymentMethods/{id} { allow read: if isStaff(); allow write: if isAdmin(); }
     match /documents/{id}      { allow read, write: if isAdmin(); }
+    // Нийлүүлэгч, барааны захиалга — зөвхөн менежер
+    match /suppliers/{id}      { allow read, write: if isAdmin(); }
+    match /purchaseOrders/{id} { allow read, write: if isAdmin(); }
 
     match /{document=**} { allow read, write: if false; }
   }

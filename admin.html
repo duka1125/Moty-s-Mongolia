@@ -513,6 +513,7 @@
         <button class="sb-item admin-only" style="display:none;" data-nav="dashboard" onclick="showPage('dashboard')"><i class="fa-solid fa-gauge-high"></i> Самбар</button>
         <button class="sb-item" data-nav="pos" onclick="showPage('pos')"><i class="fa-solid fa-cash-register"></i> Касс & Бараа <span class="sb-count" id="sbCartCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="receive" onclick="showPage('receive')"><i class="fa-solid fa-truck-ramp-box"></i> Бараа хүлээн авах <span class="sb-count" id="sbReceiveCount" style="display:none;"></span></button>
+        <button class="sb-item admin-only" style="display:none;" data-nav="orders" onclick="showPage('orders')"><i class="fa-solid fa-cart-flatbed"></i> Бараа захиалах <span class="sb-count" id="sbOrderCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="customers" onclick="showPage('customers')"><i class="fa-solid fa-users"></i> Харилцагч</button>
         <button class="sb-item" data-nav="bookings" onclick="showPage('bookings')"><i class="fa-solid fa-calendar-check"></i> Цаг захиалга <span class="sb-count" id="sbBookingCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="credit" onclick="showPage('credit')"><i class="fa-solid fa-hand-holding-dollar"></i> Зээл & Төлөлт <span class="sb-count" id="sbCreditCount" style="display:none;"></span></button>
@@ -656,6 +657,28 @@
             </div>
             <p class="rc-help">Бүх барааг кассчин тоолно. Системийн үлдэгдэлтэй харьцуулж, зөрүүг та баталгаажуулсны дараа үлдэгдэлд тусгана. Бараа орох бүрийн өмнө тооллого хийхийг зөвлөж байна.</p>
             <div id="stAdminList" class="rc-list"></div>
+        </div>
+
+        <!-- БАРАА ЗАХИАЛАХ (менежер) -->
+        <div class="card admin-only span-7" data-page="orders" style="display:none;">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-triangle-exclamation" style="color:var(--warning);"></i> Дуусаж буй бараа — нийлүүлэгчээр</h2>
+                <button class="btn-brand btn-sm" onclick="openPoCreate('')"><i class="fa-solid fa-plus"></i> Шинэ захиалга</button>
+            </div>
+            <p class="rc-help">Үлдэгдэл нь доод хэмжээндээ (бараа бүр дээр тохируулна, анхдагч 3) хүрсэн бараа. Нэг захиалгын хуудас <b>нэг нийлүүлэгчийнх</b> байна — тухайн нийлүүлэгчийн бусад барааг ч нэмж болно.</p>
+            <div id="poLowList" class="rc-list"></div>
+        </div>
+        <div class="card admin-only span-5" data-page="orders" style="display:none;">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-building"></i> Нийлүүлэгч (толгой газар)</h2>
+                <button class="btn-sm btn-primary" onclick="openSupplierModal('')"><i class="fa-solid fa-plus"></i> Нэмэх</button>
+            </div>
+            <p class="rc-help">Захиалга энэ и-мэйл хаяг руу <b>info@everymotors.mn</b>-ээс илгээгдэнэ.</p>
+            <div id="supplierList" class="rc-list"></div>
+        </div>
+        <div class="card admin-only" data-page="orders" style="display:none;">
+            <div class="card-header"><h2><i class="fa-solid fa-file-lines"></i> Захиалгын хуудсууд</h2></div>
+            <div id="poList" class="rc-list"></div>
         </div>
 
         <div class="col">
@@ -1469,6 +1492,11 @@
             </div>
             <div class="form-group"><label>Үнэ:</label><input type="number" id="editProdPrice" required></div>
             <div class="form-group"><label>Одоогийн үлдэгдэл:</label><input type="text" id="editProdStock" readonly style="opacity:.7;"></div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Нийлүүлэгч (толгой газар):</label><select id="editProdSupplier"></select></div>
+                <div class="form-group"><label>Доод үлдэгдэл (захиалах):</label><input type="number" id="editProdMinStock" min="0" step="1" placeholder="3"></div>
+            </div>
+
             <div id="editLooseBox" style="background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.35); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
                 <label style="cursor:pointer; margin:0; text-transform:none; color:var(--text-main);"><input type="checkbox" id="editLooseOn" onchange="onEditLooseToggle()" style="width:auto; margin-right:6px;">🛢 Задлаж литрээр зарна (их савлагаатай тос)</label>
                 <div id="editLooseFields" style="display:none; margin-top:8px;">
@@ -1529,6 +1557,60 @@
             </div>
             <p id="plErr" class="rc-err"></p>
             <button class="btn-brand" id="plSaveBtn" style="width:100%; padding:12px; margin-top:6px;" onclick="savePl()">Packing list хадгалах</button>
+        </div>
+    </div>
+
+    <!-- НИЙЛҮҮЛЭГЧ (менежер) -->
+    <div class="modal-overlay" id="supplierModal">
+        <div class="modal" style="max-width:560px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-building"></i> <span id="supTitle">Нийлүүлэгч</span></h2>
+                <button onclick="rcClose('supplierModal')" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <input type="hidden" id="supId">
+            <div class="form-group"><label>Нэр *</label><input type="text" id="supName" placeholder="Yokoso"></div>
+            <div class="form-group"><label>Захиалга хүлээн авах и-мэйл *</label><input type="email" id="supEmail" placeholder="order@company.mn"></div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Утас</label><input type="text" id="supPhone"></div>
+                <div class="form-group"><label>Холбоо барих хүн</label><input type="text" id="supContact"></div>
+            </div>
+            <div class="rc-h3">Энэ нийлүүлэгчийн бараа</div>
+            <input type="text" id="supProdSearch" placeholder="🔍 Бараа хайх..." oninput="renderSupProducts()" style="margin-bottom:8px;">
+            <div class="scroll-box" style="max-height:34vh;" id="supProducts"></div>
+            <p id="supErr" class="rc-err"></p>
+            <button class="btn-brand" style="width:100%; padding:12px; margin-top:6px;" onclick="saveSupplier()">Хадгалах</button>
+        </div>
+    </div>
+
+    <!-- ЗАХИАЛГЫН ХУУДАС (менежер) -->
+    <div class="modal-overlay" id="poModal">
+        <div class="modal" style="max-width:820px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-cart-flatbed"></i> <span id="poTitle">Захиалгын хуудас</span></h2>
+                <button onclick="rcClose('poModal')" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Нийлүүлэгч *</label><select id="poSupplier" onchange="poChangeSupplier(this.value)"></select></div>
+                <div class="form-group"><label>Огноо *</label><input type="date" id="poDate"></div>
+            </div>
+            <div class="form-group"><label>Тэмдэглэл (и-мэйлд орно)</label><input type="text" id="poNotes" placeholder="Жишээ нь: 12-р сарын 15-ны дотор хүргэнэ үү"></div>
+            <div class="rc-h3">Бараанууд</div>
+            <div class="scroll-box" style="max-height:40vh;">
+                <table>
+                    <thead><tr><th>Бараа</th><th>Үлдэгдэл</th><th>Захиалах тоо</th><th></th></tr></thead>
+                    <tbody id="poLines"></tbody>
+                </table>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+                <select id="poAddSel" style="flex:1; min-width:200px;"></select>
+                <button type="button" class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="poAddLine()">+ Бараа нэмэх</button>
+                <span style="margin-left:auto;">Нийт: <b id="poTotal">0 ш</b></span>
+            </div>
+            <p id="poErr" class="rc-err"></p>
+            <div style="display:flex; gap:8px; margin-top:6px;">
+                <button class="btn-sm" style="flex:1; padding:12px; background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="savePo(false)">Хадгалах</button>
+                <button class="btn-brand" style="flex:2; padding:12px;" onclick="savePo(true)"><i class="fa-solid fa-paper-plane"></i> Хадгалаад и-мэйлээр илгээх</button>
+            </div>
         </div>
     </div>
 
@@ -1923,7 +2005,7 @@
                 const st = m.status === 'sent' ? '<span style="color:var(--success);">✓ Илгээсэн</span>' : m.status === 'error' ? `<span style="color:var(--danger);" title="${esc(m.error || '')}">✗ ${esc(m.error || 'Алдаа')}</span>` : '<span style="color:var(--text-muted);">… Хүлээгдэж байна</span>';
                 const FN = { barimt: 'Төлбөрийн баримт', batalgaa: 'Баталгааны хуудас', nekhemjlekh: 'Нэхэмжлэх' };
                 const files = (m.files || []).map(x => { const k = String(x.name || '').replace(/^INV-\d+_/, '').replace('.pdf', ''); return esc(FN[k] || k); }).join(', ');
-                return `<tr><td><small>${esc(d)}</small></td><td>${esc(m.to)}<br><small style="color:var(--text-muted);">${esc(m.customer || '')}</small></td><td>${esc(m.invoiceNum || '')}<br><small style="color:var(--text-muted);">${files}</small></td><td style="font-size:0.82rem;">${st}</td><td style="white-space:nowrap;">${m.status !== 'sent' && m.saleId ? `<button class="btn-sm btn-primary" onclick="emailSalePrompt('${esc(m.saleId)}')">Дахин</button> ` : ''}<button class="btn-sm" style="background:var(--input-bg); color:var(--danger); border:1px solid var(--border);" title="Бүртгэл болон түүний PDF-ийг устгах" onclick="deleteMailRecord('${esc(m.id)}')">🗑</button></td></tr>`;
+                return `<tr><td><small>${esc(d)}</small></td><td>${esc(m.to)}<br><small style="color:var(--text-muted);">${esc(m.customer || '')}</small></td><td>${esc(m.invoiceNum || '')}<br><small style="color:var(--text-muted);">${files}</small></td><td style="font-size:0.82rem;">${st}</td><td style="white-space:nowrap;">${m.status !== 'sent' && m.saleId ? `<button class="btn-sm btn-primary" onclick="emailSalePrompt('${esc(m.saleId)}')">Дахин</button> ` : ''}${m.status !== 'sent' && m.poId ? `<button class="btn-sm btn-primary" onclick="emailPo('${esc(m.poId)}')">Дахин</button> ` : ''}<button class="btn-sm" style="background:var(--input-bg); color:var(--danger); border:1px solid var(--border);" title="Бүртгэл болон түүний PDF-ийг устгах" onclick="deleteMailRecord('${esc(m.id)}')">🗑</button></td></tr>`;
             }).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Илгээсэн мэйл алга.</td></tr>';
         }
         function mailStatusOf(saleId) { return mailBySale[saleId] || null; }
@@ -2619,6 +2701,17 @@
                 snapshot.forEach(doc => stocktakes.push({ id: doc.id, ...doc.data() }));
                 renderReceive();
             });
+            if (isAdmin) L(db.collection("suppliers"), snapshot => {
+                suppliers = [];
+                snapshot.forEach(doc => suppliers.push({ id: doc.id, ...doc.data() }));
+                suppliers.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'mn'));
+                renderOrders();
+            });
+            if (isAdmin) L(db.collection("purchaseOrders"), snapshot => {
+                purchaseOrders = [];
+                snapshot.forEach(doc => purchaseOrders.push({ id: doc.id, ...doc.data() }));
+                renderOrders();
+            });
             if (isAdmin) L(db.collection("packingListPrivate"), snapshot => {
                 plPrivate = {};
                 snapshot.forEach(doc => { plPrivate[doc.id] = doc.data(); });
@@ -2632,6 +2725,7 @@
                 renderInventory();
                 renderProductStockSelect();
                 renderCategoryManageList();
+                renderOrders();
             });
 
             L(db.collection("customers"), snapshot => {
@@ -4661,6 +4755,9 @@
                 document.getElementById('editLooseInfo').textContent = l ? `Задгай үлдэгдэл: ${fmtL(l.stock)} л · Задлаагүй сав: ${Number(product.stock) || 0} ш` : 'Хадгалахад «задгай» бараа автоматаар үүснэ (үлдэгдэл 0 л).';
                 onEditLooseToggle();
             }
+            document.getElementById('editProdSupplier').innerHTML = '<option value="">-- Сонгоогүй --</option>' + suppliers.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+            document.getElementById('editProdSupplier').value = product.supplierId || '';
+            document.getElementById('editProdMinStock').value = product.minStock ?? '';
             document.getElementById('editProdStatus').value = product.status || 'active';
             document.getElementById('editStatusHint').textContent = '';
             document.getElementById('editWoQty').value = ''; document.getElementById('editWoReason').value = ''; document.getElementById('editWoNote').value = '';
@@ -4716,6 +4813,10 @@
 
             const before = inventory.find(p => p.id === id) || {};
             const upd = { name, category: cat, packingType, boxSize, price, status };
+            const supSel = document.getElementById('editProdSupplier').value, minRaw = document.getElementById('editProdMinStock').value;
+            if (supSel) upd.supplierId = supSel; else if (before.supplierId) upd.supplierId = firebase.firestore.FieldValue.delete();
+            if (minRaw !== '') { const mn = parseInt(minRaw); if (!(mn >= 0)) return alert('Доод үлдэгдэл буруу байна.'); upd.minStock = mn; }
+            else if (before.minStock !== undefined) upd.minStock = firebase.firestore.FieldValue.delete();
             if (woQty > 0) upd.stock = inc(-woQty);
             // 🛢 Задгай (литрээр) зарах тохиргоо
             const batch = db.batch(), loMsg = [];
@@ -5539,6 +5640,7 @@
         // ---------- 1. Менежер: packing list үүсгэх ----------
         function openPlCreate() {
             if (currentUserRole !== 'admin') return;
+            plFromPo = null;
             plDraft = [{ kind: 'existing', productId: '', qty: '', cost: '' }];
             ['plCode', 'plSupplier', 'plNotes', 'plScan'].forEach(id => document.getElementById(id).value = '');
             document.getElementById('plDate').value = localISODate(new Date());
@@ -5624,12 +5726,266 @@
                 batch.set(db.collection('packingListPrivate').doc(plRef.id), { expectedQty, cost, totalCost, scanPath, scanName: file.name });
                 await batch.commit();
                 logAudit('pl_create', `Packing list үүсгэв: ${code} (${supplier}), ${items.length} төрөл, өртөг ${totalCost.toLocaleString()}₮`);
+                if (plFromPo) { db.collection('purchaseOrders').doc(plFromPo).update({ status: 'received', packingListId: plRef.id, receivedAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(e => console.warn(e)); plFromPo = null; }
                 rcClose('plCreateModal');
                 alert('Packing list хадгалагдлаа. Бараа ирэхэд кассчин «Бараа хүлээн авах» хэсгээс тоолж хүлээн авна.');
             } catch (e) {
                 if (scanPath) storage.ref(scanPath).delete().catch(() => {});
                 err('Хадгалагдсангүй: ' + e.message);
             } finally { btn.disabled = false; btn.textContent = 'Packing list хадгалах'; }
+        }
+
+        // ---------- 1б. Менежер: бараа захиалах (нийлүүлэгч бүрээр) ----------
+        let suppliers = [], purchaseOrders = [], poDraft = null, supChecked = new Set(), plFromPo = null;
+        const PO_STATUS = { draft: 'Ноорог', sent: 'Илгээсэн', received: 'Ирсэн', cancelled: 'Цуцалсан' };
+        const PO_COLOR = { draft: 'var(--text-muted)', sent: 'var(--accent-blue)', received: 'var(--success)', cancelled: 'var(--danger)' };
+        function supById(id) { return suppliers.find(x => x.id === id); }
+        function orderableProducts() { return inventory.filter(p => productStatus(p) !== 'archived' && !isLoose(p) && !isServiceProduct(p)); }
+        function minStockOf(p) { return p.minStock !== undefined && p.minStock !== null && p.minStock !== '' ? Number(p.minStock) : 3; }
+        // Барааны нийлүүлэгч: бараан дээр тохируулсан, эсвэл хамгийн сүүлийн packing list-ийн нийлүүлэгчийн нэрээр таамаглана
+        function supplierIdOf(p) {
+            if (p.supplierId && supById(p.supplierId)) return p.supplierId;
+            const pls = packingLists.filter(pl => (pl.items || []).some(it => it.productId === p.id)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+            for (const pl of pls) {
+                const nm = String(pl.supplier || '').trim().toLowerCase();
+                const sp = nm && suppliers.find(x => String(x.name || '').trim().toLowerCase() === nm);
+                if (sp) return sp.id;
+            }
+            return '';
+        }
+        function productsOfSupplier(sid) { return orderableProducts().filter(p => supplierIdOf(p) === sid); }
+        function isLowStock(p) { return (Number(p.stock) || 0) <= minStockOf(p); }
+        function suggestQty(p) { const mn = minStockOf(p), st = Math.max(0, Number(p.stock) || 0), box = Math.max(1, Number(p.boxSize) || 1); let q = Math.max(1, mn * 2 - st); return Math.ceil(q / box) * box; }
+        function openPoBySupplier(sid) { const o = purchaseOrders.find(x => x.supplierId === sid && x.status === 'draft'); return o; }
+
+        function renderOrders() {
+            if (currentUserRole !== 'admin' || !document.getElementById('poLowList')) return;
+            const low = orderableProducts().filter(isLowStock);
+            const groups = {};
+            low.forEach(p => { const sid = supplierIdOf(p); (groups[sid] = groups[sid] || []).push(p); });
+            const badge = document.getElementById('sbOrderCount');
+            if (badge) { badge.textContent = low.length; badge.style.display = low.length ? 'inline-block' : 'none'; }
+            const row = p => `<div style="display:flex; justify-content:space-between; gap:8px; font-size:0.85rem; padding:3px 0;"><span>${esc(p.name)}</span><b style="color:${(Number(p.stock) || 0) <= 0 ? 'var(--danger)' : 'var(--warning)'}; white-space:nowrap;">${esc(Number(p.stock) || 0)} ш <small style="color:var(--text-muted); font-weight:400;">/ доод ${minStockOf(p)}</small></b></div>`;
+            const html = suppliers.filter(sp => groups[sp.id]).map(sp => {
+                const dr = openPoBySupplier(sp.id);
+                return `<div class="rc-item" style="display:block;"><div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;"><b>🏢 ${esc(sp.name)} <small>· ${groups[sp.id].length} бараа</small></b>
+                    <button class="btn-brand btn-sm" onclick="${dr ? `openPoEdit('${esc(dr.id)}')` : `openPoCreate('${esc(sp.id)}')`}"><i class="fa-solid fa-file-circle-plus"></i> ${dr ? 'Ноорог үргэлжлүүлэх' : 'Захиалгын хуудас'}</button></div>${groups[sp.id].map(row).join('')}</div>`;
+            });
+            if (groups['']) {
+                const opts = '<option value="">Нийлүүлэгч сонгох…</option>' + suppliers.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+                html.push(`<div class="rc-item" style="display:block;"><b>❔ Нийлүүлэгч тодорхойгүй <small>· ${groups[''].length} бараа — нийлүүлэгчийг нь сонгоно уу</small></b>
+                    ${groups[''].map(p => `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.85rem; padding:4px 0;"><span>${esc(p.name)} · <b>${esc(Number(p.stock) || 0)} ш</b></span><select style="max-width:180px; padding:4px 6px;" onchange="setProductSupplier('${esc(p.id)}', this.value)">${opts}</select></div>`).join('')}</div>`);
+            }
+            document.getElementById('poLowList').innerHTML = html.join('') || '<div class="rc-empty">Бүх барааны үлдэгдэл хангалттай ✓</div>';
+
+            document.getElementById('supplierList').innerHTML = suppliers.map(sp => `<div class="rc-item"><div><b>${esc(sp.name)}</b><br><small>${sp.email ? '📧 ' + esc(sp.email) : '<span style="color:var(--danger);">и-мэйл алга</span>'}${sp.phone ? ' · ☎ ' + esc(sp.phone) : ''}${sp.contact ? ' · ' + esc(sp.contact) : ''} · ${productsOfSupplier(sp.id).length} бараа</small></div>
+                <div style="display:flex; gap:6px;"><button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="openSupplierModal('${esc(sp.id)}')">Засах</button><button class="btn-sm btn-brand" onclick="openPoCreate('${esc(sp.id)}')">+ Захиалга</button></div></div>`).join('')
+                || '<div class="rc-empty">Нийлүүлэгч бүртгээгүй байна. «Нэмэх» дарж эхлээд нийлүүлэгчээ (Yokoso г.м) бүртгэнэ үү.</div>';
+
+            const pos = purchaseOrders.slice().sort((a, b) => (a.status === 'draft' ? -1 : 0) - (b.status === 'draft' ? -1 : 0) || String(b.date || '').localeCompare(String(a.date || '')) || rcTime(b) - rcTime(a));
+            document.getElementById('poList').innerHTML = pos.map(o => {
+                const q = (o.items || []).reduce((a, it) => a + (Number(it.qty) || 0), 0);
+                const mail = o.lastMailError ? ` · <span style="color:var(--danger);">✗ ${esc(o.lastMailError)}</span>` : o.sentTo ? ` · 📧 ${esc(o.sentTo)}` : '';
+                const ghost = 'background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);';
+                const btns = [
+                    o.status !== 'received' && o.status !== 'cancelled' ? `<button class="btn-sm" style="${ghost}" onclick="openPoEdit('${esc(o.id)}')">Засах</button>` : '',
+                    `<button class="btn-sm" style="${ghost}" onclick="printPo('${esc(o.id)}')">🖨 Хэвлэх</button>`,
+                    o.status !== 'cancelled' && o.status !== 'received' ? `<button class="btn-sm btn-primary" onclick="emailPo('${esc(o.id)}')">📧 ${o.status === 'sent' ? 'Дахин илгээх' : 'Илгээх'}</button>` : '',
+                    o.status === 'sent' ? `<button class="btn-sm btn-brand" title="Бараа ирэхэд нийлүүлэгчийн баримтаар packing list үүсгэнэ" onclick="poToPackingList('${esc(o.id)}')">📦 Ирсэн → Packing list</button>` : '',
+                    o.status === 'draft' || o.status === 'sent' ? `<button class="btn-sm" style="${ghost} color:var(--danger);" onclick="cancelPo('${esc(o.id)}')">Цуцлах</button>` : ''
+                ].join(' ');
+                return `<div class="rc-item"><div><b>${esc(o.code || '—')}</b> · ${esc(o.supplierName || '')} <span style="font-size:0.75rem; font-weight:700; color:${PO_COLOR[o.status] || 'inherit'};">● ${esc(PO_STATUS[o.status] || o.status)}</span><br><small>${esc(o.date || '')} · ${(o.items || []).length} төрөл, ${q} ш${mail}</small></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${btns}</div></div>`;
+            }).join('') || '<div class="rc-empty">Захиалгын хуудас алга.</div>';
+        }
+        async function setProductSupplier(pid, sid) {
+            if (!sid) return;
+            try { await db.collection('inventory').doc(pid).update({ supplierId: sid }); }
+            catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
+        }
+
+        // Нийлүүлэгч нэмэх / засах (+ аль бараа нь тухайн нийлүүлэгчийнх вэ)
+        function openSupplierModal(id) {
+            const sp = id ? supById(id) : null;
+            document.getElementById('supId').value = id || '';
+            document.getElementById('supTitle').textContent = sp ? 'Нийлүүлэгч засах' : 'Шинэ нийлүүлэгч';
+            document.getElementById('supName').value = sp ? sp.name || '' : '';
+            document.getElementById('supEmail').value = sp ? sp.email || '' : '';
+            document.getElementById('supPhone').value = sp ? sp.phone || '' : '';
+            document.getElementById('supContact').value = sp ? sp.contact || '' : '';
+            document.getElementById('supProdSearch').value = '';
+            document.getElementById('supErr').textContent = '';
+            supChecked = new Set(id ? productsOfSupplier(id).map(p => p.id) : []);
+            renderSupProducts();
+            document.getElementById('supplierModal').style.display = 'flex';
+        }
+        function renderSupProducts() {
+            const id = document.getElementById('supId').value;
+            const q = document.getElementById('supProdSearch').value.toLowerCase().trim();
+            const list = orderableProducts().filter(p => !q || String(p.name).toLowerCase().includes(q))
+                .sort((a, b) => (supChecked.has(b.id) ? 1 : 0) - (supChecked.has(a.id) ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'mn'));
+            document.getElementById('supProducts').innerHTML = list.map(p => {
+                const other = supplierIdOf(p); const o = other && other !== id ? supById(other) : null;
+                return `<label style="display:flex; gap:8px; align-items:center; padding:5px 4px; cursor:pointer; text-transform:none; font-weight:400; color:var(--text-main); margin:0;"><input type="checkbox" style="width:auto;" ${supChecked.has(p.id) ? 'checked' : ''} onchange="this.checked ? supChecked.add('${esc(p.id)}') : supChecked.delete('${esc(p.id)}')"> ${esc(p.name)}${o ? ` <small style="color:var(--text-muted);">(одоо: ${esc(o.name)})</small>` : ''}</label>`;
+            }).join('') || '<div class="rc-empty">Бараа олдсонгүй</div>';
+        }
+        async function saveSupplier() {
+            const err = m => { document.getElementById('supErr').textContent = m; };
+            const id = document.getElementById('supId').value;
+            const name = document.getElementById('supName').value.trim(), email = cleanEmail(document.getElementById('supEmail').value);
+            const phone = document.getElementById('supPhone').value.trim(), contact = document.getElementById('supContact').value.trim();
+            if (!name) return err('Нэрээ бичнэ үү.');
+            if (!validEmail(email)) return err('И-мэйл хаяг буруу байна.');
+            if (suppliers.some(x => x.id !== id && String(x.name).trim().toLowerCase() === name.toLowerCase())) return err(`«${name}» нэртэй нийлүүлэгч аль хэдийн байна.`);
+            const ref = id ? db.collection('suppliers').doc(id) : db.collection('suppliers').doc();
+            const batch = db.batch();
+            batch.set(ref, { name, email, phone, contact, updatedBy: currentUserEmail, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+            const was = new Set(id ? inventory.filter(p => p.supplierId === id).map(p => p.id) : []);
+            supChecked.forEach(pid => { const p = inventory.find(x => x.id === pid); if (p && p.supplierId !== ref.id) batch.update(db.collection('inventory').doc(pid), { supplierId: ref.id }); });
+            was.forEach(pid => { if (!supChecked.has(pid)) batch.update(db.collection('inventory').doc(pid), { supplierId: firebase.firestore.FieldValue.delete() }); });
+            try { await batch.commit(); }
+            catch (e) { return err('Хадгалагдсангүй: ' + e.message + (String(e.message).includes('permission') ? ' (Firestore Rules шинэчлэх хэрэгтэй)' : '')); }
+            logAudit('supplier_save', `Нийлүүлэгч ${id ? 'засав' : 'нэмэв'}: ${name} (${email}), ${supChecked.size} бараа`);
+            rcClose('supplierModal');
+        }
+
+        // Захиалгын хуудас үүсгэх / засах — нэг хуудас = нэг нийлүүлэгч
+        function openPoCreate(sid) {
+            if (currentUserRole !== 'admin') return;
+            if (!suppliers.length) { alert('Эхлээд нийлүүлэгчээ бүртгэнэ үү.'); return openSupplierModal(''); }
+            if (sid) { const dr = openPoBySupplier(sid); if (dr && confirm(`${dr.supplierName}-д ноорог захиалга (${dr.code}) байна. Түүнийг үргэлжлүүлэх үү?`)) return openPoEdit(dr.id); }
+            poDraft = { id: '', supplierId: sid || '', lines: [] };
+            if (sid) poDraft.lines = productsOfSupplier(sid).filter(isLowStock).map(p => ({ productId: p.id, qty: suggestQty(p) }));
+            document.getElementById('poDate').value = localISODate(new Date());
+            document.getElementById('poNotes').value = '';
+            document.getElementById('poTitle').textContent = 'Шинэ захиалгын хуудас';
+            openPoModal();
+        }
+        function openPoEdit(id) {
+            const o = purchaseOrders.find(x => x.id === id); if (!o) return;
+            poDraft = { id, supplierId: o.supplierId, code: o.code, status: o.status, lines: (o.items || []).map(it => ({ productId: it.productId, name: it.name, qty: it.qty })) };
+            document.getElementById('poDate').value = o.date || localISODate(new Date());
+            document.getElementById('poNotes').value = o.notes || '';
+            document.getElementById('poTitle').textContent = `Захиалга ${o.code || ''}`;
+            openPoModal();
+        }
+        function openPoModal() {
+            document.getElementById('poSupplier').innerHTML = '<option value="">-- Нийлүүлэгч сонгох --</option>' + suppliers.map(x => `<option value="${esc(x.id)}">${esc(x.name)}${x.email ? '' : ' (и-мэйлгүй)'}</option>`).join('');
+            document.getElementById('poSupplier').value = poDraft.supplierId;
+            document.getElementById('poErr').textContent = '';
+            renderPoLines();
+            document.getElementById('poModal').style.display = 'flex';
+        }
+        function poChangeSupplier(sid) {
+            if (poDraft.lines.length && !confirm('Нийлүүлэгч солиход одоогийн бараанууд арилна. Үргэлжлүүлэх үү?')) { document.getElementById('poSupplier').value = poDraft.supplierId; return; }
+            poDraft.supplierId = sid;
+            poDraft.lines = sid ? productsOfSupplier(sid).filter(isLowStock).map(p => ({ productId: p.id, qty: suggestQty(p) })) : [];
+            renderPoLines();
+        }
+        function renderPoLines() {
+            const sid = poDraft.supplierId;
+            document.getElementById('poLines').innerHTML = poDraft.lines.map((l, i) => {
+                const p = inventory.find(x => x.id === l.productId);
+                const st = p ? Number(p.stock) || 0 : null;
+                return `<tr><td>${esc(p ? p.name : (l.name || 'Устгагдсан бараа'))}${p && isLowStock(p) ? ' <small style="color:var(--warning);">⚠ дуусаж буй</small>' : ''}</td>
+                    <td style="color:${st !== null && st <= 0 ? 'var(--danger)' : 'inherit'};">${st === null ? '—' : st + ' ш'}</td>
+                    <td><input type="number" min="1" step="1" value="${esc(l.qty)}" oninput="poDraft.lines[${i}].qty=this.value; poTotals()" style="width:90px;"></td>
+                    <td><button type="button" class="btn-sm btn-danger" onclick="poDraft.lines.splice(${i},1); renderPoLines()" title="Хасах">✕</button></td></tr>`;
+            }).join('') || `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">${sid ? 'Доороос бараа нэмнэ үү.' : 'Эхлээд нийлүүлэгчээ сонгоно уу.'}</td></tr>`;
+            const used = new Set(poDraft.lines.map(l => l.productId));
+            const avail = sid ? productsOfSupplier(sid).filter(p => !used.has(p.id)) : [];
+            const sel = document.getElementById('poAddSel');
+            sel.innerHTML = !sid ? '<option value="">Нийлүүлэгч сонгоогүй</option>'
+                : avail.length ? '<option value="">-- ' + esc((supById(sid) || {}).name || '') + '-ийн бараа --</option>' + avail.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(Number(p.stock) || 0)} ш)</option>`).join('')
+                : '<option value="">Нэмэх бараа алга — нийлүүлэгчийн «Засах»-аас бараа холбоно уу</option>';
+            poTotals();
+        }
+        function poAddLine() {
+            const pid = document.getElementById('poAddSel').value; if (!pid) return;
+            const p = inventory.find(x => x.id === pid);
+            poDraft.lines.push({ productId: pid, qty: p && isLowStock(p) ? suggestQty(p) : Math.max(1, Number(p && p.boxSize) || 1) });
+            renderPoLines();
+        }
+        function poTotals() { document.getElementById('poTotal').textContent = poDraft.lines.reduce((a, l) => a + (Number(l.qty) || 0), 0) + ' ш'; }
+        function nextPoCode(date) {
+            const d = String(date || localISODate(new Date())).replace(/-/g, '').slice(2);
+            const n = purchaseOrders.filter(o => String(o.code || '').startsWith('PO-' + d)).length + 1;
+            return `PO-${d}-${n}`;
+        }
+        async function savePo(andSend) {
+            const err = m => { document.getElementById('poErr').textContent = m; };
+            const sid = document.getElementById('poSupplier').value, sp = supById(sid);
+            const date = document.getElementById('poDate').value, notes = document.getElementById('poNotes').value.trim();
+            if (!sp) return err('Нийлүүлэгчээ сонгоно уу.');
+            if (!date) return err('Огноог оруулна уу.');
+            if (!poDraft.lines.length) return err('Дор хаяж нэг бараа нэмнэ үү.');
+            for (const [i, l] of poDraft.lines.entries()) if (!(rcInt(l.qty) > 0)) return err(`${i + 1}-р мөр: захиалах тоо 1-ээс их бүхэл тоо байна.`);
+            if (andSend && !validEmail(sp.email || '')) return err(`${sp.name}-ийн и-мэйл хаяг алга байна — нийлүүлэгчийг засаж и-мэйлээ оруулна уу.`);
+            const items = poDraft.lines.map(l => ({ productId: l.productId, name: rcName(l.productId, l.name), qty: rcInt(l.qty) }));
+            const ref = poDraft.id ? db.collection('purchaseOrders').doc(poDraft.id) : db.collection('purchaseOrders').doc();
+            const code = poDraft.code || nextPoCode(date);
+            const data = { code, supplierId: sid, supplierName: sp.name, supplierEmail: sp.email || '', date, notes, items, updatedBy: currentUserEmail, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+            if (!poDraft.id) Object.assign(data, { status: 'draft', createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+            try { await ref.set(data, { merge: true }); }
+            catch (e) { return err('Хадгалагдсангүй: ' + e.message + (String(e.message).includes('permission') ? ' (Firestore Rules шинэчлэх хэрэгтэй)' : '')); }
+            logAudit('po_save', `Захиалгын хуудас ${poDraft.id ? 'засав' : 'үүсгэв'}: ${code} (${sp.name}), ${items.length} төрөл`);
+            rcClose('poModal');
+            if (andSend) await queuePoMail(ref.id, sp.email, code, sp.name);
+        }
+        async function queuePoMail(poId, to, code, supplierName) {
+            try {
+                await db.collection('mailQueue').add({ type: 'purchase_order', poId, to, invoiceNum: code, customer: supplierName, files: [], status: 'pending', createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                showToastMsg(`📧 ${esc(code)} захиалгыг ${esc(to)} руу илгээх дараалалд орлоо. Илгээгдмэгц «Илгээсэн» болно.`);
+                logAudit('po_email', `Захиалга ${code} → ${to}`);
+            } catch (e) { alert('Илгээх дараалалд оруулж чадсангүй: ' + e.message); }
+        }
+        async function emailPo(id) {
+            const o = purchaseOrders.find(x => x.id === id); if (!o) return;
+            const sp = supById(o.supplierId) || {};
+            const v = prompt(`${o.code} — ${o.supplierName}-д захиалга илгээх и-мэйл хаяг:`, sp.email || o.supplierEmail || '');
+            if (v === null) return;
+            const to = cleanEmail(v);
+            if (!validEmail(to)) return alert('И-мэйл хаяг буруу байна.');
+            if (sp.id && sp.email !== to) db.collection('suppliers').doc(sp.id).update({ email: to }).catch(() => { });
+            await queuePoMail(id, to, o.code, o.supplierName);
+        }
+        async function cancelPo(id) {
+            const o = purchaseOrders.find(x => x.id === id); if (!o) return;
+            if (!confirm(`${o.code} захиалгыг цуцлах уу?${o.status === 'sent' ? '\n(Нийлүүлэгчид илгээгдсэн тул тэдэнд утсаар мэдэгдэнэ үү.)' : ''}`)) return;
+            try { await db.collection('purchaseOrders').doc(id).update({ status: 'cancelled', cancelledBy: currentUserEmail, cancelledAt: firebase.firestore.FieldValue.serverTimestamp() }); logAudit('po_cancel', `Захиалга цуцлав: ${o.code}`); }
+            catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
+        }
+        function printPo(id) {
+            const o = purchaseOrders.find(x => x.id === id); if (!o) return;
+            const sp = supById(o.supplierId) || {}, rc = receiptConfig || {};
+            const total = (o.items || []).reduce((a, it) => a + (Number(it.qty) || 0), 0);
+            const w = window.open('', '_blank'); if (!w) return alert('Popup хаалттай байна.');
+            w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(o.code)}</title><style>
+                body{font-family:Arial,sans-serif;color:#111;margin:32px;font-size:14px} h1{color:#e61924;font-size:22px;margin:0 0 4px}
+                table{width:100%;border-collapse:collapse;margin-top:16px} th,td{border:1px solid #999;padding:7px 9px;text-align:left} th{background:#f2f2f2}
+                td.n,th.n{text-align:right;width:110px} .meta{display:flex;justify-content:space-between;gap:20px;margin-top:14px} .sig{margin-top:50px}
+                @media print{body{margin:14mm}}</style></head><body>
+                <h1>БАРАА ЗАХИАЛГЫН ХУУДАС</h1><div>№ <b>${esc(o.code)}</b> · Огноо: ${esc(o.date || '')}</div>
+                <div class="meta"><div><b>Захиалагч:</b> Every Motors<br>${esc(rc.phone || '')} · info@everymotors.mn</div>
+                <div><b>Нийлүүлэгч:</b> ${esc(o.supplierName || '')}<br>${esc(sp.contact || '')} ${esc(sp.phone || '')}<br>${esc(sp.email || o.supplierEmail || '')}</div></div>
+                <table><thead><tr><th style="width:40px">№</th><th>Барааны нэр</th><th class="n">Тоо (ш)</th></tr></thead><tbody>
+                ${(o.items || []).map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.name)}</td><td class="n">${esc(it.qty)}</td></tr>`).join('')}
+                <tr><th colspan="2" style="text-align:right">Нийт</th><th class="n">${total}</th></tr></tbody></table>
+                ${o.notes ? `<p><b>Тэмдэглэл:</b> ${esc(o.notes)}</p>` : ''}
+                <div class="sig">Захиалсан: ____________________ &nbsp; /${esc(currentUserEmail || '')}/</div>
+                <script>window.onload=()=>window.print()<\/script></body></html>`);
+            w.document.close();
+        }
+        // Бараа ирэхэд: захиалгаас packing list бэлдэнэ (тоо урьдчилан бөглөгдөнө, өртөг, баримтыг менежер оруулна)
+        function poToPackingList(id) {
+            const o = purchaseOrders.find(x => x.id === id); if (!o) return;
+            openPlCreate();
+            plFromPo = id;
+            document.getElementById('plSupplier').value = o.supplierName || '';
+            document.getElementById('plNotes').value = `Захиалга ${o.code}`;
+            plDraft = (o.items || []).filter(it => inventory.some(p => p.id === it.productId)).map(it => ({ kind: 'existing', productId: it.productId, qty: it.qty, cost: '' }));
+            if (!plDraft.length) plDraft = [{ kind: 'existing', productId: '', qty: '', cost: '' }];
+            renderPlLines();
+            showPage('receive');
         }
 
         // ---------- 2. Кассчин: сохроор тоолох ----------
@@ -6184,14 +6540,14 @@
             } catch (e) { alert('Алдаа: ' + e.message); }
         }
 
-        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд' };
+        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', orders: 'Бараа захиалах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд' };
         let currentPage = 'dashboard';
         let chartRange = 30;
 
         function showPage(page) {
             // Кассчинд самбар (орлогын тойм), удирдлага, вэб сайт харагдахгүй — касс руу шилжүүлнэ
             if (!PAGE_TITLES[page]) page = currentUserRole === 'admin' ? 'dashboard' : 'pos';
-            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail' || page === 'edits')) page = 'pos';
+            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail' || page === 'edits' || page === 'orders')) page = 'pos';
             currentPage = page;
             try { localStorage.setItem('lastPage', page); } catch (e) { }
             document.querySelectorAll('#mainSystemContainer [data-page]').forEach(el => el.classList.toggle('page-hidden', el.dataset.page !== page));
@@ -6255,7 +6611,7 @@
             const creditSum = credits.reduce((a, sl) => a + (Number(sl.creditRemaining) || 0), 0);
             const todayISO = localISODate(now);
             const todayBookings = bookingsList.filter(b => b.date === todayISO && b.status !== 'done').sort((a, b) => String(a.time).localeCompare(String(b.time)));
-            const lowStock = inventory.filter(i => (Number(i.stock) || 0) <= 3).sort((a, b) => (a.stock || 0) - (b.stock || 0));
+            const lowStock = inventory.filter(i => productStatus(i) !== 'archived' && !isServiceProduct(i) && (Number(i.stock) || 0) <= minStockOf(i)).sort((a, b) => (a.stock || 0) - (b.stock || 0));
             const vatMonth = mList.filter(sl => sl.vat);
             const kpi = (icon, label, value, sub, page, hero) => `<div class="kpi ${hero ? 'hero' : ''}" onclick="showPage('${page}')"><div class="kpi-label"><i class="fa-solid ${icon}"></i>${label}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div></div>`;
             grid.innerHTML =

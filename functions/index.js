@@ -32,6 +32,9 @@ exports.sendQueuedMail = onDocumentCreated(
       countSends: async saleId => (await db.collection('mailQueue').where('saleId', '==', saleId).count().get()).data().count,
       readFile: async path => (await bucket.file(path).download())[0],
       receiptConfig: async () => { const d = await db.collection('settings').doc('receiptConfig').get(); return d.exists ? d.data() : {}; },
+      getPo: async id => { const d = await db.collection('purchaseOrders').doc(id).get(); return d.exists ? d.data() : null; },
+      countPoSends: async poId => (await db.collection('mailQueue').where('poId', '==', poId).count().get()).data().count,
+      markPo: (id, data) => db.collection('purchaseOrders').doc(id).update({ ...data, sentAt: admin.firestore.FieldValue.serverTimestamp() }),
       send: msg => transport.sendMail(msg)
     });
     await snap.ref.update({ ...result, processedAt: admin.firestore.FieldValue.serverTimestamp() });

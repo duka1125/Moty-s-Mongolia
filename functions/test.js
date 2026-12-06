@@ -19,5 +19,16 @@ const deps = { getSale: async () => sale, getRole: async () => 'cashier', countS
   assert.equal((await processJob(job, { ...deps, send: async () => { throw new Error('auth failed'); } })).error, 'auth failed');
   const m = buildMessage({ files: [{ path: 'attachments/x_barimt.pdf' }] }, { ...sale, customer: 'Энгийн үйлчлүүлэгч', items: [{ line: 'motys' }], status: 'credit_unpaid', creditRemaining: 5 }, {});
   assert.match(m.subject, /^Moty's · Every Motors — Нэхэмжлэх/); assert.match(m.text, /^Сайн байна уу!/);
+  // Барааны захиалга
+  const po = { code: 'PO-261206-1', supplierName: 'Yokoso', date: '2026-12-06', status: 'draft', items: [{ productId: 'p1', name: 'Yokoso масло шүүр', qty: 20 }, { productId: 'p2', name: 'Yokoso агаар шүүгч', qty: 10 }], notes: 'Яаралтай' };
+  const poJob = { type: 'purchase_order', poId: 'po1', to: 'order@yokoso.mn', createdBy: 'a@b.mn', status: 'pending', files: [] };
+  let marked = null;
+  const poDeps = { ...deps, getRole: async () => 'admin', getPo: async () => po, countPoSends: async () => 1, markPo: async (id, d) => { marked = d; } };
+  assert.deepStrictEqual(await processJob(poJob, poDeps), { status: 'sent', messageId: 'x' });
+  assert.equal(sent.to, 'order@yokoso.mn'); assert.match(sent.subject, /Барааны захиалга PO-261206-1/);
+  assert.match(sent.text, /Yokoso масло шүүр — 20 ш/); assert.match(sent.text, /Нийт: 30 ш/); assert.equal(marked.status, 'sent');
+  assert.equal((await processJob(poJob, { ...poDeps, getRole: async () => 'cashier' })).status, 'error');
+  assert.equal((await processJob({ ...poJob, poId: '' }, poDeps)).error, 'Захиалга заагаагүй');
+  assert.equal((await processJob(poJob, { ...poDeps, getPo: async () => ({ ...po, status: 'cancelled' }) })).error, 'Цуцлагдсан захиалга');
   console.log('Бүх туршилт амжилттай ✓');
 })().catch(e => { console.error(e); process.exit(1); });

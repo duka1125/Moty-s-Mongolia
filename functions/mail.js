@@ -9,10 +9,13 @@ const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[a-z]{2,}$/i;
 
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const MAX_SENDS_PER_PO = 5;
+
 function validate(job) {
-  if (!job || job.type !== 'sale_docs') return 'Тодорхойгүй төрөл';
+  if (!job || (job.type !== 'sale_docs' && job.type !== 'purchase_order')) return 'Тодорхойгүй төрөл';
   const to = String(job.to || '');
   if (!EMAIL_RE.test(to) || to.length > 120) return 'И-мэйл хаяг буруу';
+  if (job.type === 'purchase_order') return job.poId && typeof job.poId === 'string' ? null : 'Захиалга заагаагүй';
   if (!job.saleId || typeof job.saleId !== 'string') return 'Борлуулалт заагаагүй';
   const files = Array.isArray(job.files) ? job.files : [];
   if (!files.length || files.length > MAX_FILES) return 'Хавсралтын тоо буруу';
@@ -51,10 +54,66 @@ ${hasWarranty ? '<p>Баталгааны хуудсаа хадгалаарай. 
   return { subject, text, html };
 }
 
+// Нийлүүлэгчид илгээх барааны захиалга (хавсралтгүй, хүснэгттэй мэйл)
+function buildPoMessage(po, cfg) {
+  const items = Array.isArray(po.items) ? po.items : [];
+  const total = items.reduce((a, it) => a + (Number(it.qty) || 0), 0);
+  const phone = cfg.phone || '';
+  const subject = `Every Motors — Барааны захиалга ${po.code || ''}`.trim();
+  const text = [
+    `Сайн байна уу${po.supplierName ? ', ' + po.supplierName : ''}!`,
+    '',
+    `Every Motors (${cfg.companyName || 'Эвримоторс ХХК'}) дараах барааг захиалж байна. Захиалгын дугаар: ${po.code || ''}, огноо: ${po.date || ''}.`,
+    '',
+    ...items.map((it, i) => `${i + 1}. ${it.name} — ${it.qty} ш`),
+    `Нийт: ${total} ш`,
+    po.notes ? '\nТэмдэглэл: ' + po.notes : '',
+    '',
+    'Захиалгыг хүлээн авсан тухайгаа энэ мэйлд хариу бичиж мэдэгдэнэ үү.',
+    `Холбоо барих: ${phone ? phone + ' · ' : ''}${SMTP.user}`,
+    'Every Motors'
+  ].join('\n');
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111;line-height:1.5">
+<p>Сайн байна уу${po.supplierName ? ', ' + esc(po.supplierName) : ''}!</p>
+<p>Every Motors (${esc(cfg.companyName || 'Эвримоторс ХХК')}) дараах барааг захиалж байна.<br>Захиалгын дугаар: <b>${esc(po.code || '')}</b> · Огноо: ${esc(po.date || '')}</p>
+<table style="border-collapse:collapse;min-width:360px">
+<tr><th style="border:1px solid #bbb;padding:6px 10px;background:#f2f2f2">№</th><th style="border:1px solid #bbb;padding:6px 10px;background:#f2f2f2;text-align:left">Барааны нэр</th><th style="border:1px solid #bbb;padding:6px 10px;background:#f2f2f2">Тоо (ш)</th></tr>
+${items.map((it, i) => `<tr><td style="border:1px solid #bbb;padding:6px 10px">${i + 1}</td><td style="border:1px solid #bbb;padding:6px 10px">${esc(it.name)}</td><td style="border:1px solid #bbb;padding:6px 10px;text-align:right">${esc(it.qty)}</td></tr>`).join('\n')}
+<tr><th colspan="2" style="border:1px solid #bbb;padding:6px 10px;text-align:right">Нийт</th><th style="border:1px solid #bbb;padding:6px 10px;text-align:right">${total}</th></tr>
+</table>
+${po.notes ? `<p><b>Тэмдэглэл:</b> ${esc(po.notes)}</p>` : ''}
+<p>Захиалгыг хүлээн авсан тухайгаа энэ мэйлд хариу бичиж мэдэгдэнэ үү.</p>
+<p style="color:#555">Холбоо барих: ${phone ? esc(phone) + ' · ' : ''}<a href="mailto:${SMTP.user}">${SMTP.user}</a><br>Every Motors</p>
+</div>`;
+  return { subject, text, html };
+}
+
+async function processPoJob(job, deps) {
+  const role = job.createdBy ? await deps.getRole(job.createdBy) : null;
+  if (role !== 'admin') return { status: 'error', error: 'Зөвхөн менежер захиалга илгээнэ' };
+  const po = await deps.getPo(job.poId);
+  if (!po) return { status: 'error', error: 'Захиалга олдсонгүй' };
+  if (po.status === 'cancelled') return { status: 'error', error: 'Цуцлагдсан захиалга' };
+  if (!Array.isArray(po.items) || !po.items.length) return { status: 'error', error: 'Захиалгад бараа алга' };
+  if ((await deps.countPoSends(job.poId)) > MAX_SENDS_PER_PO) return { status: 'error', error: `Нэг захиалгыг ${MAX_SENDS_PER_PO}-аас олон удаа илгээхгүй` };
+  const cfg = (await deps.receiptConfig()) || {};
+  const msg = buildPoMessage(po, cfg);
+  try {
+    const info = await deps.send({ from: { name: FROM_NAME, address: SMTP.user }, to: job.to, replyTo: SMTP.user, subject: msg.subject, text: msg.text, html: msg.html });
+    await deps.markPo(job.poId, { status: po.status === 'received' ? 'received' : 'sent', sentTo: job.to, lastMailError: '' });
+    return { status: 'sent', messageId: info && info.messageId || '' };
+  } catch (e) {
+    const error = String(e && e.message || e).slice(0, 300);
+    await deps.markPo(job.poId, { lastMailError: error }).catch(() => {});
+    return { status: 'error', error };
+  }
+}
+
 // deps: { getSale(id), getRole(email), countSends(saleId), readFile(path) -> Buffer, send(msg), receiptConfig() }
 async function processJob(job, deps) {
   const bad = validate(job);
   if (bad) return { status: 'error', error: bad };
+  if (job.type === 'purchase_order') return processPoJob(job, deps);
   const role = job.createdBy ? await deps.getRole(job.createdBy) : null;
   if (!['admin', 'cashier'].includes(role)) return { status: 'error', error: 'Ажилтны эрх алга' };
   const sale = await deps.getSale(job.saleId);
@@ -80,4 +139,4 @@ async function processJob(job, deps) {
   }
 }
 
-module.exports = { SMTP, validate, buildMessage, processJob };
+module.exports = { SMTP, validate, buildMessage, buildPoMessage, processJob };
