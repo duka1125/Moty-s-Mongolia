@@ -513,7 +513,7 @@
         <button class="sb-item admin-only" style="display:none;" data-nav="dashboard" onclick="showPage('dashboard')"><i class="fa-solid fa-gauge-high"></i> Самбар</button>
         <button class="sb-item" data-nav="pos" onclick="showPage('pos')"><i class="fa-solid fa-cash-register"></i> Касс & Бараа <span class="sb-count" id="sbCartCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="receive" onclick="showPage('receive')"><i class="fa-solid fa-truck-ramp-box"></i> Бараа хүлээн авах <span class="sb-count" id="sbReceiveCount" style="display:none;"></span></button>
-        <button class="sb-item admin-only" style="display:none;" data-nav="orders" onclick="showPage('orders')"><i class="fa-solid fa-cart-flatbed"></i> Бараа захиалах <span class="sb-count" id="sbOrderCount" style="display:none;"></span></button>
+        <button class="sb-item" data-nav="orders" onclick="showPage('orders')"><i class="fa-solid fa-cart-flatbed"></i> Бараа захиалах <span class="sb-count" id="sbOrderCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="customers" onclick="showPage('customers')"><i class="fa-solid fa-users"></i> Харилцагч</button>
         <button class="sb-item" data-nav="bookings" onclick="showPage('bookings')"><i class="fa-solid fa-calendar-check"></i> Цаг захиалга <span class="sb-count" id="sbBookingCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="credit" onclick="showPage('credit')"><i class="fa-solid fa-hand-holding-dollar"></i> Зээл & Төлөлт <span class="sb-count" id="sbCreditCount" style="display:none;"></span></button>
@@ -660,7 +660,7 @@
         </div>
 
         <!-- БАРАА ЗАХИАЛАХ (менежер) -->
-        <div class="card admin-only span-7" data-page="orders" style="display:none;">
+        <div class="card span-7" data-page="orders">
             <div class="card-header">
                 <h2><i class="fa-solid fa-triangle-exclamation" style="color:var(--warning);"></i> Дуусаж буй бараа — нийлүүлэгчээр</h2>
                 <button class="btn-brand btn-sm" onclick="openPoCreate('')"><i class="fa-solid fa-plus"></i> Шинэ захиалга</button>
@@ -668,15 +668,15 @@
             <p class="rc-help">Үлдэгдэл нь доод хэмжээндээ (бараа бүр дээр тохируулна, анхдагч 3) хүрсэн бараа. Нэг захиалгын хуудас <b>нэг нийлүүлэгчийнх</b> байна — тухайн нийлүүлэгчийн бусад барааг ч нэмж болно.</p>
             <div id="poLowList" class="rc-list"></div>
         </div>
-        <div class="card admin-only span-5" data-page="orders" style="display:none;">
+        <div class="card span-5" data-page="orders">
             <div class="card-header">
                 <h2><i class="fa-solid fa-building"></i> Нийлүүлэгч (толгой газар)</h2>
-                <button class="btn-sm btn-primary" onclick="openSupplierModal('')"><i class="fa-solid fa-plus"></i> Нэмэх</button>
+                <button class="btn-sm btn-primary admin-only" style="display:none;" onclick="openSupplierModal('')"><i class="fa-solid fa-plus"></i> Нэмэх</button>
             </div>
-            <p class="rc-help">Захиалга энэ и-мэйл хаяг руу <b>info@everymotors.mn</b>-ээс илгээгдэнэ.</p>
+            <p class="rc-help">Менежер бүртгэнэ. Захиалга энэ и-мэйл хаяг руу <b>info@everymotors.mn</b>-ээс илгээгдэнэ.</p>
             <div id="supplierList" class="rc-list"></div>
         </div>
-        <div class="card admin-only" data-page="orders" style="display:none;">
+        <div class="card" data-page="orders">
             <div class="card-header"><h2><i class="fa-solid fa-file-lines"></i> Захиалгын хуудсууд</h2></div>
             <div id="poList" class="rc-list"></div>
         </div>
@@ -2701,13 +2701,13 @@
                 snapshot.forEach(doc => stocktakes.push({ id: doc.id, ...doc.data() }));
                 renderReceive();
             });
-            if (isAdmin) L(db.collection("suppliers"), snapshot => {
+            L(db.collection("suppliers"), snapshot => {
                 suppliers = [];
                 snapshot.forEach(doc => suppliers.push({ id: doc.id, ...doc.data() }));
                 suppliers.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'mn'));
                 renderOrders();
             });
-            if (isAdmin) L(db.collection("purchaseOrders"), snapshot => {
+            L(db.collection("purchaseOrders"), snapshot => {
                 purchaseOrders = [];
                 snapshot.forEach(doc => purchaseOrders.push({ id: doc.id, ...doc.data() }));
                 renderOrders();
@@ -5759,7 +5759,8 @@
         function openPoBySupplier(sid) { const o = purchaseOrders.find(x => x.supplierId === sid && x.status === 'draft'); return o; }
 
         function renderOrders() {
-            if (currentUserRole !== 'admin' || !document.getElementById('poLowList')) return;
+            if (!currentUserRole || !document.getElementById('poLowList')) return;
+            const isAdm = currentUserRole === 'admin';
             const low = orderableProducts().filter(isLowStock);
             const groups = {};
             low.forEach(p => { const sid = supplierIdOf(p); (groups[sid] = groups[sid] || []).push(p); });
@@ -5771,7 +5772,8 @@
                 return `<div class="rc-item" style="display:block;"><div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;"><b>🏢 ${esc(sp.name)} <small>· ${groups[sp.id].length} бараа</small></b>
                     <button class="btn-brand btn-sm" onclick="${dr ? `openPoEdit('${esc(dr.id)}')` : `openPoCreate('${esc(sp.id)}')`}"><i class="fa-solid fa-file-circle-plus"></i> ${dr ? 'Ноорог үргэлжлүүлэх' : 'Захиалгын хуудас'}</button></div>${groups[sp.id].map(row).join('')}</div>`;
             });
-            if (groups['']) {
+            if (groups[''] && !isAdm) html.push(`<div class="rc-item" style="display:block;"><b>❔ Нийлүүлэгч тодорхойгүй <small>· ${groups[''].length} бараа — менежер нийлүүлэгчийг нь тохируулна</small></b>${groups[''].map(row).join('')}</div>`);
+            else if (groups['']) {
                 const opts = '<option value="">Нийлүүлэгч сонгох…</option>' + suppliers.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
                 html.push(`<div class="rc-item" style="display:block;"><b>❔ Нийлүүлэгч тодорхойгүй <small>· ${groups[''].length} бараа — нийлүүлэгчийг нь сонгоно уу</small></b>
                     ${groups[''].map(p => `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.85rem; padding:4px 0;"><span>${esc(p.name)} · <b>${esc(Number(p.stock) || 0)} ш</b></span><select style="max-width:180px; padding:4px 6px;" onchange="setProductSupplier('${esc(p.id)}', this.value)">${opts}</select></div>`).join('')}</div>`);
@@ -5779,8 +5781,8 @@
             document.getElementById('poLowList').innerHTML = html.join('') || '<div class="rc-empty">Бүх барааны үлдэгдэл хангалттай ✓</div>';
 
             document.getElementById('supplierList').innerHTML = suppliers.map(sp => `<div class="rc-item"><div><b>${esc(sp.name)}</b><br><small>${sp.email ? '📧 ' + esc(sp.email) : '<span style="color:var(--danger);">и-мэйл алга</span>'}${sp.phone ? ' · ☎ ' + esc(sp.phone) : ''}${sp.contact ? ' · ' + esc(sp.contact) : ''} · ${productsOfSupplier(sp.id).length} бараа</small></div>
-                <div style="display:flex; gap:6px;"><button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="openSupplierModal('${esc(sp.id)}')">Засах</button><button class="btn-sm btn-brand" onclick="openPoCreate('${esc(sp.id)}')">+ Захиалга</button></div></div>`).join('')
-                || '<div class="rc-empty">Нийлүүлэгч бүртгээгүй байна. «Нэмэх» дарж эхлээд нийлүүлэгчээ (Yokoso г.м) бүртгэнэ үү.</div>';
+                <div style="display:flex; gap:6px;">${isAdm ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="openSupplierModal('${esc(sp.id)}')">Засах</button>` : ''}<button class="btn-sm btn-brand" onclick="openPoCreate('${esc(sp.id)}')">+ Захиалга</button></div></div>`).join('')
+                || `<div class="rc-empty">Нийлүүлэгч бүртгээгүй байна. ${isAdm ? '«Нэмэх» дарж эхлээд нийлүүлэгчээ (Yokoso г.м) бүртгэнэ үү.' : 'Менежер нийлүүлэгчээ бүртгэнэ.'}</div>`;
 
             const pos = purchaseOrders.slice().sort((a, b) => (a.status === 'draft' ? -1 : 0) - (b.status === 'draft' ? -1 : 0) || String(b.date || '').localeCompare(String(a.date || '')) || rcTime(b) - rcTime(a));
             document.getElementById('poList').innerHTML = pos.map(o => {
@@ -5791,7 +5793,7 @@
                     o.status !== 'received' && o.status !== 'cancelled' ? `<button class="btn-sm" style="${ghost}" onclick="openPoEdit('${esc(o.id)}')">Засах</button>` : '',
                     `<button class="btn-sm" style="${ghost}" onclick="printPo('${esc(o.id)}')">🖨 Хэвлэх</button>`,
                     o.status !== 'cancelled' && o.status !== 'received' ? `<button class="btn-sm btn-primary" onclick="emailPo('${esc(o.id)}')">📧 ${o.status === 'sent' ? 'Дахин илгээх' : 'Илгээх'}</button>` : '',
-                    o.status === 'sent' ? `<button class="btn-sm btn-brand" title="Бараа ирэхэд нийлүүлэгчийн баримтаар packing list үүсгэнэ" onclick="poToPackingList('${esc(o.id)}')">📦 Ирсэн → Packing list</button>` : '',
+                    o.status === 'sent' && isAdm ? `<button class="btn-sm btn-brand" title="Бараа ирэхэд нийлүүлэгчийн баримтаар packing list үүсгэнэ" onclick="poToPackingList('${esc(o.id)}')">📦 Ирсэн → Packing list</button>` : '',
                     o.status === 'draft' || o.status === 'sent' ? `<button class="btn-sm" style="${ghost} color:var(--danger);" onclick="cancelPo('${esc(o.id)}')">Цуцлах</button>` : ''
                 ].join(' ');
                 return `<div class="rc-item"><div><b>${esc(o.code || '—')}</b> · ${esc(o.supplierName || '')} <span style="font-size:0.75rem; font-weight:700; color:${PO_COLOR[o.status] || 'inherit'};">● ${esc(PO_STATUS[o.status] || o.status)}</span><br><small>${esc(o.date || '')} · ${(o.items || []).length} төрөл, ${q} ш${mail}</small></div><div style="display:flex; gap:6px; flex-wrap:wrap;">${btns}</div></div>`;
@@ -5850,8 +5852,8 @@
 
         // Захиалгын хуудас үүсгэх / засах — нэг хуудас = нэг нийлүүлэгч
         function openPoCreate(sid) {
-            if (currentUserRole !== 'admin') return;
-            if (!suppliers.length) { alert('Эхлээд нийлүүлэгчээ бүртгэнэ үү.'); return openSupplierModal(''); }
+            if (!currentUserRole) return;
+            if (!suppliers.length) { alert('Эхлээд нийлүүлэгчээ бүртгэнэ үү.'); return currentUserRole === 'admin' ? openSupplierModal('') : null; }
             if (sid) { const dr = openPoBySupplier(sid); if (dr && confirm(`${dr.supplierName}-д ноорог захиалга (${dr.code}) байна. Түүнийг үргэлжлүүлэх үү?`)) return openPoEdit(dr.id); }
             poDraft = { id: '', supplierId: sid || '', lines: [] };
             if (sid) poDraft.lines = productsOfSupplier(sid).filter(isLowStock).map(p => ({ productId: p.id, qty: suggestQty(p) }));
@@ -5919,7 +5921,7 @@
             if (!date) return err('Огноог оруулна уу.');
             if (!poDraft.lines.length) return err('Дор хаяж нэг бараа нэмнэ үү.');
             for (const [i, l] of poDraft.lines.entries()) if (!(rcInt(l.qty) > 0)) return err(`${i + 1}-р мөр: захиалах тоо 1-ээс их бүхэл тоо байна.`);
-            if (andSend && !validEmail(sp.email || '')) return err(`${sp.name}-ийн и-мэйл хаяг алга байна — нийлүүлэгчийг засаж и-мэйлээ оруулна уу.`);
+            if (andSend && !validEmail(sp.email || '')) return err(`${sp.name}-ийн и-мэйл хаяг алга байна — ${currentUserRole === 'admin' ? 'нийлүүлэгчийг засаж и-мэйлээ оруулна уу' : 'менежерт хэлж и-мэйлийг нь оруулуулна уу'}.`);
             const items = poDraft.lines.map(l => ({ productId: l.productId, name: rcName(l.productId, l.name), qty: rcInt(l.qty) }));
             const ref = poDraft.id ? db.collection('purchaseOrders').doc(poDraft.id) : db.collection('purchaseOrders').doc();
             const code = poDraft.code || nextPoCode(date);
@@ -5945,7 +5947,7 @@
             if (v === null) return;
             const to = cleanEmail(v);
             if (!validEmail(to)) return alert('И-мэйл хаяг буруу байна.');
-            if (sp.id && sp.email !== to) db.collection('suppliers').doc(sp.id).update({ email: to }).catch(() => { });
+            if (sp.id && sp.email !== to && currentUserRole === 'admin') db.collection('suppliers').doc(sp.id).update({ email: to }).catch(() => { });
             await queuePoMail(id, to, o.code, o.supplierName);
         }
         async function cancelPo(id) {
@@ -6547,7 +6549,7 @@
         function showPage(page) {
             // Кассчинд самбар (орлогын тойм), удирдлага, вэб сайт харагдахгүй — касс руу шилжүүлнэ
             if (!PAGE_TITLES[page]) page = currentUserRole === 'admin' ? 'dashboard' : 'pos';
-            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail' || page === 'edits' || page === 'orders')) page = 'pos';
+            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail' || page === 'edits')) page = 'pos';
             currentPage = page;
             try { localStorage.setItem('lastPage', page); } catch (e) { }
             document.querySelectorAll('#mainSystemContainer [data-page]').forEach(el => el.classList.toggle('page-hidden', el.dataset.page !== page));

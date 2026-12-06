@@ -90,7 +90,7 @@ ${po.notes ? `<p><b>Тэмдэглэл:</b> ${esc(po.notes)}</p>` : ''}
 
 async function processPoJob(job, deps) {
   const role = job.createdBy ? await deps.getRole(job.createdBy) : null;
-  if (role !== 'admin') return { status: 'error', error: 'Зөвхөн менежер захиалга илгээнэ' };
+  if (!['admin', 'cashier'].includes(role)) return { status: 'error', error: 'Ажилтны эрх алга' };
   const po = await deps.getPo(job.poId);
   if (!po) return { status: 'error', error: 'Захиалга олдсонгүй' };
   if (po.status === 'cancelled') return { status: 'error', error: 'Цуцлагдсан захиалга' };

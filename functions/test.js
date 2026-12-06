@@ -27,7 +27,8 @@ const deps = { getSale: async () => sale, getRole: async () => 'cashier', countS
   assert.deepStrictEqual(await processJob(poJob, poDeps), { status: 'sent', messageId: 'x' });
   assert.equal(sent.to, 'order@yokoso.mn'); assert.match(sent.subject, /Барааны захиалга PO-261206-1/);
   assert.match(sent.text, /Yokoso масло шүүр — 20 ш/); assert.match(sent.text, /Нийт: 30 ш/); assert.equal(marked.status, 'sent');
-  assert.equal((await processJob(poJob, { ...poDeps, getRole: async () => 'cashier' })).status, 'error');
+  assert.equal((await processJob(poJob, { ...poDeps, getRole: async () => 'cashier' })).status, 'sent');
+  assert.equal((await processJob(poJob, { ...poDeps, getRole: async () => null })).status, 'error');
   assert.equal((await processJob({ ...poJob, poId: '' }, poDeps)).error, 'Захиалга заагаагүй');
   assert.equal((await processJob(poJob, { ...poDeps, getPo: async () => ({ ...po, status: 'cancelled' }) })).error, 'Цуцлагдсан захиалга');
   console.log('Бүх туршилт амжилттай ✓');
