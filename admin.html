@@ -5636,7 +5636,7 @@
             }).join('') || '<div class="rc-empty">Packing list алга.</div>';
 
             const sts = stocktakes.slice().sort((a, b) => (a.status === 'counted' ? -1 : 0) - (b.status === 'counted' ? -1 : 0) || rcTime(b) - rcTime(a));
-            document.getElementById('stAdminList').innerHTML = sts.map(x => `<div class="rc-item"><div><b>Тооллого: ${esc(stLabel(x))}</b>${rcBadge(x.status)}<br><small>${rcDate(x.createdAt)} · ${(x.items || []).length} бараа${x.countedBy ? ' · тоолсон: ' + esc(x.countedBy) : ''}</small></div>
+            document.getElementById('stAdminList').innerHTML = sts.map(x => `<div class="rc-item"><div><b>Тооллого: ${esc(stLabel(x))}</b>${rcBadge(x.status)}<br><small>${rcDate(x.createdAt)} · ${(x.items || []).length} бараа${x.countedBy ? ' · тоолсон: ' + esc(x.countedBy) : ''}${x.v === 2 && x.status === 'closed' && stPendingDrafts(x).length ? ` · <b style="color:var(--danger);">⚠️ ${stPendingDrafts(x).length} бараа батлагдаагүй</b>` : ''}</small></div>
                 <div style="display:flex; gap:6px;">${x.status === 'open' && x.v === 2 ? `<button class="btn-sm btn-brand" onclick="openStReview('${esc(x.id)}')">⚠️ Шалгах / батлах</button>` : x.status === 'open' ? `<button class="btn-sm btn-danger" onclick="cancelStocktake('${esc(x.id)}')">Цуцлах</button>` : `<button class="btn-sm ${x.status === 'counted' ? 'btn-brand' : ''}" style="${x.status === 'counted' ? '' : 'background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);'}" onclick="openStReview('${esc(x.id)}')">${x.status === 'counted' ? '⚠️ Шалгах' : 'Дэлгэрэнгүй'}</button>`}</div></div>`).join('')
                 || '<div class="rc-empty">Тооллого хийгдээгүй байна.</div>';
         }
@@ -6288,9 +6288,10 @@
             document.getElementById('rvBody').innerHTML = `<p class="rc-help">Кассчин хэсэгчлэн тоолж хадгалдаг. Ангилал бүрийг тоолж дуусмагц тус тусад нь батлана — батлахад зөвхөн тэр ангиллын үлдэгдэл засагдана.<br>
                 Дутуу: <b class="rc-diff-neg">${lossQty} ш · ${lossVal.toLocaleString()}₮</b> (зарах үнээр) · Илүү: <b class="rc-diff-pos">${gainVal.toLocaleString()}₮</b></p>
                 <div class="scroll-box" style="max-height:55vh;"><table><thead><tr><th>Бараа</th><th style="text-align:right;">Систем</th><th style="text-align:right;">Тоолсон</th><th style="text-align:right;">Зөрүү</th><th style="text-align:right;">Дүн</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
-            const anyAppr = Object.keys(appr).length;
-            document.getElementById('rvActions').innerHTML = open
-                ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="finishStV2('${esc(x.id)}')">Тооллогыг дуусгах</button>
+            const anyAppr = Object.keys(appr).length, pendClosed = !open && x.status === 'closed' ? stPendingDrafts(x).length : 0;
+            document.getElementById('rvActions').innerHTML = pendClosed && currentUserRole === 'admin'
+                ? `<button class="btn-brand btn-sm" onclick="applyClosedStDrafts('${esc(x.id)}')">⚠️ Тоолсон ч батлагдаагүй ${pendClosed} барааг үлдэгдэлд тусгах</button>`
+                : open ? `<button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="finishStV2('${esc(x.id)}')">Тооллогыг дуусгах</button>
                    ${anyAppr ? '' : `<button class="btn-sm btn-danger" onclick="cancelStocktake('${esc(x.id)}')">Цуцлах</button>`}` : '';
             document.getElementById('rvErr').textContent = '';
             document.getElementById('rvModal').style.display = 'flex';
@@ -6322,16 +6323,39 @@
                 if (nx && nx.status === 'open') openStReviewV2(nx); else { rcClose('rvModal'); alert('Тооллогын бүх ангилал баталгаажлаа.'); }
             } catch (e) { document.getElementById('rvErr').textContent = 'Хадгалагдсангүй: ' + e.message; }
         }
+        // Тоолсон боловч батлагдаагүй барааг үлдэгдэлд тусгана (нээлттэй эсвэл аль хэдийн хаагдсан тооллогод)
+        function stPendingDrafts(x) { const appr = x.approved || {}, draft = x.draft || {}; return (x.items || []).filter(it => draft[it.productId] && !appr[it.productId] && inventory.some(p => p.id === it.productId)); }
+        async function applyStDrafts(x, todo, extra) {
+            const draft = x.draft || {}, b = db.batch(), upd = { ...(extra || {}) }, adj = {}, now = new Date().toISOString();
+            todo.forEach(it => {
+                const r = draft[it.productId], d = Number(r.q) - Number(r.sys);
+                if (d) { b.update(db.collection('inventory').doc(it.productId), { stock: inc(d) }); adj[it.productId] = d; }
+                upd['approved.' + it.productId] = { q: Number(r.q), sys: Number(r.sys), d, by: r.by || '', approvedBy: currentUserEmail, at: now };
+            });
+            b.update(db.collection('stocktakes').doc(x.id), upd);
+            await b.commit();
+            return adj;
+        }
         async function finishStV2(id) {
             const x = stocktakes.find(s => s.id === id); if (!x || x.status !== 'open') return;
-            const appr = x.approved || {}, draft = x.draft || {};
-            const pend = (x.items || []).filter(it => draft[it.productId] && !appr[it.productId]).length;
-            const left = (x.items || []).filter(it => !appr[it.productId]).length;
-            if (!confirm(`Тооллогыг дуусгах уу?\nБаталгаажаагүй ${left} барааны үлдэгдэл өөрчлөгдөхгүй${pend ? ` (үүнээс ${pend} нь тоологдсон боловч батлагдаагүй)` : ''}.`)) return;
+            const appr = x.approved || {}, pend = stPendingDrafts(x);
+            const left = (x.items || []).filter(it => !appr[it.productId] && !pend.some(t => t.productId === it.productId)).length;
+            if (!confirm(`Тооллогыг дуусгах уу?${pend.length ? `\n\n✓ Тоолсон ${pend.length} барааны үлдэгдэл тоолсон тоогоор засагдана.` : ''}${left ? `\n⚠️ Тоологдоогүй ${left} барааны үлдэгдэл өөрчлөгдөхгүй.` : ''}`)) return;
             try {
-                await db.collection('stocktakes').doc(id).update({ status: 'closed', approvedBy: currentUserEmail, approvedAt: firebase.firestore.FieldValue.serverTimestamp(), finishedEarly: left > 0 });
-                logAudit('stocktake_finish', `Тооллого дуусгав (${stLabel(x)}), батлагдаагүй ${left} бараа`);
+                const adj = await applyStDrafts(x, pend, { status: 'closed', approvedBy: currentUserEmail, approvedAt: firebase.firestore.FieldValue.serverTimestamp(), finishedEarly: left > 0 });
+                logAudit('stocktake_finish', `Тооллого дуусгав (${stLabel(x)}): ${Object.entries(adj).map(([pid, d]) => `${rcName(pid)} ${d > 0 ? '+' : ''}${d}`).join('; ') || 'зөрүүгүй'}${left ? `, тоологдоогүй ${left} бараа` : ''}`);
                 rcClose('rvModal');
+            } catch (e) { document.getElementById('rvErr').textContent = 'Хадгалагдсангүй: ' + e.message; }
+        }
+        async function applyClosedStDrafts(id) {
+            if (currentUserRole !== 'admin') return;
+            const x = stocktakes.find(s => s.id === id); if (!x || x.status !== 'closed') return;
+            const pend = stPendingDrafts(x); if (!pend.length) return;
+            if (!confirm(`Тоолсон боловч батлагдаагүй ${pend.length} барааны үлдэгдлийг тоолсон тоогоор засах уу?\n(Тоолсны дараа хийгдсэн борлуулалт хэвээр тооцогдоно.)`)) return;
+            try {
+                const adj = await applyStDrafts(x, pend);
+                logAudit('stocktake_approve', `Хаагдсан тооллогын үлдсэнийг батлав (${stLabel(x)}): ${Object.entries(adj).map(([pid, d]) => `${rcName(pid)} ${d > 0 ? '+' : ''}${d}`).join('; ') || 'зөрүүгүй'}`);
+                rcClose('rvModal'); alert(`${pend.length} барааны үлдэгдэл засагдлаа.`);
             } catch (e) { document.getElementById('rvErr').textContent = 'Хадгалагдсангүй: ' + e.message; }
         }
         function openStReview(id) {
