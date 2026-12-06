@@ -5654,7 +5654,7 @@
             renderPlLines();
             document.getElementById('plCreateModal').style.display = 'flex';
         }
-        function plAddLine(isNew) { plDraft.push(isNew ? { kind: 'new', name: '', category: (categories[0] || {}).name || '', price: '', qty: '', cost: '' } : { kind: 'existing', productId: '', qty: '', cost: '' }); renderPlLines(); }
+        function plAddLine(isNew) { plDraft.push(isNew ? { kind: 'new', name: '', category: (categories[0] || {}).name || '', price: '', packingType: 'Standard', boxSize: 1, qty: '', cost: '' } : { kind: 'existing', productId: '', qty: '', cost: '' }); renderPlLines(); }
         function plDel(i) { plDraft.splice(i, 1); renderPlLines(); }
         function plSet(i, k, v) { plDraft[i][k] = v; plTotals(); }
         function renderPlLines() {
@@ -5664,7 +5664,9 @@
                 <td>${l.kind === 'new'
                     ? `<div style="display:flex; gap:6px; flex-wrap:wrap;"><input type="text" placeholder="Шинэ барааны нэр" value="${esc(l.name)}" oninput="plSet(${i},'name',this.value)" style="flex:2; min-width:150px;">
                        <select id="plCat_${i}" onchange="plSet(${i},'category',this.value)" style="flex:1; min-width:110px;">${catOpts}</select>
-                       <input type="number" min="0" placeholder="Зарах үнэ ₮" value="${esc(l.price)}" oninput="plSet(${i},'price',this.value)" style="width:120px;"></div>`
+                       <input type="number" min="0" placeholder="Зарах үнэ ₮" value="${esc(l.price)}" oninput="plSet(${i},'price',this.value)" style="width:120px;">
+                       <select id="plPack_${i}" title="Савлагаа" onchange="plSet(${i},'packingType',this.value)" style="flex:1; min-width:110px;"><option value="1L">1L савлагаа</option><option value="4L">4L савлагаа</option><option value="Standard">Стандарт</option></select>
+                       <input type="number" min="1" step="1" title="Хайрцаг дахь тоо" placeholder="Хайрцагт (ш)" value="${esc(l.boxSize ?? 1)}" oninput="plSet(${i},'boxSize',this.value)" style="width:110px;"></div>`
                     : `<select id="plProd_${i}" onchange="plSet(${i},'productId',this.value)" style="min-width:200px;"><option value="">-- Бараа сонгох --</option>${prodOpts}</select>`}</td>
                 <td><input type="number" min="1" step="1" value="${esc(l.qty)}" oninput="plSet(${i},'qty',this.value)" style="width:80px;"></td>
                 <td><input type="number" min="0" value="${esc(l.cost)}" oninput="plSet(${i},'cost',this.value)" style="width:120px;"></td>
@@ -5673,6 +5675,7 @@
             plDraft.forEach((l, i) => {
                 const el = document.getElementById(l.kind === 'new' ? `plCat_${i}` : `plProd_${i}`);
                 if (el) el.value = l.kind === 'new' ? l.category : l.productId;
+                const pk = document.getElementById(`plPack_${i}`); if (pk) pk.value = l.packingType || 'Standard';
             });
             plTotals();
         }
@@ -5705,6 +5708,7 @@
                     if (!String(l.name).trim()) return err(row + 'шинэ барааны нэрийг бичнэ үү.');
                     if (inventory.some(p => p.name.trim().toLowerCase() === String(l.name).trim().toLowerCase())) return err(row + `«${l.name}» нэртэй бараа аль хэдийн байна. «Байгаа бараа»-аас сонгоно уу.`);
                     if (!(Number(l.price) > 0)) return err(row + 'шинэ барааны зарах үнийг оруулна уу.');
+                    if (!(rcInt(l.boxSize) >= 1)) return err(row + 'хайрцаг дахь тоог (1-ээс их бүхэл тоо) оруулна уу.');
                 }
                 if (!(rcInt(l.qty) > 0)) return err(row + 'тоо ширхэг 1-ээс их бүхэл тоо байна.');
                 if (l.cost === '' || !(Number(l.cost) >= 0)) return err(row + 'нэгж өртгийг оруулна уу.');
@@ -5720,7 +5724,7 @@
                     let pid = l.productId, name;
                     if (l.kind === 'new') {
                         const ref = db.collection('inventory').doc(); pid = ref.id; name = String(l.name).trim();
-                        batch.set(ref, { name, category: l.category || '', packingType: 'Standard', boxSize: 1, price: Number(l.price), stock: 0, createdBy: currentUserEmail });
+                        batch.set(ref, { name, category: l.category || '', packingType: l.packingType || 'Standard', boxSize: rcInt(l.boxSize) || 1, price: Number(l.price), stock: 0, createdBy: currentUserEmail });
                     } else name = rcName(pid);
                     items.push({ productId: pid, name });
                     expectedQty[pid] = rcInt(l.qty); cost[pid] = Number(l.cost);
