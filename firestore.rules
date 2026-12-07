@@ -259,7 +259,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    match /settings/{id}       { allow read: if isStaff() || (isEngineer() && id in ['receiptConfig', 'engineers']); allow write: if isAdmin(); }
+    match /settings/{id}       { allow read: if isStaff() || (isEngineer() && id in ['receiptConfig', 'engineers', 'diagChecklist']); allow write: if isAdmin(); }
     match /categories/{id}     { allow read: if isStaff(); allow write: if isAdmin(); }
     match /paymentMethods/{id} { allow read: if isStaff(); allow write: if isAdmin(); }
     match /documents/{id}      { allow read, write: if isAdmin(); }
