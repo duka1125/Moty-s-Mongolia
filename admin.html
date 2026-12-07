@@ -1416,7 +1416,6 @@
             <form id="receiptSettingsForm" onsubmit="saveReceiptSettings(event)">
                 <div class="form-group"><label>Дэлгүүрийн нэр:</label><input type="text" id="cfgStoreName" required></div>
                 <div class="form-group"><label>Компанийн нэр:</label><input type="text" id="cfgCompanyName" required></div>
-                <div class="form-group"><label>Компанийн РД (баталгааны хуудсанд):</label><input type="text" id="cfgRegNo" inputmode="numeric" maxlength="10"></div>
                 <div class="flex-grid">
                     <div class="form-group"><label>Утас:</label><input type="text" id="cfgPhone" required></div>
                     <div class="form-group"><label>И-мэйл:</label><input type="text" id="cfgEmail"></div>
@@ -3169,7 +3168,6 @@
         function openReceiptSettingsModal() {
             document.getElementById('cfgStoreName').value = receiptConfig.storeName || '';
             document.getElementById('cfgCompanyName').value = receiptConfig.companyName || '';
-            document.getElementById('cfgRegNo').value = receiptConfig.regNo || '';
             document.getElementById('cfgPhone').value = receiptConfig.phone || '';
             document.getElementById('cfgEmail').value = receiptConfig.email || '';
             document.getElementById('cfgAddress').value = receiptConfig.address || '';
@@ -3185,7 +3183,6 @@
             await db.collection("settings").doc("receiptConfig").set({
                 storeName: document.getElementById('cfgStoreName').value,
                 companyName: document.getElementById('cfgCompanyName').value,
-                regNo: document.getElementById('cfgRegNo').value.trim(),
                 phone: document.getElementById('cfgPhone').value,
                 email: document.getElementById('cfgEmail').value,
                 address: document.getElementById('cfgAddress').value,
@@ -3975,7 +3972,7 @@
                 ${S} .stamp { border: 1.2px solid #444; padding: 2px; writing-mode: vertical-rl; font-size: 8pt; line-height: 1.1; color: #333; }
             `, body: `
             <div class="top">
-                <div><img src="${new URL('runs_logo_bw.png', location.href).href}" alt="RUNS"><div class="co">${e(rc.companyName || 'Эвримоторс ХХК')}${rc.regNo ? ' · РД ' + e(rc.regNo) : ''}</div></div>
+                <div><img src="${new URL('runs_logo_bw.png', location.href).href}" alt="RUNS"><div class="co">${e(rc.companyName || 'Эвримоторс ХХК')}</div></div>
                 <div><h1>БАТАЛГААНЫ ХУУДАС</h1><div class="meta">№ ${e(warrantyNo(sale))} · ${e(dStr)}</div></div>
             </div>
             <div class="wbox">
