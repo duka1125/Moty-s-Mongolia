@@ -1424,6 +1424,8 @@
                 <div class="form-group"><label>Лого URL:</label><input type="text" id="cfgLogoUrl"></div>
                 <div class="form-group"><label>Банкны мэдээлэл:</label><textarea id="cfgBankInfo" rows="3"></textarea></div>
                 <div class="form-group"><label>Баримтын доод мөр:</label><input type="text" id="cfgFooter" maxlength="120" placeholder="Манайхаар үйлчлүүлсэн танд баярлалаа!"></div>
+                <div class="form-group"><label>Баталгааны хуудасны нөхцөл:</label><textarea id="cfgWarrantyTerms" rows="8" maxlength="1500"></textarea>
+                    <small style="color:var(--text-muted); font-size:0.75rem;">«-» тэмдгээр эхэлсэн мөр жагсаалт болж хэвлэгдэнэ. Хоосон орхивол анхны текст гарна. <a href="#" onclick="document.getElementById('cfgWarrantyTerms').value=DEFAULT_WARRANTY_TERMS;return false;">Анхны текстийг сэргээх</a> · <a href="#" onclick="previewWarranty();return false;">Урьдчилж харах</a></small></div>
                 <small style="color:var(--text-muted); display:block; margin-top:-4px;">Лого: Moty's бараатай баримтад Moty's-ийн лого, амортизатортой баримтад Every Motors-ийн лого автоматаар гарна. «Лого URL» бөглөвөл бүх баримтад тэр лого гарна.</small>
                 <button type="submit" class="btn-brand" style="width:100%; padding:12px; margin-top:8px;">Хадгалах</button>
             </form>
@@ -3174,6 +3176,7 @@
             document.getElementById('cfgLogoUrl').value = receiptConfig.logoUrl || '';
             document.getElementById('cfgBankInfo').value = receiptConfig.bankInfo || '';
             document.getElementById('cfgFooter').value = receiptConfig.footer || '';
+            document.getElementById('cfgWarrantyTerms').value = receiptConfig.warrantyTerms || DEFAULT_WARRANTY_TERMS;
             document.getElementById('receiptSettingsModal').style.display = 'flex';
         }
         function closeReceiptSettingsModal() { document.getElementById('receiptSettingsModal').style.display = 'none'; }
@@ -3188,8 +3191,9 @@
                 address: document.getElementById('cfgAddress').value,
                 logoUrl: document.getElementById('cfgLogoUrl').value,
                 bankInfo: document.getElementById('cfgBankInfo').value,
-                footer: document.getElementById('cfgFooter').value.trim()
-            }).catch(err => { alert('Хадгалж чадсангүй: ' + err.message); throw err; });
+                footer: document.getElementById('cfgFooter').value.trim(),
+                warrantyTerms: document.getElementById('cfgWarrantyTerms').value.trim()
+            }, { merge: true }).catch(err => { alert('Хадгалж чадсангүй: ' + err.message); throw err; });
             alert('Хадгалагдлаа!');
             closeReceiptSettingsModal();
         }
@@ -3913,6 +3917,27 @@
         }
 
         // ===== БАТАЛГААНЫ ХУУДАС (A5) =====
+        const DEFAULT_WARRANTY_TERMS = `RUNS брэндийн амортизатор, пүршийг зориулалт, зааврын дагуу ашигласан боловч баталгаат хугацаанд ажиллагаанд эвдрэл, доголдол гарвал засах эсвэл шинээр сольж өгнө. Дараах тохиолдолд баталгаа хамаарахгүй:
+- Өндөрлөх
+- Пүршинд өндөрлөгөө резин суулгах
+- Гулзайлгах
+- Осол, эвдрэл гэмтэл`;
+        // Тохиргооны текстийг HTML болгоно: «-»-ээр эхэлсэн дараалсан мөрүүд жагсаалт, бусад нь догол мөр
+        function warrantyTermsHtml(txt, e) {
+            const lines = String(txt && txt.trim() ? txt : DEFAULT_WARRANTY_TERMS).split(/\r?\n/);
+            let out = '', list = [];
+            const flush = () => { if (list.length) { out += `<ul>${list.map(l => `<li>${e(l)}</li>`).join('')}</ul>`; list = []; } };
+            lines.forEach(l => { const t = l.trim(); if (/^[-•*]\s*/.test(t) && t.replace(/^[-•*]\s*/, '')) list.push(t.replace(/^[-•*]\s*/, '')); else { flush(); if (t) out += `<div>${e(t)}</div>`; } });
+            flush(); return out;
+        }
+        // Тохиргооны цонхноос жишээ баталгааны хуудсыг (хадгалаагүй текстээр) харуулна
+        function previewWarranty() {
+            const keep = receiptConfig.warrantyTerms;
+            receiptConfig.warrantyTerms = document.getElementById('cfgWarrantyTerms').value;
+            try { printWarranty({ invoiceNum: 'INV-ЖИШЭЭ', date: localISODate(new Date()), customer: 'Жишээ үйлчлүүлэгч', phone: '99112233', carNo: '1234 УБА', carModel: 'Toyota Harrier', km: 120000, install: 'installed', engineers: [engineersList[0] || ''], total: 550000,
+                items: [{ name: 'Амортизатор урд баруун', qty: 1, price: 275000, warrantyKm: 10000, warrantyUntilKm: 130000 }, { name: 'Амортизатор урд зүүн', qty: 1, price: 275000, warrantyKm: 10000, warrantyUntilKm: 130000 }] }); }
+            finally { receiptConfig.warrantyTerms = keep; }
+        }
         function warrantyNo(sale) { return 'БХ-' + String(sale.invoiceNum || '').replace(/^INV-/, ''); }
         function warrantyParts(sale, S) {
             const wItems = (sale.items || []).filter(i => i.warrantyKm > 0 || i.warrantyMonths > 0 || i.warrantyUntilKm || i.warrantyUntilDate);
@@ -3985,7 +4010,7 @@
                 ${f('Утас', e(sale.phone || ''))}
                 ${f('Автомашин', e(sale.carModel || ''))}
                 ${f('Улсын дугаар', e(plate))}
-                ${f('Арлын дугаар', e(vin))}
+                ${vin ? f('Арлын дугаар', e(vin)) : ''}
                 ${f('Инженер', e(engineers))}
                 ${sale.vatRegNo ? f('Худалдан авагчийн РД', e(sale.vatRegNo)) : ''}
                 ${sale.vatRegNo ? f('Баримт', e(sale.invoiceNum || '')) : ''}
@@ -3995,8 +4020,7 @@
                 ${rows.map((r, k) => `<tr><td>${k + 1}</td><td>${e(r.n)}${r.w ? '<span class="tag">баталгаат</span>' : ''}</td><td class="c">${e(r.q)} ${r.u !== 'ш' ? e(r.u) : ''}</td><td class="r">${fmt(r.p)}</td><td class="r">${fmt(r.t)}</td></tr>`).join('')}
                 <tr class="tot"><td></td><td>Нийт дүн</td><td></td><td></td><td class="r">${fmt(total)}₮</td></tr>
             </table>
-            <div class="terms"><b>Баталгааны нөхцөл</b><br>RUNS брэндийн амортизатор, пүршийг зориулалт, зааврын дагуу ашигласан боловч баталгаат хугацаанд ажиллагаанд эвдрэл, доголдол гарвал засах эсвэл шинээр сольж өгнө. Дараах тохиолдолд баталгаа хамаарахгүй:
-                <ul><li>Өндөрлөх</li><li>Пүршинд өндөрлөгөө резин суулгах</li><li>Гулзайлгах</li><li>Осол, эвдрэл гэмтэл</li></ul></div>
+            <div class="terms"><b>Баталгааны нөхцөл</b><br>${warrantyTermsHtml(rc.warrantyTerms, e)}</div>
             <div class="sig"><div>Инженер: ${e(engineers)}</div><div>Худалдан авагч: ${e(cust)}</div></div>
             <div class="foot"><span>Холбоо барих: <b>${e(rc.phone || '7575 1595')}</b>${rc.address ? ' · ' + e(rc.address) : ''}</span></div>
             `, title: warrantyNo(sale) };
