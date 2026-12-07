@@ -142,6 +142,19 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:600;margin:0 0 6
   .pr-ok{background:#d1fae5!important}.pr-warn{background:#fef3c7!important}.pr-bad{background:#fee2e2!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* ДЭЛГЭЦИЙН ГАР (монгол / тоо) */
+#vk{position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#1c1d24;border-top:1px solid var(--bd);padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.5);user-select:none;-webkit-user-select:none}
+#vk .vrow{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+#vk .vrow:last-child{margin-bottom:0}
+#vk button{flex:1;max-width:84px;min-height:58px;border:none;border-radius:10px;background:#3a3b45;color:#fff;font-size:24px;font-weight:600;font-family:inherit;touch-action:manipulation}
+#vk button:active{background:#5b5c69}
+#vk button.fn{background:#26272f;font-size:17px}
+#vk button.ok{background:#0284c7;font-size:18px;font-weight:700}
+#vk button.wide{max-width:none;flex:4}
+#vk.num{max-width:none}
+#vk.num .vrow button{max-width:150px;min-height:66px;font-size:30px}
+#vk .vhint{text-align:center;color:var(--mut);font-size:13px;margin-bottom:6px}
+body.vk-open{padding-bottom:var(--vkh,320px)}
 </style>
 </head>
 <body>
@@ -462,12 +475,12 @@ function renderCar() {
   $('stepBody').innerHTML = `
   <div class="card"><h2><i class="fa-solid fa-car"></i> Машин ба үйлчлүүлэгч</h2>
     <div class="grid g3">
-      <div><label>Машины дугаар *</label><input id="fCar" value="${esc(D.carNo)}" placeholder="1234 УБА" autocapitalize="characters" oninput="D.carNo=this.value;carLookup()" onblur="if(cleanCarNo(this.value)!==this.value){D.carNo=cleanCarNo(this.value);this.value=D.carNo;}touch()" ${readOnly ? 'disabled' : ''}></div>
-      <div><label>Утас</label><input id="fPhone" inputmode="tel" value="${esc(D.phone)}" oninput="D.phone=this.value.replace(/\\s/g,'');touch();carLookup()" ${readOnly ? 'disabled' : ''}></div>
-      <div><label>Үйлчлүүлэгчийн нэр</label><input id="fName" value="${esc(D.customerName)}" oninput="D.customerName=this.value;touch()" ${readOnly ? 'disabled' : ''}></div>
+      <div><label>Машины дугаар *</label><input id="fCar" data-vk="plate" inputmode="none" value="${esc(D.carNo)}" placeholder="1234 УБА" autocapitalize="characters" oninput="D.carNo=this.value;carLookup()" onblur="if(cleanCarNo(this.value)!==this.value){D.carNo=cleanCarNo(this.value);this.value=D.carNo;}touch()" ${readOnly ? 'disabled' : ''}></div>
+      <div><label>Утас</label><input id="fPhone" data-vk="num" inputmode="none" value="${esc(D.phone)}" oninput="D.phone=this.value.replace(/\\s/g,'');touch();carLookup()" ${readOnly ? 'disabled' : ''}></div>
+      <div><label>Үйлчлүүлэгчийн нэр</label><input id="fName" data-vk="mn" inputmode="none" value="${esc(D.customerName)}" oninput="D.customerName=this.value;touch()" ${readOnly ? 'disabled' : ''}></div>
       <div><label>Машины загвар</label><input id="fModel" list="modelList" value="${esc(D.carModel)}" placeholder="Harrier MHU38" oninput="D.carModel=this.value;touch()" ${readOnly ? 'disabled' : ''}><datalist id="modelList">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>
-      <div><label>Үйлдвэрлэсэн он</label><input inputmode="numeric" value="${esc(D.year)}" oninput="D.year=this.value;touch()" ${readOnly ? 'disabled' : ''}></div>
-      <div><label>Одоогийн КМ</label><input inputmode="numeric" value="${esc(D.km)}" oninput="D.km=this.value.replace(/\\D/g,'');touch()" ${readOnly ? 'disabled' : ''}></div>
+      <div><label>Үйлдвэрлэсэн он</label><input data-vk="num" inputmode="none" value="${esc(D.year)}" oninput="D.year=this.value;touch()" ${readOnly ? 'disabled' : ''}></div>
+      <div><label>Одоогийн КМ</label><input data-vk="num" inputmode="none" value="${esc(D.km)}" oninput="D.km=this.value.replace(/\\D/g,'');touch()" ${readOnly ? 'disabled' : ''}></div>
     </div>
     <div style="margin-top:14px"><label>Арлын дугаар (VIN / frame) — заавал биш</label><input value="${esc(D.vin)}" autocapitalize="characters" oninput="D.vin=this.value.toUpperCase();touch()" ${readOnly ? 'disabled' : ''}></div>
     <div id="custSugg" class="sugg"></div>
@@ -788,6 +801,55 @@ function printReport() {
     <p style="font-size:9px;color:#555;margin-top:8px">Үнэ нь урьдчилсан бөгөөд эцсийн үнийг касс дээр тооцно. Шалгах жагсаалт нь Toyota-гийн үйлчилгээний хуваарийн явах эд ангийн үзлэг дээр суурилсан.</p>`;
   setTimeout(() => window.print(), 300);
 }
+
+// ---- Дэлгэцийн гар: data-vk="mn" | "plate" | "num" талбарт iPad-ын гарын оронд гарна ----
+const VK_MN = [['1','2','3','4','5','6','7','8','9','0'],['ф','ц','у','ж','э','н','г','ш','ү','з','к'],['й','ы','б','ө','а','х','р','о','л','д','п'],['я','ч','ё','с','м','и','т','ь','в','ю','е'],['щ','ъ']];
+let vkEl = null, vkInp = null, vkShift = false, vkHideT = null;
+function vkBuild() {
+  if (!vkEl) { vkEl = document.createElement('div'); vkEl.id = 'vk'; vkEl.className = 'hidden'; document.body.appendChild(vkEl);
+    vkEl.addEventListener('pointerdown', e => { e.preventDefault(); const b = e.target.closest('button'); if (b) vkPress(b.dataset.k); });
+    ['touchstart', 'mousedown'].forEach(ev => vkEl.addEventListener(ev, e => e.preventDefault(), { passive: false })); }
+  const mode = vkInp.dataset.vk, up = mode === 'plate' || vkShift;
+  const key = (k, cls = '', lbl) => `<button type="button" class="${cls}" data-k="${esc(k)}">${lbl ?? esc(k)}</button>`;
+  let h = '';
+  if (mode === 'num') {
+    h = [['1','2','3'],['4','5','6'],['7','8','9']].map(r => `<div class="vrow">${r.map(k => key(k)).join('')}</div>`).join('')
+      + `<div class="vrow">${key('BS','fn','<i class="fa-solid fa-delete-left"></i>')}${key('0')}${key('OK','ok','Болсон')}</div>`;
+    vkEl.className = 'num';
+  } else {
+    const rows = VK_MN.map(r => r.map(k => up ? k.toUpperCase() : k));
+    h = rows.slice(0, 4).map(r => `<div class="vrow">${r.map(k => key(k)).join('')}</div>`).join('')
+      + `<div class="vrow">${mode === 'plate' ? '' : key('SH', 'fn', vkShift ? '<i class="fa-solid fa-arrow-up"></i> ТОМ' : '<i class="fa-solid fa-arrow-up" style="opacity:.5"></i> том')}${rows[4].map(k => key(k)).join('')}${key(' ', 'wide', 'зай')}${key('BS','fn','<i class="fa-solid fa-delete-left"></i>')}${key('ABC','fn','ABC')}${key('OK','ok','Болсон')}</div>`;
+    vkEl.className = '';
+  }
+  vkEl.innerHTML = h;
+  document.body.style.setProperty('--vkh', (vkEl.offsetHeight + 20) + 'px');
+}
+function vkShow(inp) {
+  clearTimeout(vkHideT); vkInp = inp;
+  vkShift = inp.dataset.vk === 'mn' && !inp.value; // нэрийн эхний үсэг том
+  vkBuild(); document.body.classList.add('vk-open');
+  setTimeout(() => { const r = inp.getBoundingClientRect(); if (r.bottom > innerHeight - vkEl.offsetHeight - 10) inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 30);
+}
+function vkHide() { if (vkEl) vkEl.className = 'hidden'; document.body.classList.remove('vk-open'); vkInp = null; }
+function vkPress(k) {
+  const el = vkInp; if (!el) return;
+  if (k === 'OK') { el.blur(); return; }
+  if (k === 'SH') { vkShift = !vkShift; vkBuild(); return; }
+  if (k === 'ABC') { // латин үсэг хэрэгтэй бол iPad-ын энгийн гар
+    el.setAttribute('inputmode', 'text'); el.dataset.vkOff = '1'; vkHide(); el.blur(); setTimeout(() => el.focus(), 60); return; }
+  let v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length;
+  if (k === 'BS') { if (a === b && a > 0) a--; v = v.slice(0, a) + v.slice(b); }
+  else { v = v.slice(0, a) + k + v.slice(b); a += k.length; }
+  el.value = v; el.setSelectionRange(a, a);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  if (vkShift && k.length === 1 && k !== ' ') { vkShift = false; vkBuild(); }
+}
+document.addEventListener('focusin', e => { const t = e.target; if (t.matches && t.matches('input[data-vk]') && !t.dataset.vkOff && !t.disabled) vkShow(t); });
+document.addEventListener('focusout', e => {
+  const t = e.target; if (t.dataset && t.dataset.vkOff) { delete t.dataset.vkOff; t.setAttribute('inputmode', 'none'); }
+  vkHideT = setTimeout(() => { const a = document.activeElement; if (!(a && a.matches && a.matches('input[data-vk]') && !a.dataset.vkOff)) vkHide(); }, 80);
+});
 </script>
 </body>
 </html>
