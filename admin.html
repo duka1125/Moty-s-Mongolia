@@ -1850,6 +1850,14 @@
             <div class="co-sec" id="modalInstallSec">
                 <h3><span class="n">2</span> Суурилуулалт ба баталгаа</h3>
                 <div id="modalWarrantyNote" style="display:none; font-size:0.82rem; color:var(--warning); margin:-2px 0 10px;"></div>
+                <div id="modalNoWarrantyWrap" style="display:none; margin:-4px 0 10px; font-size:0.86rem;">
+                    <label style="cursor:pointer; text-transform:none; display:flex; gap:6px; align-items:center;"><input type="checkbox" id="modalNoWarranty" style="width:auto;" onchange="onNoWarrantyToggle()"> ⚠️ Баталгаагүй худалдаа</label>
+                    <div id="modalNoWarrantyFields" style="display:none; margin-top:6px;">
+                        <input type="text" id="modalNoWarrantyReason" list="noWarrantyReasons" maxlength="80" placeholder="Шалтгаан: Өндөрлөгөөтэй машин" value="Өндөрлөгөөтэй машин">
+                        <datalist id="noWarrantyReasons"><option value="Өндөрлөгөөтэй машин"><option value="Үйлчлүүлэгч баталгаа авахаас татгалзсан"><option value="Зориулалтын бус хэрэглээ"></datalist>
+                        <div style="color:var(--text-muted); font-size:0.75rem; margin-top:4px;">Чекэнд «Баталгаагүй» гэж хэвлэгдэнэ, баталгааны хуудас гарахгүй, баталгаат солилтод хамаарахгүй.</div>
+                    </div>
+                </div>
                 <div class="form-group" id="modalInstallWrap">
                     <div class="seg">
                         <label><input type="radio" name="installMode" value="installed" onchange="onInstallModeChange()"> 🔧 Манайд суурилуулсан</label>
@@ -2020,7 +2028,7 @@
 
     <div id="receipt">
         <div style="text-align:center; margin-bottom:4px;">
-            <img id="rcptLogoImg" src="Moty's_logo.webp" alt="Logo" style="max-height:15mm; max-width:52mm; width:auto; display:block; margin:0 auto;" onerror="this.style.display='none'">
+            <img id="rcptLogoImg" src="Moty's_logo.webp" alt="Logo" style="max-height:10mm; max-width:38mm; width:auto; display:block; margin:0 auto;" onerror="this.style.display='none'">
         </div>
         <p style="font-weight:bold; font-size:12px; text-align:center; margin:2px 0;" id="rcptStoreText"></p>
         <p style="font-size:10px; text-align:center; margin:0;" id="rcptContact"></p>
@@ -2074,6 +2082,7 @@
         }
         function wText(item) {
             if (!item) return '';
+            if (item.noWarranty) return 'Баталгаагүй' + (item.noWarrantyReason ? ' (' + item.noWarrantyReason + ')' : '');
             const p = [];
             if (item.warrantyUntilKm) p.push(`${Number(item.warrantyUntilKm).toLocaleString()} км`);
             if (item.warrantyUntilDate) p.push(`${item.warrantyUntilDate}`);
@@ -4347,12 +4356,19 @@
             const wItems = cart.filter(i => i.warrantyKm > 0 || i.warrantyMonths > 0);
             const wn = document.getElementById('modalWarrantyNote');
             wn.style.display = wItems.length ? 'block' : 'none';
+            const nw = document.getElementById('modalNoWarranty'); nw.checked = false; onNoWarrantyToggle();
+            document.getElementById('modalNoWarrantyWrap').style.display = wItems.length ? 'block' : 'none';
             wn.innerHTML = wItems.length ? `🛡️ Баталгаатай бараа байна (${wItems.map(i => esc(i.name)).join(', ')})${cart.some(i => i.warrantyKm > 0) ? ' — <b>КМ заавал</b> бичнэ' : ''}.` : '';
             document.getElementById('checkoutModal').style.display = 'flex';
             prefillCheckoutFromDiag();
             updateSaveCustomerOption();
             toggleVatFields();
             if (!checkoutCustomerId) setTimeout(() => document.getElementById('modalCustomerSearch').focus(), 50);
+        }
+        function onNoWarrantyToggle() {
+            const on = document.getElementById('modalNoWarranty').checked;
+            document.getElementById('modalNoWarrantyFields').style.display = on ? 'block' : 'none';
+            const wn = document.getElementById('modalWarrantyNote'); if (wn) wn.style.opacity = on ? '0.4' : '1';
         }
         function closeCheckoutModal() { document.getElementById('checkoutModal').style.display = 'none'; }
 
@@ -4385,7 +4401,9 @@
             const engineers = [...document.querySelectorAll('.eng-pick:checked')].map(x => x.value);
             if (needInstall && !installMode) return alert('Суурилуулалтыг сонгоно уу: «Манайд суурилуулсан» эсвэл «Хүргэлт / суурилуулалтгүй».');
             if (installMode === 'installed' && !engineers.length) return alert('Суурилуулсан инженерийг сонгоно уу.');
-            if (installMode !== 'delivery' && cart.some(i => i.warrantyKm > 0) && !(kmNum > 0)) { document.getElementById('modalKm').focus(); return alert('Баталгаатай бараанд машины одоогийн КМ-ийг заавал бичнэ үү.'); }
+            const noWarranty = !isWarrantyRepl && document.getElementById('modalNoWarranty').checked && cart.some(i => i.warrantyKm > 0 || i.warrantyMonths > 0);
+            const noWarrantyReason = noWarranty ? document.getElementById('modalNoWarrantyReason').value.trim() : '';
+            if (!noWarranty && installMode !== 'delivery' && cart.some(i => i.warrantyKm > 0) && !(kmNum > 0)) { document.getElementById('modalKm').focus(); return alert('Баталгаатай бараанд машины одоогийн КМ-ийг заавал бичнэ үү.'); }
             const sendEmail = document.getElementById('modalSendEmail').checked;
             const emailTo = cleanEmail(document.getElementById('modalEmail').value);
             if (sendEmail && !validEmail(emailTo)) { document.getElementById('modalEmail').focus(); return alert('Үйлчлүүлэгчийн и-мэйл хаягийг зөв бичнэ үү.'); }
@@ -4394,6 +4412,8 @@
             // Баталгаа: зарсан үеийн км + ангиллын баталгааны км
             const saleItems = cart.map(i => {
                 const it = { ...i }; delete it._prevDisc;
+                // Баталгаагүй худалдаа (өндөрлөгөөтэй машин г.м): баталгаа тооцохгүй
+                if (noWarranty && (i.warrantyKm > 0 || i.warrantyMonths > 0)) { it.warrantyKm = 0; it.warrantyMonths = 0; it.noWarranty = true; if (noWarrantyReason) it.noWarrantyReason = noWarrantyReason; return it; }
                 // Баталгаат солилт: шинэ баталгаа эхлэхгүй — анхны худалдан авалтын баталгаа хэвээр үргэлжилнэ
                 const orig = isWarrantyRepl && warrantyOfSale ? (warrantyOfSale.items || []).find(x => x.id === i.id) : null;
                 if (isWarrantyRepl) { if (orig && orig.warrantyUntilKm) it.warrantyUntilKm = orig.warrantyUntilKm; if (orig && orig.warrantyUntilDate) it.warrantyUntilDate = orig.warrantyUntilDate; return it; }
@@ -4455,6 +4475,7 @@
             const saleData = {
                 invoiceNum: invNum, date: dateStr, timestamp: backDate ? firebase.firestore.Timestamp.fromDate(backDate) : firebase.firestore.FieldValue.serverTimestamp(),
                 ...(backDate ? { backdated: true, enteredAt: firebase.firestore.FieldValue.serverTimestamp(), stockSkipped: skipStock } : {}),
+                ...(noWarranty ? { noWarranty: true, noWarrantyReason } : {}),
                 paymentMethod, docType, customer: custName, customerId: customerId || null, phone, carNo,
                 vat: vatIssued, vatAmount: vatIssued ? Math.round(finalTotal / 11) : 0, vatRegNo, km: currentKm, carModel, lines: saleLineList, install: installMode, engineers: installMode === 'installed' ? engineers : [], notes, items: saleItems,
                 subTotal, discount: discountAmount, total: finalTotal, isCredit, advancePaid, creditRemaining, dueDate,
@@ -4478,6 +4499,7 @@
             clearCheckoutCustomer();
             if (isWarrantyRepl) { const wr = document.getElementById('modalWarrantyRepl'); wr.checked = false; ['paymentMethod', 'docTypeSelect', 'modalVat'].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = false; }); document.getElementById('modalWarrantyFields').style.display = 'none'; }
             if (diagLinked) { pendingDiag = null; renderCartDiagBanner(); }
+            if (noWarranty) logAudit('sale_no_warranty', `Баталгаагүй худалдаа ${invNum}: ${custName} (${carNo}) — ${noWarrantyReason || '-'}`);
             document.getElementById('modalNotes').value = '';
             document.getElementById('modalSaleDate').value = ''; document.getElementById('modalBackdateStock').checked = true;
             if (backDate) {
@@ -4524,7 +4546,7 @@
             document.getElementById('rcptStoreText').innerText = b.store;
             document.getElementById('rcptContact').innerText = [b.company, b.phone ? 'Утас: ' + b.phone : '', b.address].filter(Boolean).join(' · ');
             document.getElementById('rcptNum').innerText = sale.invoiceNum || '';
-            document.getElementById('receiptDate').innerText = String(sale.date || '').slice(0, 16);
+            document.getElementById('receiptDate').innerText = String(sale.date || '').replace(/(\d{1,2}:\d{2}):\d{2}/, '$1');
             const cust = sale.customer && sale.customer !== 'Энгийн үйлчлүүлэгч' ? sale.customer + (sale.phone ? ' (' + sale.phone + ')' : '') : (sale.phone || '');
             document.getElementById('receiptCustomer').innerText = cust ? "Харилцагч: " + cust : '';
             const car = [sale.carNo && sale.carNo !== 'Бүртгэлгүй' ? sale.carNo : '', sale.carModel || '', Number(sale.km) > 0 ? Number(sale.km).toLocaleString('en-US') + ' км' : ''].filter(Boolean).join(' · ');
