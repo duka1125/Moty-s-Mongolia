@@ -6,6 +6,10 @@ service cloud.firestore {
     function staffPath() { return /databases/$(database)/documents/users/$(request.auth.token.email.lower()); }
     function isStaff() { return signedIn() && exists(staffPath()) && get(staffPath()).data.role in ['admin', 'cashier']; }
     function isAdmin() { return signedIn() && exists(staffPath()) && get(staffPath()).data.role == 'admin'; }
+    // Инженер: зөвхөн оношилгооны хуудас (diag.html). Касс, борлуулалт, өртөг харахгүй
+    function isEngineer() { return signedIn() && exists(staffPath()) && get(staffPath()).data.role == 'engineer'; }
+    function isTeam() { return isStaff() || isEngineer(); }
+    function myEmail() { return request.auth.token.email.lower(); }
 
     function bookingPerSlot() {
       return exists(/databases/$(database)/documents/settings/booking)
@@ -36,7 +40,8 @@ service cloud.firestore {
                     && request.resource.data['service'] is string && request.resource.data['service'].size() <= 300
                     && request.resource.data.status == 'new'
                     && request.resource.data.timestamp == request.time;
-      allow read, update: if isStaff();
+      allow read: if isTeam();
+      allow update: if isStaff();
       allow delete: if isAdmin();
     }
 
@@ -65,7 +70,40 @@ service cloud.firestore {
     match /settings/booking { allow read: if true; }
 
     match /sales/{id}     { allow read, create, update: if isStaff(); allow delete: if isAdmin(); }
-    match /customers/{id} { allow read, create, update: if isStaff(); allow delete: if isAdmin(); }
+    match /customers/{id} { allow read: if isTeam(); allow create, update: if isStaff(); allow delete: if isAdmin(); }
+
+    // Автомашины оношилгоо (iPad, инженер). Инженер үүсгэж засна, «done» болгож касс руу илгээнэ.
+    // Касс/менежер хүлээн авч сагсанд хийнэ (sold / declined) — тэрнээс хойш инженер засахгүй.
+    match /diagnostics/{id} {
+      function engFields() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'doneAt', 'updatedAt', 'updatedBy', 'bookingId', 'carNo', 'carModel', 'year', 'km', 'vin', 'customerName', 'phone',
+          'customerId', 'complaint', 'tags', 'checks', 'measures', 'recs', 'extras', 'summary', 'signature', 'signedAt', 'photoCount']);
+      }
+      allow read: if isTeam();
+      allow create: if isTeam()
+        && request.resource.data.engineer == myEmail()
+        && request.resource.data.status == 'draft'
+        && !('saleId' in request.resource.data);
+      allow update: if isStaff() || (isEngineer()
+        && resource.data.status in ['draft', 'done']
+        && request.resource.data.status in ['draft', 'done']
+        && request.resource.data.updatedBy == myEmail()
+        && engFields());
+      allow delete: if isAdmin() || (isTeam() && resource.data.engineer == myEmail() && resource.data.status == 'draft');
+
+      match /photos/{pid} {
+        allow read: if isTeam();
+        allow create: if isTeam()
+          && request.resource.data.by == myEmail()
+          && request.resource.data.data is string && request.resource.data.data.size() < 900000
+          && get(/databases/$(database)/documents/diagnostics/$(id)).data.status in ['draft', 'done'];
+        allow update: if false;
+        allow delete: if isAdmin() || (isTeam() && resource.data.by == myEmail()
+          && (!exists(/databases/$(database)/documents/diagnostics/$(id))
+              || get(/databases/$(database)/documents/diagnostics/$(id)).data.status in ['draft', 'done']));
+      }
+    }
     // Баримтыг и-мэйлээр илгээх дараалал (сервер функц илгээнэ)
     match /mailQueue/{id} { allow read: if isStaff(); allow create: if isStaff() && request.resource.data.status == 'pending' && request.resource.data.createdBy == request.auth.token.email.lower(); allow update: if false; allow delete: if isAdmin(); }
     // Salesforce-оос шилжүүлсэн түүх (2023–2026/11): зөвхөн унших, бичих нь менежер
@@ -107,7 +145,7 @@ service cloud.firestore {
           && !exists(e) && existsAfter(e)
           && math.abs((request.resource.data.stock - resource.data.stock) - getAfter(e).data.stockDelta[id]) < 0.001;
       }
-      allow read: if isStaff();
+      allow read: if isTeam();
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || (isStaff() && (saleDecrement() || receiptIncrement() || drumOpen() || saleEditAdjust()));
     }
@@ -221,7 +259,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    match /settings/{id}       { allow read: if isStaff(); allow write: if isAdmin(); }
+    match /settings/{id}       { allow read: if isStaff() || (isEngineer() && id in ['receiptConfig', 'engineers']); allow write: if isAdmin(); }
     match /categories/{id}     { allow read: if isStaff(); allow write: if isAdmin(); }
     match /paymentMethods/{id} { allow read: if isStaff(); allow write: if isAdmin(); }
     match /documents/{id}      { allow read, write: if isAdmin(); }

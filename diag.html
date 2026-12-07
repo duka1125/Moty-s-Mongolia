@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Оношилгоо">
+<link rel="apple-touch-icon" href="runs_logo.png">
+<title>Оношилгоо — RUNS / Every Motors</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{--bg:#050507;--card:#111217;--card2:#171820;--red:#e61924;--txt:#f8fafc;--mut:#94a3b8;--bd:rgba(255,255,255,.09);--ok:#10b981;--warn:#f59e0b;--bad:#ef4444;--na:#475569;--blue:#38bdf8;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:16px}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:17px;color:var(--txt);background:rgba(255,255,255,.05);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;width:100%;outline:none}
+input:focus,textarea:focus{border-color:var(--blue)}
+textarea{resize:vertical;min-height:70px}
+label{display:block;font-size:13px;color:var(--mut);font-weight:600;margin:0 0 6px}
+.hidden{display:none!important}
+.btn{border:none;border-radius:14px;padding:14px 20px;font-size:17px;font-weight:700;background:var(--card2);color:var(--txt);border:1px solid var(--bd);display:inline-flex;align-items:center;gap:10px;justify-content:center;min-height:52px}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.green{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.blue{background:#0284c7;border-color:#0284c7;color:#fff}
+.btn.ghost{background:none}
+.btn.sm{min-height:40px;padding:8px 14px;font-size:15px;border-radius:10px}
+.btn:disabled{opacity:.45}
+/* LOGIN */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-box{width:100%;max-width:460px;background:var(--card);border:1px solid var(--bd);border-radius:24px;padding:32px}
+.login-box h1{margin:12px 0 4px;font-size:26px}
+.login-box p{color:var(--mut);margin:0 0 22px}
+.user-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-bottom:18px}
+.user-tile{background:var(--card2);border:1px solid var(--bd);border-radius:14px;padding:14px 8px;color:var(--txt);font-weight:700;font-size:15px;text-align:center}
+.user-tile i{display:block;font-size:24px;margin-bottom:6px;color:var(--blue)}
+.user-tile.on{border-color:var(--blue);background:rgba(56,189,248,.12)}
+.err{color:#fca5a5;font-size:14px;margin-top:10px;min-height:18px}
+/* TOP BAR */
+.top{position:sticky;top:0;z-index:20;background:rgba(5,5,7,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:12px;padding:10px 18px}
+.top img{height:34px}
+.top .ttl{font-weight:800;font-size:18px;flex:1}
+.top .who{color:var(--mut);font-size:14px;text-align:right}
+.wrap{max-width:1180px;margin:0 auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:20px;margin-bottom:16px}
+.card h2{margin:0 0 14px;font-size:20px;display:flex;align-items:center;gap:10px}
+.card h2 small{font-weight:500;color:var(--mut);font-size:13px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:760px){.g2,.g3,.g4{grid-template-columns:1fr 1fr}}
+.list-item{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--bd);border-radius:14px;margin-bottom:10px;background:var(--card2)}
+.list-item .main{flex:1;min-width:0}
+.list-item .plate{font-weight:800;font-size:19px;letter-spacing:.5px}
+.list-item .sub{color:var(--mut);font-size:14px;margin-top:2px}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid}
+.b-draft{color:var(--warn);border-color:var(--warn)}.b-done{color:var(--blue);border-color:var(--blue)}.b-sold{color:var(--ok);border-color:var(--ok)}.b-declined{color:var(--mut);border-color:var(--mut)}
+.empty{color:var(--mut);text-align:center;padding:22px}
+/* STEPS */
+.steps{display:flex;gap:8px;margin-bottom:16px;overflow-x:auto}
+.step{flex:1;min-width:130px;border:1px solid var(--bd);background:var(--card);border-radius:14px;padding:12px;text-align:center;font-weight:700;color:var(--mut);font-size:15px}
+.step b{display:block;font-size:12px;font-weight:600}
+.step.on{border-color:var(--red);color:var(--txt);background:rgba(230,25,36,.12)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--bd);background:var(--card2);color:var(--txt);border-radius:999px;padding:10px 16px;font-size:15px;font-weight:600}
+.chip.on{background:rgba(230,25,36,.18);border-color:var(--red)}
+.sugg{border:1px solid var(--bd);border-radius:12px;margin-top:6px;overflow:hidden}
+.sugg:empty{display:none}
+.sugg div{padding:12px 14px;border-bottom:1px solid var(--bd);font-size:15px}
+.sugg div:last-child{border-bottom:none}
+.hist{border-left:3px solid var(--blue);padding:8px 12px;margin:8px 0;background:rgba(56,189,248,.06);border-radius:0 10px 10px 0;font-size:14px}
+/* CHECK TABLE */
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:13px;margin-bottom:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block}
+.ctab{width:100%;border-collapse:separate;border-spacing:0 8px}
+.ctab th{color:var(--mut);font-size:13px;font-weight:700;text-align:center;padding:0 4px}
+.ctab th:first-child{text-align:left}
+.ctab td{background:var(--card2);padding:8px;vertical-align:middle}
+.ctab td:first-child{border-radius:12px 0 0 12px;padding-left:14px}
+.ctab td:last-child{border-radius:0 12px 12px 0}
+.iname{font-weight:700;font-size:16px}
+.ihint{color:var(--mut);font-size:12.5px;margin-top:2px}
+.cell{width:100%;min-width:64px;height:58px;border-radius:12px;border:2px dashed rgba(255,255,255,.18);background:none;color:var(--mut);font-size:22px;font-weight:800}
+.cell.ok{background:var(--ok);border:2px solid var(--ok);color:#fff}
+.cell.warn{background:var(--warn);border:2px solid var(--warn);color:#111}
+.cell.bad{background:var(--bad);border:2px solid var(--bad);color:#fff}
+.cell.na{background:var(--na);border:2px solid var(--na);color:#cbd5e1;font-size:15px}
+.cell.single{min-width:200px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;min-width:66px;height:54px;border-radius:12px;border:1px solid var(--bd);background:none;color:var(--mut);font-weight:800;font-size:14px}
+.seg button.ok.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.seg button.warn.on{background:var(--warn);color:#111;border-color:var(--warn)}
+.seg button.bad.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.seg button.na.on{background:var(--na);color:#fff;border-color:var(--na)}
+.tools{display:flex;gap:6px;justify-content:flex-end}
+.tbtn{width:46px;height:46px;border-radius:12px;border:1px solid var(--bd);background:none;color:var(--txt);font-size:18px;position:relative}
+.tbtn.has{border-color:var(--blue);color:var(--blue)}
+.tbtn .n{position:absolute;top:-6px;right:-6px;background:var(--blue);color:#000;border-radius:999px;font-size:11px;font-weight:800;padding:1px 6px}
+.noterow td{padding-top:0!important;background:transparent!important}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--bd)}
+.meas input{text-align:center;padding:10px 6px}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+/* RECS */
+.rec{border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:10px;background:var(--card2)}
+.rec.now{border-left:6px solid var(--bad)}.rec.soon{border-left:6px solid var(--warn)}.rec.extra{border-left:6px solid var(--blue)}
+.rec .rt{font-weight:800;font-size:17px}
+.rec .rp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.prodline{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;margin-top:8px;font-size:15px}
+.prodline .pn{flex:1}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{width:40px;height:40px;border-radius:10px;border:1px solid var(--bd);background:none;color:var(--txt);font-size:18px}
+.qty span{min-width:28px;text-align:center;font-weight:800}
+.total{display:flex;justify-content:space-between;font-size:20px;font-weight:800;padding:14px 4px 0}
+/* SUMMARY */
+.sumgrid{display:grid;grid-template-columns:300px 1fr;gap:18px}
+@media(max-width:860px){.sumgrid{grid-template-columns:1fr}}
+.counts{display:flex;gap:10px;margin-bottom:12px}
+.counts div{flex:1;border-radius:14px;padding:14px;text-align:center;font-weight:800;font-size:28px}
+.counts small{display:block;font-size:13px;font-weight:600}
+#sigPad{width:100%;height:200px;background:#fff;border-radius:14px;touch-action:none;display:block}
+.bar{position:sticky;bottom:0;background:rgba(5,5,7,.94);backdrop-filter:blur(8px);border-top:1px solid var(--bd);padding:12px 18px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:space-between;align-items:center;z-index:15}
+.save-st{color:var(--mut);font-size:13px}
+/* MODAL */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal .box{background:var(--card);border:1px solid var(--bd);border-radius:20px;width:100%;max-width:640px;max-height:88vh;overflow:auto;padding:20px}
+.modal img.full{max-width:100%;max-height:70vh;border-radius:12px;display:block;margin:0 auto}
+.pitem{display:flex;justify-content:space-between;gap:10px;padding:12px;border-bottom:1px solid var(--bd);font-size:15px}
+.pitem small{color:var(--mut)}
+/* PRINT */
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:10mm}
+  body{background:#fff;color:#000;padding:0}
+  #app,#login,.modal{display:none!important}
+  #printArea{display:block!important;font-family:Arial,sans-serif;font-size:11px;color:#000}
+  #printArea table{width:100%;border-collapse:collapse}
+  #printArea th,#printArea td{border:1px solid #999;padding:3px 5px;text-align:left}
+  .pr-ok{background:#d1fae5!important}.pr-warn{background:#fef3c7!important}.pr-bad{background:#fee2e2!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<!-- НЭВТРЭХ -->
+<div id="login">
+  <div class="login-box">
+    <img src="runs_logo.png" alt="RUNS" style="height:44px" onerror="this.style.display='none'">
+    <h1>Оношилгоо</h1>
+    <p>Инженер өөрийн аккаунтаар нэвтэрнэ.</p>
+    <div id="userTiles" class="user-tiles"></div>
+    <form id="loginForm">
+      <div style="margin-bottom:12px"><label>И-мэйл</label><input id="lgEmail" type="email" autocomplete="username" autocapitalize="off" required></div>
+      <div style="margin-bottom:16px"><label>Нууц үг</label><input id="lgPass" type="password" autocomplete="current-password" required></div>
+      <button class="btn red" id="lgBtn" style="width:100%" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Нэвтрэх</button>
+      <div class="err" id="lgErr"></div>
+    </form>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="top">
+    <img src="runs_logo.png" alt="RUNS" onerror="this.style.display='none'">
+    <div class="ttl" id="topTitle">Оношилгоо</div>
+    <div class="who"><b id="whoName"></b><br><span id="netSt">●</span></div>
+    <button class="btn sm" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> Гарах</button>
+  </div>
+
+  <!-- НҮҮР -->
+  <div id="vHome" class="wrap">
+    <div class="grid g2">
+      <button class="btn red" style="min-height:92px;font-size:22px" onclick="newDiag()"><i class="fa-solid fa-plus"></i> Шинэ оношилгоо</button>
+      <div style="position:relative">
+        <input id="homeSearch" placeholder="🔍 Машины дугаар / утас / нэр" style="min-height:92px;font-size:20px" oninput="renderHome()">
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h2><i class="fa-solid fa-wrench"></i> Миний хийж буй <small id="myCount"></small></h2><div id="myList"></div></div>
+      <div class="card"><h2><i class="fa-solid fa-calendar-day" style="color:var(--blue)"></i> Өнөөдрийн цаг захиалга</h2><div id="bookList"></div></div>
+    </div>
+    <div class="card"><h2><i class="fa-solid fa-clock-rotate-left"></i> <span id="recentTitle">Сүүлийн оношилгоонууд</span></h2><div id="recentList"></div></div>
+  </div>
+
+  <!-- ОНОШИЛГОО -->
+  <div id="vDiag" class="hidden">
+    <div class="wrap" style="padding-bottom:0">
+      <div class="steps" id="steps"></div>
+    </div>
+    <div class="wrap" id="stepBody"></div>
+    <div class="bar">
+      <button class="btn" onclick="goHome()"><i class="fa-solid fa-house"></i> Нүүр</button>
+      <span class="save-st" id="saveSt"></span>
+      <div style="display:flex;gap:10px">
+        <button class="btn" id="btnPrev" onclick="go(curStep-1)"><i class="fa-solid fa-arrow-left"></i></button>
+        <button class="btn red" id="btnNext" onclick="nextStep()">Дараах <i class="fa-solid fa-arrow-right"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modal" class="modal hidden" onclick="if(event.target===this)closeModal()"><div class="box" id="modalBox"></div></div>
+<input type="file" id="camInput" accept="image/*" capture="environment" class="hidden" onchange="onPhoto(this)">
+<div id="printArea"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script>
+firebase.initializeApp({
+  apiKey: "AIzaSyAmXOVgAXPqwCjlJ1YKNu0RwV_XH1iNEJs",
+  authDomain: "moty-s-mongolia.firebaseapp.com",
+  projectId: "moty-s-mongolia",
+  storageBucket: "moty-s-mongolia.firebasestorage.app",
+  messagingSenderId: "737644728583",
+  appId: "1:737644728583:web:15b20a7c208db1856a75a2"
+});
+const db = firebase.firestore(), auth = firebase.auth();
+const TS = () => firebase.firestore.FieldValue.serverTimestamp();
+
+// ===== ШАЛГАХ ЖАГСААЛТ =====
+// Toyota-гийн үйлчилгээний хуваарийн явах эд ангийн үзлэг (ball joints & dust covers, drive shaft boots,
+// steering linkage & boots, steering gear box, brake lines & hoses, brake linings/pads, exhaust pipes & mountings,
+// nuts & bolts on chassis, differential oil, tires) + амортизатор/пүршний нарийвчилсан шалгалт.
+const WHEELS = [['FL', 'Урд', 'зүүн'], ['FR', 'Урд', 'баруун'], ['RL', 'Хойд', 'зүүн'], ['RR', 'Хойд', 'баруун']];
+const SECTIONS = [
+  { id: 'susp', icon: 'fa-car-burst', title: 'Явах эд анги — дугуй тус бүрээр', wheel: true, items: [
+    ['shock', 'Амортизатор', 'Тос гоожилт, дарж савлуулах тест, доод/дээд резин'],
+    ['spring', 'Пүрш', 'Хугарал, суулт, зэв'],
+    ['mount', 'Дээд таваг (mount, холхивч)', 'Эргэхэд чимээ, резин хагарал'],
+    ['boot', 'Амортизаторын бүрхүүл, буфер', 'Урагдсан, дутуу'],
+    ['balljoint', 'Шаариг ба тоосны бүрхүүл', 'Сулрал, бүрхүүл урагдсан'],
+    ['arm', 'Завин гар ба резин', 'Хагарал, сулрал'],
+    ['stablink', 'Босоо тэнцүүлэгч (stabilizer link)', 'Тог тог чимээ, сулрал'],
+    ['stabbush', 'Хэвтээ тэнцүүлэгч ба резин', 'Элэгдэл, чимээ'],
+    ['hub', 'Дугуйн холхивч', 'Хангир чимээ, сулрал'],
+    ['cvboot', 'Хөтлөх голын бүрхүүл (ШРУС)', 'Урагдсан, тос цацсан'],
+    ['brake', 'Наклад ба диск', 'Элэгдэл, дискний хусалт'],
+    ['tire', 'Дугуй', 'Хээ, жигд бус элэгдэл, гэмтэл'],
+  ]},
+  { id: 'steer', icon: 'fa-dharmachakra', title: 'Жолооны систем', items: [
+    ['tierod', 'Жолооны холбоос, наконечник ба бүрхүүл'],
+    ['rack', 'Жолооны механизм (рейк) — гоожилт, сулрал'],
+    ['align', 'Тэнхлэгийн тохиргоо (хазайлт, жигд бус элэгдэл)'],
+  ]},
+  { id: 'under', icon: 'fa-car-side', title: 'Ёроол ба бусад', items: [
+    ['brakeline', 'Тоормосны шугам, хоолой'],
+    ['exhaust', 'Яндан ба бэхэлгээ'],
+    ['bolts', 'Явах эд ангийн боолт, самар'],
+    ['diff', 'Дифференциал / раздатка тос (4WD)'],
+    ['engmount', 'Хөдөлгүүрийн дэр'],
+    ['leak', 'Шингэний гоожилт (тос, антифриз)'],
+  ]},
+  { id: 'fluid', icon: 'fa-oil-can', title: 'Тос, шингэн, шүүр', items: [
+    ['oil', 'Мотор тос (түвшин, өнгө)'],
+    ['brakefluid', 'Тоормосны шингэн'],
+    ['coolant', 'Хөргөлтийн шингэн (антифриз)'],
+    ['airfilter', 'Мотор агаар шүүгч'],
+    ['cabinfilter', 'Салоны агаар шүүгч'],
+    ['battery', 'Аккумлятор'],
+  ]},
+  { id: 'road', icon: 'fa-road', title: 'Замын туршилт', items: [
+    ['noise', 'Явахад тог тог / хангир чимээ'],
+    ['pull', 'Нэг тийш татах, хазайх'],
+    ['bounce', 'Савлалт, гулд дээр дуурайх'],
+    ['brakevib', 'Тоормослоход чичиргээ'],
+    ['steervib', 'Жолоо чичрэх, хүнд эргэх'],
+  ]},
+];
+const ITEM = {}; SECTIONS.forEach(s => s.items.forEach(([k, n, h]) => ITEM[k] = { key: k, name: n, hint: h || '', wheel: !!s.wheel, sec: s.id }));
+const ST = { ok: 'Хэвийн', warn: 'Анхаарах', bad: 'Солих', na: 'Хамаарахгүй' };
+const ST_ICON = { ok: '✓', warn: '!', bad: '✕', na: 'N/A', '': '' };
+const CYCLE = ['', 'ok', 'warn', 'bad', 'na'];
+const COMPLAINTS = ['Тог тог дуугарна', 'Хангир чимээ', 'Савлана', 'Нэг тийш татна', 'Тоормослоход чичирнэ', 'Жолоо чичирнэ', 'Тос гоожиж байна', 'Ердийн үзлэг', 'Тос солих', 'Амортизатор солих'];
+const WNAME = { FL: 'Урд зүүн', FR: 'Урд баруун', RL: 'Хойд зүүн', RR: 'Хойд баруун' };
+
+// ===== ТУСЛАХ =====
+function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function cleanCarNo(v) { const t = String(v || '').toUpperCase().replace(/[\s\-]/g, ''); const m = t.match(/^(\d{4})([А-ЯӨҮЁ]{2,3})$/); return m ? m[1] + ' ' + m[2] : String(v || '').toUpperCase().trim().replace(/\s+/g, ' '); }
+function normKey(v) { return String(v || '').toLowerCase().replace(/[\s\-\.]/g, ''); }
+function money(n) { return Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function todayStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function fmtTs(t) { const d = t && t.toDate ? t.toDate() : (t ? new Date(t) : null); if (!d) return ''; return d.toLocaleDateString('mn-MN') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function $(id) { return document.getElementById(id); }
+
+// ===== НЭВТРЭЛТ =====
+let me = null; // { email, name, role }
+let customers = [], inventory = [], carsDb = [], diagList = [], bookings = [], company = {};
+let unsubs = [];
+function savedUsers() { try { return JSON.parse(localStorage.getItem('diagUsers') || '[]'); } catch (e) { return []; } }
+function renderUserTiles() {
+  const u = savedUsers();
+  $('userTiles').innerHTML = u.map(x => `<button type="button" class="user-tile" onclick="pickUser('${esc(x.email)}')"><i class="fa-solid fa-user-gear"></i>${esc(x.name)}</button>`).join('');
+}
+function pickUser(email) {
+  $('lgEmail').value = email;
+  document.querySelectorAll('.user-tile').forEach(t => t.classList.toggle('on', t.getAttribute('onclick').includes("'" + email + "'")));
+  $('lgPass').value = ''; $('lgPass').focus();
+}
+renderUserTiles();
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('lgErr').textContent = ''; $('lgBtn').disabled = true;
+  try { await auth.signInWithEmailAndPassword($('lgEmail').value.trim().toLowerCase(), $('lgPass').value); }
+  catch (err) {
+    const m = { 'auth/invalid-credential': 'И-мэйл эсвэл нууц үг буруу.', 'auth/wrong-password': 'Нууц үг буруу.', 'auth/user-not-found': 'Бүртгэлгүй и-мэйл.', 'auth/too-many-requests': 'Олон удаа буруу оролдсон. Түр хүлээнэ үү.', 'auth/network-request-failed': 'Интернэт холболтоо шалгана уу.' };
+    $('lgErr').textContent = m[err.code] || ('Алдаа: ' + err.code);
+  }
+  $('lgBtn').disabled = false;
+});
+auth.onAuthStateChanged(async user => {
+  unsubs.forEach(u => u()); unsubs = [];
+  if (!user) { me = null; $('app').classList.add('hidden'); $('login').classList.remove('hidden'); renderUserTiles(); return; }
+  try {
+    const email = user.email.toLowerCase();
+    const p = await db.collection('users').doc(email).get();
+    const role = p.exists ? p.data().role : '';
+    if (!['engineer', 'admin', 'cashier'].includes(role)) { await auth.signOut(); $('lgErr').textContent = 'Энэ аккаунтад оношилгооны эрх олгогдоогүй байна. Менежерт хандана уу.'; return; }
+    me = { email, role, name: p.data().name || email.split('@')[0] };
+    const su = savedUsers().filter(x => x.email !== email); su.unshift({ email, name: me.name });
+    try { localStorage.setItem('diagUsers', JSON.stringify(su.slice(0, 8))); } catch (e) { }
+    $('lgPass').value = '';
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    $('whoName').textContent = me.name + (role === 'engineer' ? ' · Инженер' : role === 'admin' ? ' · Менежер' : ' · Кассчин');
+    startData(); goHome();
+    const hid = location.hash.slice(1); if (hid) { history.replaceState(null, '', location.pathname); openDiag(hid).catch(e => alert(e.message)); }
+  } catch (err) { $('lgErr').textContent = 'Эрх шалгахад алдаа: ' + err.message; await auth.signOut(); }
+});
+async function logout() { if (D && dirty) await saveNow(); D = null; await auth.signOut(); }
+
+// Ажилгүй 20 минут болбол автоматаар гарна (нэг iPad-ийг олуулаа хэрэглэдэг тул)
+let idleT = null;
+function bumpIdle() { clearTimeout(idleT); if (me) idleT = setTimeout(() => { logout(); }, 20 * 60 * 1000); }
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, bumpIdle, { passive: true }));
+function netState() { $('netSt').textContent = navigator.onLine ? '● Онлайн' : '● Офлайн — хадгалагдахгүй байж магадгүй'; $('netSt').style.color = navigator.onLine ? 'var(--ok)' : 'var(--warn)'; }
+addEventListener('online', netState); addEventListener('offline', netState);
+
+function startData() {
+  netState(); bumpIdle();
+  const L = (q, fn) => unsubs.push(q.onSnapshot(fn, err => console.warn(err)));
+  L(db.collection('diagnostics').orderBy('createdAt', 'desc').limit(150), s => { diagList = s.docs.map(d => ({ id: d.id, ...d.data() })); renderHome(); });
+  L(db.collection('bookings').where('date', '==', todayStr()), s => { bookings = s.docs.map(d => ({ id: d.id, ...d.data() })); renderHome(); });
+  L(db.collection('customers'), s => { customers = s.docs.map(d => ({ id: d.id, ...d.data() })); });
+  L(db.collection('inventory'), s => { inventory = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => (p.status || 'active') === 'active'); });
+  db.collection('carsDb').get().then(s => { carsDb = s.docs.map(d => d.data()); }).catch(() => { });
+  db.collection('settings').doc('receiptConfig').get().then(d => { company = d.exists ? d.data() : {}; }).catch(() => { });
+}
+
+// ===== НҮҮР =====
+function stBadge(s) { const t = { draft: 'Хийгдэж буй', done: 'Касс руу илгээсэн', sold: 'Худалдан авсан', declined: 'Татгалзсан' }; return `<span class="badge b-${s}">${t[s] || s}</span>`; }
+function worstCounts(d) { let bad = 0, warn = 0; Object.values(d.checks || {}).forEach(c => { const vals = typeof c.s === 'object' ? Object.values(c.s || {}) : [c.s]; if (vals.includes('bad')) bad++; else if (vals.includes('warn')) warn++; }); return { bad, warn }; }
+function diagRow(d) {
+  const c = worstCounts(d);
+  return `<div class="list-item" onclick="openDiag('${d.id}')">
+    <div class="main"><div class="plate">${esc(d.carNo || '—')} <small style="font-weight:600;color:var(--mut);font-size:14px">${esc(d.carModel || '')}</small></div>
+    <div class="sub">${esc(d.customerName || '')} ${d.phone ? '· ' + esc(d.phone) : ''} · ${esc(d.engineerName || '')} · ${fmtTs(d.createdAt)}</div></div>
+    <div style="text-align:right">${stBadge(d.status)}<div class="sub">${c.bad ? `<b style="color:var(--bad)">${c.bad} солих</b> ` : ''}${c.warn ? `<b style="color:var(--warn)">${c.warn} анхаарах</b>` : ''}${!c.bad && !c.warn ? '—' : ''}</div></div>
+  </div>`;
+}
+function renderHome() {
+  if ($('vHome').classList.contains('hidden')) return;
+  const mine = diagList.filter(d => d.status === 'draft' && (d.engineer === me.email || me.role !== 'engineer'));
+  $('myCount').textContent = mine.length ? '(' + mine.length + ')' : '';
+  $('myList').innerHTML = mine.length ? mine.map(diagRow).join('') : '<div class="empty">Хийгдэж буй оношилгоо алга</div>';
+  const bk = bookings.filter(b => b.status !== 'cancelled').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  $('bookList').innerHTML = bk.length ? bk.map(b => `<div class="list-item" onclick="fromBooking('${b.id}')">
+      <div style="font-weight:800;font-size:20px;color:var(--blue)">${esc(b.time || '')}</div>
+      <div class="main"><div style="font-weight:700">${esc(b.name || '')} · ${esc(b.car || '')}</div><div class="sub">${esc(b.service || '')}</div></div>
+      <i class="fa-solid fa-stethoscope" style="color:var(--mut)"></i></div>`).join('') : '<div class="empty">Өнөөдөр захиалга алга</div>';
+  const q = normKey($('homeSearch').value);
+  let rec = diagList;
+  if (q) rec = rec.filter(d => normKey(d.carNo).includes(q) || normKey(d.phone).includes(q) || normKey(d.customerName).includes(q));
+  $('recentTitle').textContent = q ? 'Хайлтын үр дүн' : 'Сүүлийн оношилгоонууд';
+  $('recentList').innerHTML = rec.slice(0, 30).map(diagRow).join('') || '<div class="empty">Олдсонгүй</div>';
+}
+function fromBooking(id) {
+  const b = bookings.find(x => x.id === id); if (!b) return;
+  const carNo = cleanCarNo(b.car || ''), c = customers.find(x => normKey(x.phone) === normKey(b.phone) && b.phone) || customers.find(x => carNo && normKey(x.carNo) === normKey(carNo));
+  newDiag({ carNo: /^\d{4} [А-ЯӨҮЁ]{2,3}$/.test(carNo) ? carNo : (c ? cleanCarNo(c.carNo) : ''), carModel: c && c.carModel ? c.carModel : (/^\d{4} /.test(carNo) ? '' : (b.car || '')), customerName: b.name || '', phone: b.phone || '', customerId: c ? c.id : null, complaint: b.service || '', bookingId: b.id });
+}
+function goHome() {
+  if (D && dirty) saveNow();
+  D = null; $('vDiag').classList.add('hidden'); $('vHome').classList.remove('hidden'); $('topTitle').textContent = 'Оношилгоо'; renderHome(); scrollTo(0, 0);
+}
+
+// ===== ОНОШИЛГОО =====
+let D = null, dRef = null, curStep = 0, dirty = false, saveT = null, photos = [], photoUnsub = null, readOnly = false;
+const STEPS = [['Машин', 'Үйлчлүүлэгч, КМ, гомдол'], ['Үзлэг', 'Шалгах жагсаалт'], ['Санал', 'Солих бараа, үнэ'], ['Дуусгах', 'Гарын үсэг, хэвлэх']];
+function blankDiag(pre) {
+  return { status: 'draft', carNo: '', carModel: '', year: '', km: '', vin: '', customerName: '', phone: '', customerId: null, complaint: '', tags: [],
+    checks: {}, measures: { tread: {}, pad: {}, press: {} }, recs: {}, extras: [], summary: '', signature: null, photoCount: 0, bookingId: null, ...(pre || {}) };
+}
+function newDiag(pre) {
+  D = blankDiag(pre); if (D.carNo) D.carNo = cleanCarNo(D.carNo);
+  dRef = null; readOnly = false; photos = []; if (photoUnsub) { photoUnsub(); photoUnsub = null; }
+  dirty = false; showDiag(0);
+}
+async function openDiag(id) {
+  const s = await db.collection('diagnostics').doc(id).get();
+  if (!s.exists) return alert('Олдсонгүй');
+  D = { ...blankDiag(), ...s.data() }; D.measures = { tread: {}, pad: {}, press: {}, ...(D.measures || {}) };
+  dRef = s.ref; dirty = false;
+  readOnly = !['draft', 'done'].includes(D.status);
+  watchPhotos();
+  showDiag(D.status === 'draft' ? 1 : 3);
+}
+function watchPhotos() {
+  if (photoUnsub) photoUnsub();
+  photoUnsub = dRef.collection('photos').onSnapshot(s => { photos = s.docs.map(d => ({ id: d.id, ...d.data() })); if (curStep === 1) renderStep(); if (curStep === 3) renderPhotoStrip(); }, e => console.warn(e));
+}
+function showDiag(step) {
+  $('vHome').classList.add('hidden'); $('vDiag').classList.remove('hidden');
+  go(step);
+}
+function go(n) {
+  if (n < 0) return goHome();
+  if (n > 0 && !D.carNo) { alert('Машины дугаарыг бичнэ үү.'); n = 0; }
+  if (n > 0 && !dRef && !readOnly) { D.carNo = cleanCarNo(D.carNo); createDoc().then(() => go(n)).catch(() => { }); return; }
+  curStep = Math.min(3, n);
+  $('topTitle').textContent = (D.carNo || 'Шинэ оношилгоо') + (readOnly ? ' (зөвхөн харах)' : '');
+  $('steps').innerHTML = STEPS.map((s, i) => `<button class="step ${i === curStep ? 'on' : ''}" onclick="go(${i})">${i + 1}. ${s[0]}<b>${s[1]}</b></button>`).join('');
+  $('btnNext').innerHTML = curStep === 3 ? '<i class="fa-solid fa-paper-plane"></i> Касс руу илгээх' : 'Дараах <i class="fa-solid fa-arrow-right"></i>';
+  $('btnNext').className = curStep === 3 ? 'btn green' : 'btn red';
+  $('btnNext').disabled = readOnly && curStep === 3;
+  renderStep(); scrollTo(0, 0);
+}
+async function nextStep() {
+  if (curStep === 0) {
+    D.carNo = cleanCarNo($('fCar').value);
+    if (!D.carNo) return alert('Машины дугаарыг бичнэ үү.');
+    if (!(Number(D.km) > 0)) { if (!confirm('КМ бичээгүй байна. Үргэлжлүүлэх үү?')) return; }
+    if (!dRef && !readOnly) await createDoc();
+  }
+  if (curStep === 3) return finish();
+  go(curStep + 1);
+}
+async function createDoc() {
+  const ref = db.collection('diagnostics').doc();
+  const data = { ...D, engineer: me.email, engineerName: me.name, createdAt: TS(), updatedAt: TS(), updatedBy: me.email, dateStr: todayStr() };
+  try { await ref.set(data); dRef = ref; dirty = false; watchPhotos(); setSave('Хадгалсан ✓'); }
+  catch (e) { alert('Хадгалж чадсангүй: ' + e.message); throw e; }
+}
+const EDIT_FIELDS = ['bookingId', 'signedAt', 'carNo', 'carModel', 'year', 'km', 'vin', 'customerName', 'phone', 'customerId', 'complaint', 'tags', 'checks', 'measures', 'recs', 'extras', 'summary', 'signature', 'photoCount'];
+function touch() { if (readOnly) return; dirty = true; setSave('Хадгалж байна…'); clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
+async function saveNow() {
+  clearTimeout(saveT);
+  if (!dRef || readOnly || !dirty) return;
+  const up = { updatedAt: TS(), updatedBy: me.email };
+  EDIT_FIELDS.forEach(k => up[k] = D[k] === undefined ? null : D[k]);
+  dirty = false;
+  try { await dRef.update(up); setSave('Хадгалсан ✓ ' + new Date().toLocaleTimeString('mn-MN').slice(0, 5)); }
+  catch (e) { dirty = true; setSave('⚠ Хадгалагдсангүй'); console.warn(e); if (e.code === 'permission-denied') { readOnly = true; alert('Энэ оношилгоог касс аль хэдийн хүлээн авсан тул засах боломжгүй.'); } }
+}
+function setSave(t) { $('saveSt').textContent = t; }
+function renderStep() { [renderCar, renderChecks, renderRecs, renderFinish][curStep](); }
+
+// ---- 1. Машин ----
+function renderCar() {
+  const models = [...new Set([...carsDb.map(c => c.name), ...customers.map(c => c.carModel)].filter(Boolean))].sort();
+  $('stepBody').innerHTML = `
+  <div class="card"><h2><i class="fa-solid fa-car"></i> Машин ба үйлчлүүлэгч</h2>
+    <div class="grid g3">
+      <div><label>Машины дугаар *</label><input id="fCar" value="${esc(D.carNo)}" placeholder="1234 УБА" autocapitalize="characters" oninput="D.carNo=this.value;carLookup()" onblur="if(cleanCarNo(this.value)!==this.value){D.carNo=cleanCarNo(this.value);this.value=D.carNo;}touch()" ${readOnly ? 'disabled' : ''}></div>
+      <div><label>Утас</label><input id="fPhone" inputmode="tel" value="${esc(D.phone)}" oninput="D.phone=this.value.replace(/\\s/g,'');touch();carLookup()" ${readOnly ? 'disabled' : ''}></div>
+      <div><label>Үйлчлүүлэгчийн нэр</label><input id="fName" value="${esc(D.customerName)}" oninput="D.customerName=this.value;touch()" ${readOnly ? 'disabled' : ''}></div>
+      <div><label>Машины загвар</label><input id="fModel" list="modelList" value="${esc(D.carModel)}" placeholder="Harrier MHU38" oninput="D.carModel=this.value;touch()" ${readOnly ? 'disabled' : ''}><datalist id="modelList">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>
+      <div><label>Үйлдвэрлэсэн он</label><input inputmode="numeric" value="${esc(D.year)}" oninput="D.year=this.value;touch()" ${readOnly ? 'disabled' : ''}></div>
+      <div><label>Одоогийн КМ</label><input inputmode="numeric" value="${esc(D.km)}" oninput="D.km=this.value.replace(/\\D/g,'');touch()" ${readOnly ? 'disabled' : ''}></div>
+    </div>
+    <div style="margin-top:14px"><label>Арлын дугаар (VIN / frame) — заавал биш</label><input value="${esc(D.vin)}" autocapitalize="characters" oninput="D.vin=this.value.toUpperCase();touch()" ${readOnly ? 'disabled' : ''}></div>
+    <div id="custSugg" class="sugg"></div>
+  </div>
+  <div class="card"><h2><i class="fa-solid fa-comment-dots"></i> Үйлчлүүлэгчийн гомдол</h2>
+    <div class="chips" style="margin-bottom:12px">${COMPLAINTS.map(t => `<button class="chip ${D.tags.includes(t) ? 'on' : ''}" onclick="toggleTag(this,'${t}')" ${readOnly ? 'disabled' : ''}>${t}</button>`).join('')}</div>
+    <textarea placeholder="Нэмэлт тайлбар: хэзээнээс, ямар үед илэрдэг…" oninput="D.complaint=this.value;touch()" ${readOnly ? 'disabled' : ''}>${esc(D.complaint)}</textarea>
+  </div>
+  <div class="card"><h2><i class="fa-solid fa-clock-rotate-left"></i> Энэ машины өмнөх оношилгоо</h2><div id="carHist"><div class="empty">Дугаар бичихэд гарч ирнэ</div></div></div>`;
+  carLookup();
+}
+function toggleTag(b, t) { const i = D.tags.indexOf(t); if (i >= 0) D.tags.splice(i, 1); else D.tags.push(t); b.classList.toggle('on'); touch(); }
+function carLookup() {
+  const car = normKey($('fCar') ? $('fCar').value : D.carNo), ph = normKey(D.phone);
+  const box = $('custSugg');
+  if (box && !readOnly) {
+    const found = (car.length >= 4 || ph.length >= 6) ? customers.filter(c => (car.length >= 4 && normKey(c.carNo).includes(car)) || (ph.length >= 6 && normKey(c.phone).includes(ph))).slice(0, 5) : [];
+    box.innerHTML = found.filter(c => c.id !== D.customerId).map(c => `<div onclick="pickCust('${c.id}')"><b>${esc(c.carNo || '—')}</b> · ${esc(c.name || '')} · ${esc(c.phone || '')} ${c.carModel ? '· ' + esc(c.carModel) : ''} <span style="color:var(--blue);float:right">Сонгох ›</span></div>`).join('');
+  }
+  const h = $('carHist'); if (!h) return;
+  const prev = diagList.filter(d => d.carNo && car.length >= 4 && normKey(d.carNo) === car && (!dRef || d.id !== dRef.id));
+  h.innerHTML = prev.length ? prev.map(d => {
+    const bad = Object.entries(d.checks || {}).filter(([k, c]) => (typeof c.s === 'object' ? Object.values(c.s || {}) : [c.s]).some(v => v === 'bad' || v === 'warn')).map(([k]) => ITEM[k] ? ITEM[k].name : k);
+    return `<div class="hist" onclick="openDiag('${d.id}')"><b>${fmtTs(d.createdAt)}</b> · ${d.km ? money(d.km) + ' км · ' : ''}${esc(d.engineerName || '')} ${stBadge(d.status)}<br>${bad.length ? 'Илэрсэн: ' + esc(bad.join(', ')) : 'Асуудалгүй'}</div>`;
+  }).join('') : '<div class="empty">Өмнө оношилгоо хийгдээгүй</div>';
+}
+function pickCust(id) {
+  const c = customers.find(x => x.id === id); if (!c) return;
+  D.customerId = c.id; D.customerName = c.name || ''; D.phone = c.phone || ''; D.carNo = cleanCarNo(c.carNo || D.carNo); if (c.carModel) D.carModel = c.carModel;
+  touch(); renderCar();
+}
+
+// ---- 2. Үзлэг ----
+function chk(k) { if (!D.checks[k]) D.checks[k] = ITEM[k].wheel ? { s: {}, note: '' } : { s: '', note: '' }; return D.checks[k]; }
+function cellHtml(k, w) { const v = (D.checks[k] && D.checks[k].s && D.checks[k].s[w]) || ''; return `<button class="cell ${v}" onclick="tapCell('${k}','${w}',this)" ${readOnly ? 'disabled' : ''}>${ST_ICON[v]}</button>`; }
+function tapCell(k, w, b) {
+  const c = chk(k); const v = c.s[w] || ''; const nv = CYCLE[(CYCLE.indexOf(v) + 1) % CYCLE.length];
+  if (nv) c.s[w] = nv; else delete c.s[w];
+  b.className = 'cell ' + nv; b.textContent = ST_ICON[nv]; touch(); updateSecProgress();
+}
+function allOk(k) { const c = chk(k); WHEELS.forEach(([w]) => { if (!c.s[w]) c.s[w] = 'ok'; }); touch(); renderChecks(); }
+function setSingle(k, v) { const c = chk(k); c.s = c.s === v ? '' : v; touch(); document.querySelectorAll(`[data-seg="${k}"] button`).forEach(b => b.classList.toggle('on', b.dataset.v === c.s)); updateSecProgress(); }
+function secAllOk(id) {
+  const s = SECTIONS.find(x => x.id === id);
+  s.items.forEach(([k]) => { const c = chk(k); if (s.wheel) WHEELS.forEach(([w]) => { if (!c.s[w]) c.s[w] = 'ok'; }); else if (!c.s) c.s = 'ok'; });
+  touch(); renderChecks();
+}
+function toolsHtml(k) {
+  const c = D.checks[k] || {}; const np = photos.filter(p => p.item === k).length;
+  return `<div class="tools"><button class="tbtn ${c.note ? 'has' : ''}" onclick="toggleNote('${k}')" title="Тэмдэглэл"><i class="fa-regular fa-note-sticky"></i></button>
+    <button class="tbtn ${np ? 'has' : ''}" onclick="takePhoto('${k}')" title="Зураг" ${readOnly ? 'disabled' : ''}><i class="fa-solid fa-camera"></i>${np ? `<span class="n">${np}</span>` : ''}</button></div>`;
+}
+function noteRow(k, span) {
+  const c = D.checks[k] || {}; const ph = photos.filter(p => p.item === k);
+  const open = c.note || ph.length || openNotes.has(k);
+  return `<tr class="noterow ${open ? '' : 'hidden'}" id="nr_${k}"><td colspan="${span}"><textarea placeholder="${esc(ITEM[k].name)} — тэмдэглэл" oninput="chk('${k}').note=this.value;touch()" ${readOnly ? 'disabled' : ''}>${esc(c.note || '')}</textarea>
+    ${ph.length ? `<div class="thumbs">${ph.map(p => `<img src="${p.data}" onclick="viewPhoto('${p.id}')">`).join('')}</div>` : ''}</td></tr>`;
+}
+const openNotes = new Set();
+function toggleNote(k) { const r = $('nr_' + k); if (!r) return; r.classList.toggle('hidden'); if (r.classList.contains('hidden')) openNotes.delete(k); else { openNotes.add(k); const t = r.querySelector('textarea'); if (t && !readOnly) t.focus(); } }
+function secProgress(s) {
+  let done = 0, total = 0;
+  s.items.forEach(([k]) => { const c = D.checks[k]; if (s.wheel) { total += 4; done += c ? Object.keys(c.s || {}).length : 0; } else { total++; if (c && c.s) done++; } });
+  return [done, total];
+}
+function updateSecProgress() { SECTIONS.forEach(s => { const el = $('prog_' + s.id); if (el) { const [d, t] = secProgress(s); el.textContent = d + '/' + t; el.style.color = d === t ? 'var(--ok)' : 'var(--mut)'; } }); }
+function renderChecks() {
+  const legend = `<div class="legend"><span>Дарах бүрт солигдоно:</span><span><i class="dot" style="background:var(--ok)"></i>✓ Хэвийн</span><span><i class="dot" style="background:var(--warn)"></i>! Анхаарах</span><span><i class="dot" style="background:var(--bad)"></i>✕ Солих</span><span><i class="dot" style="background:var(--na)"></i>N/A Хамаарахгүй</span></div>`;
+  let html = '';
+  SECTIONS.forEach(s => {
+    const [d, t] = secProgress(s);
+    html += `<div class="card"><div class="sechead"><h2><i class="fa-solid ${s.icon}"></i> ${s.title} <small id="prog_${s.id}" style="color:${d === t ? 'var(--ok)' : 'var(--mut)'}">${d}/${t}</small></h2>
+      ${readOnly ? '' : `<button class="btn sm ghost" onclick="secAllOk('${s.id}')"><i class="fa-solid fa-check-double"></i> Үлдсэнийг хэвийн</button>`}</div>`;
+    if (s.wheel) {
+      html += legend + `<table class="ctab"><thead><tr><th>Эд анги</th>${WHEELS.map(w => `<th>${w[1]}<br>${w[2]}</th>`).join('')}<th></th></tr></thead><tbody>`;
+      s.items.forEach(([k, n, h]) => {
+        html += `<tr><td><div class="iname">${n}</div><div class="ihint">${h || ''}</div>${readOnly ? '' : `<button class="btn sm ghost" style="min-height:30px;padding:2px 8px;font-size:12px;margin-top:4px" onclick="allOk('${k}')">✓ бүгд хэвийн</button>`}</td>${WHEELS.map(([w]) => `<td>${cellHtml(k, w)}</td>`).join('')}<td>${toolsHtml(k)}</td></tr>` + noteRow(k, 6);
+      });
+      html += `<tr><td><div class="iname">Хээний гүн (мм)</div><div class="ihint">Доод хэмжээ 1.6 мм</div></td>${WHEELS.map(([w]) => `<td class="meas"><input inputmode="decimal" value="${esc(D.measures.tread[w] || '')}" oninput="D.measures.tread['${w}']=this.value;touch()" ${readOnly ? 'disabled' : ''}></td>`).join('')}<td></td></tr>`;
+      html += `<tr><td><div class="iname">Накладын зузаан (мм)</div><div class="ihint">3 мм-ээс бага бол солих</div></td>${WHEELS.map(([w]) => `<td class="meas"><input inputmode="decimal" value="${esc(D.measures.pad[w] || '')}" oninput="D.measures.pad['${w}']=this.value;touch()" ${readOnly ? 'disabled' : ''}></td>`).join('')}<td></td></tr>`;
+      html += `<tr><td><div class="iname">Дугуйн даралт (bar / psi)</div></td>${WHEELS.map(([w]) => `<td class="meas"><input inputmode="decimal" value="${esc(D.measures.press[w] || '')}" oninput="D.measures.press['${w}']=this.value;touch()" ${readOnly ? 'disabled' : ''}></td>`).join('')}<td></td></tr>`;
+      html += `</tbody></table>`;
+    } else {
+      html += `<table class="ctab"><tbody>`;
+      s.items.forEach(([k, n]) => {
+        const v = (D.checks[k] && D.checks[k].s) || '';
+        html += `<tr><td><div class="iname">${n}</div></td><td style="width:60%"><div class="seg" data-seg="${k}">${['ok', 'warn', 'bad', 'na'].map(x => `<button class="${x} ${v === x ? 'on' : ''}" data-v="${x}" onclick="setSingle('${k}','${x}')" ${readOnly ? 'disabled' : ''}>${ST[x]}</button>`).join('')}</div></td><td>${toolsHtml(k)}</td></tr>` + noteRow(k, 3);
+      });
+      html += `</tbody></table>`;
+    }
+    html += `</div>`;
+  });
+  html += `<p style="color:var(--mut);font-size:13px;text-align:center">Жагсаалт: Toyota-гийн үйлчилгээний хуваарийн явах эд ангийн үзлэг (шаариг ба бүрхүүл, хөтлөх голын бүрхүүл, жолооны холбоос ба механизм, тоормосны шугам, наклад/диск, яндан, явах эд ангийн боолт, дифференциалын тос, дугуй) + амортизатор/пүршний шалгалт.</p>`;
+  $('stepBody').innerHTML = html;
+}
+
+// ---- Зураг ----
+let photoItem = null;
+function takePhoto(k) { if (!dRef) return alert('Эхлээд 1-р алхмыг дуусгана уу.'); photoItem = k; $('camInput').value = ''; $('camInput').click(); }
+async function onPhoto(inp) {
+  const f = inp.files && inp.files[0]; if (!f || !photoItem) return;
+  setSave('Зураг хадгалж байна…');
+  try {
+    const data = await compress(f);
+    await dRef.collection('photos').add({ item: photoItem, data, by: me.email, at: TS() });
+    D.photoCount = (photos.length || 0) + 1; touch();
+    openNotes.add(photoItem); setSave('Зураг хадгалсан ✓');
+  } catch (e) { alert('Зураг хадгалж чадсангүй: ' + e.message); setSave(''); }
+}
+function compress(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      let max = 1280, q = 0.72, out;
+      for (let i = 0; i < 6; i++) {
+        const sc = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q);
+        if (out.length < 700000) break;
+        max = Math.round(max * 0.8); q = Math.max(0.5, q - 0.06);
+      }
+      URL.revokeObjectURL(url); res(out);
+    };
+    img.onerror = () => rej(new Error('Зураг уншиж чадсангүй'));
+    img.src = url;
+  });
+}
+function viewPhoto(id) {
+  const p = photos.find(x => x.id === id); if (!p) return;
+  const canDel = !readOnly && (p.by === me.email || me.role === 'admin');
+  openModal(`<img class="full" src="${p.data}"><div style="display:flex;justify-content:space-between;margin-top:12px;align-items:center"><span style="color:var(--mut)">${esc(ITEM[p.item] ? ITEM[p.item].name : '')}</span><div style="display:flex;gap:8px">${canDel ? `<button class="btn sm" style="color:#fca5a5" onclick="delPhoto('${id}')"><i class="fa-solid fa-trash"></i> Устгах</button>` : ''}<button class="btn sm" onclick="closeModal()">Хаах</button></div></div>`);
+}
+async function delPhoto(id) { if (!confirm('Зургийг устгах уу?')) return; try { await dRef.collection('photos').doc(id).delete(); D.photoCount = Math.max(0, photos.length - 1); touch(); closeModal(); } catch (e) { alert(e.message); } }
+function openModal(h) { $('modalBox').innerHTML = h; $('modal').classList.remove('hidden'); }
+function closeModal() { $('modal').classList.add('hidden'); }
+
+// ---- 3. Санал ----
+function findings() {
+  const out = [];
+  Object.entries(D.checks).forEach(([k, c]) => {
+    if (!ITEM[k]) return;
+    if (ITEM[k].wheel) {
+      const bad = WHEELS.map(w => w[0]).filter(w => c.s && c.s[w] === 'bad'), warn = WHEELS.map(w => w[0]).filter(w => c.s && c.s[w] === 'warn');
+      if (bad.length) out.push({ key: k, level: 'now', wheels: bad });
+      if (warn.length) out.push({ key: k + '~w', item: k, level: 'soon', wheels: warn });
+    } else if (c.s === 'bad' || c.s === 'warn') out.push({ key: k, level: c.s === 'bad' ? 'now' : 'soon', wheels: [] });
+  });
+  return out.map(f => ({ ...f, item: f.item || f.key }));
+}
+function recOf(key) { if (!D.recs[key]) D.recs[key] = { products: [], skip: false }; return D.recs[key]; }
+function recTitle(f) { return ITEM[f.item].name + (f.wheels.length ? ' — ' + f.wheels.map(w => WNAME[w]).join(', ') : ''); }
+function prodLines(list, path) {
+  return list.map((p, i) => `<div class="prodline"><span class="pn">${esc(p.name)}<br><small style="color:var(--mut)">${money(p.price)}₮ ${p.stock !== undefined ? '· үлдэгдэл ' + p.stock : ''}</small></span>
+    <div class="qty">${readOnly ? '' : `<button onclick="pQty('${path}',${i},-1)">−</button>`}<span>${p.qty}</span>${readOnly ? '' : `<button onclick="pQty('${path}',${i},1)">+</button>`}</div>
+    <b style="min-width:90px;text-align:right">${money(p.price * p.qty)}₮</b></div>`).join('');
+}
+function pathList(path) { if (path.startsWith('x:')) return D.extras[+path.slice(2)].products; return recOf(path).products; }
+function pQty(path, i, d) { const l = pathList(path); l[i].qty = Math.max(0, l[i].qty + d); if (!l[i].qty) l.splice(i, 1); touch(); renderRecs(); }
+function recsTotal() {
+  let t = 0;
+  findings().forEach(f => { const r = D.recs[f.key]; if (r && !r.skip) r.products.forEach(p => t += p.price * p.qty); });
+  D.extras.forEach(x => x.products.forEach(p => t += p.price * p.qty));
+  return t;
+}
+function renderRecs() {
+  const fs = findings();
+  let html = `<div class="card"><h2><i class="fa-solid fa-list-check"></i> Илэрсэн асуудал ба санал <small>Бараа холбовол касс шууд сагсанд хийнэ</small></h2>`;
+  if (!fs.length) html += '<div class="empty">Солих / анхаарах зүйл илрээгүй. Үзлэгийн хэсэгт ✕ эсвэл ! тэмдэглэсэн зүйл энд гарна.</div>';
+  ['now', 'soon'].forEach(lv => {
+    const g = fs.filter(f => f.level === lv); if (!g.length) return;
+    html += `<h3 style="margin:16px 0 8px;color:${lv === 'now' ? 'var(--bad)' : 'var(--warn)'}">${lv === 'now' ? '✕ Яаралтай солих' : '! Удахгүй анхаарах'}</h3>`;
+    g.forEach(f => {
+      const r = recOf(f.key);
+      html += `<div class="rec ${lv}" style="${r.skip ? 'opacity:.5' : ''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+        <div><div class="rt">${esc(recTitle(f))}</div>${D.checks[f.item].note ? `<div class="ihint">${esc(D.checks[f.item].note)}</div>` : ''}</div>
+        ${readOnly ? '' : `<div style="display:flex;gap:8px"><button class="btn sm blue" onclick="pickProduct('${f.key}',${Math.max(1, f.wheels.length)})"><i class="fa-solid fa-box"></i> Бараа</button><button class="btn sm ghost" onclick="recOf('${f.key}').skip=!recOf('${f.key}').skip;touch();renderRecs()">${r.skip ? 'Буцаах' : 'Тооцохгүй'}</button></div>`}</div>
+        ${prodLines(r.products, f.key)}</div>`;
+    });
+  });
+  html += `<h3 style="margin:18px 0 8px;color:var(--blue)">+ Нэмэлт үйлчилгээ / бараа</h3>`;
+  D.extras.forEach((x, i) => {
+    html += `<div class="rec extra"><div style="display:flex;gap:8px;align-items:center"><input value="${esc(x.title)}" placeholder="Жишээ: Тэнхлэг тохиргоо, тос солих" oninput="D.extras[${i}].title=this.value;touch()" ${readOnly ? 'disabled' : ''}>
+      ${readOnly ? '' : `<button class="btn sm blue" onclick="pickProduct('x:${i}',1)"><i class="fa-solid fa-box"></i></button><button class="btn sm ghost" onclick="D.extras.splice(${i},1);touch();renderRecs()"><i class="fa-solid fa-trash"></i></button>`}</div>${prodLines(x.products, 'x:' + i)}</div>`;
+  });
+  if (!readOnly) html += `<button class="btn sm" onclick="D.extras.push({title:'',products:[]});touch();renderRecs()"><i class="fa-solid fa-plus"></i> Нэмэх</button>`;
+  html += `<div class="total"><span>Урьдчилсан дүн</span><span>${money(recsTotal())}₮</span></div><div class="ihint" style="text-align:right">Эцсийн үнийг касс тооцно (хөнгөлөлт гэх мэт).</div></div>
+  <div class="card"><h2><i class="fa-solid fa-pen"></i> Инженерийн дүгнэлт</h2><textarea style="min-height:110px" placeholder="Үйлчлүүлэгчид тайлбарлах дүгнэлт, зөвлөмж…" oninput="D.summary=this.value;touch()" ${readOnly ? 'disabled' : ''}>${esc(D.summary)}</textarea></div>`;
+  $('stepBody').innerHTML = html;
+}
+let pickPath = null, pickQty = 1;
+function pickProduct(path, qty) {
+  pickPath = path; pickQty = qty;
+  let q = '';
+  if (!path.startsWith('x:')) q = (D.carModel || '').split(/[\s(]/)[0];
+  openModal(`<h2 style="margin-top:0">Бараа сонгох</h2><input id="pq" placeholder="Нэр, код, машин (жишээ: Harrier FRT)" value="${esc(q)}" oninput="renderPick()"><div id="pres" style="margin-top:10px"></div><div style="text-align:right;margin-top:12px"><button class="btn sm" onclick="closeModal()">Хаах</button></div>`);
+  renderPick(); setTimeout(() => $('pq').focus(), 50);
+}
+function renderPick() {
+  const words = normKey($('pq').value) ? $('pq').value.toLowerCase().split(/\s+/).filter(Boolean) : [];
+  let list = inventory;
+  if (words.length) list = list.filter(p => { const n = (p.name + ' ' + (p.category || '') + ' ' + (p.code || '')).toLowerCase(); return words.every(w => n.includes(w)); });
+  $('pres').innerHTML = list.slice(0, 40).map(p => `<div class="pitem" onclick="addProd('${p.id}')"><span>${esc(p.name)}<br><small>${esc(p.category || '')}</small></span><span style="text-align:right"><b>${money(p.price)}₮</b><br><small style="color:${p.stock > 0 ? 'var(--ok)' : 'var(--bad)'}">үлд: ${p.stock ?? '—'}</small></span></div>`).join('') || '<div class="empty">Олдсонгүй</div>';
+}
+function addProd(id) {
+  const p = inventory.find(x => x.id === id); if (!p) return;
+  const l = pathList(pickPath); const ex = l.find(x => x.id === id);
+  if (ex) ex.qty += pickQty; else l.push({ id: p.id, name: p.name, price: Number(p.price) || 0, qty: pickQty });
+  if (!pickPath.startsWith('x:')) recOf(pickPath).skip = false;
+  touch(); closeModal(); renderRecs();
+}
+
+// ---- 4. Дуусгах ----
+function wheelColor(w) {
+  let worst = '';
+  Object.entries(D.checks).forEach(([k, c]) => { if (ITEM[k] && ITEM[k].wheel && c.s) { const v = c.s[w]; if (v === 'bad') worst = 'bad'; else if (v === 'warn' && worst !== 'bad') worst = 'warn'; else if (v === 'ok' && !worst) worst = 'ok'; } });
+  return { bad: '#ef4444', warn: '#f59e0b', ok: '#10b981', '': '#334155' }[worst];
+}
+function carSvg() {
+  return `<svg viewBox="0 0 200 320" style="width:100%;max-width:260px;display:block;margin:0 auto">
+    <rect x="45" y="20" width="110" height="280" rx="40" fill="#1e293b" stroke="#475569" stroke-width="3"/>
+    <rect x="60" y="70" width="80" height="50" rx="10" fill="#0f172a"/><rect x="60" y="200" width="80" height="40" rx="10" fill="#0f172a"/>
+    <text x="100" y="14" fill="#94a3b8" font-size="11" text-anchor="middle">УРД</text>
+    ${[['FL', 22, 50], ['FR', 158, 50], ['RL', 22, 210], ['RR', 158, 210]].map(([w, x, y]) => `<rect x="${x}" y="${y}" width="22" height="60" rx="6" fill="${wheelColor(w)}"/>`).join('')}
+  </svg>`;
+}
+function counts() { const fs = findings(); return { bad: fs.filter(f => f.level === 'now').length, warn: fs.filter(f => f.level === 'soon').length }; }
+function renderFinish() {
+  const c = counts();
+  let unchecked = 0; SECTIONS.forEach(s => { const [d, t] = secProgress(s); unchecked += t - d; });
+  $('stepBody').innerHTML = `
+  <div class="card"><div class="sumgrid"><div>${carSvg()}</div><div>
+    <div class="counts"><div style="background:rgba(239,68,68,.15);color:var(--bad)">${c.bad}<small>Солих</small></div><div style="background:rgba(245,158,11,.15);color:var(--warn)">${c.warn}<small>Анхаарах</small></div><div style="background:rgba(56,189,248,.12);color:var(--blue);font-size:22px">${money(recsTotal())}₮<small>Урьдчилсан дүн</small></div></div>
+    ${unchecked ? `<div class="hist" style="border-color:var(--warn);background:rgba(245,158,11,.08)">⚠ ${unchecked} нүд шалгагдаагүй байна. <a style="color:var(--blue)" onclick="go(1)">Үзлэг рүү буцах</a></div>` : ''}
+    <div style="font-size:15px;line-height:1.6"><b>${esc(D.carNo)}</b> ${esc(D.carModel)} ${D.km ? '· ' + money(D.km) + ' км' : ''}<br>${esc(D.customerName)} ${esc(D.phone)}<br><span style="color:var(--mut)">Инженер: ${esc(D.engineerName || me.name)}</span></div>
+    ${D.summary ? `<div class="hist" style="margin-top:10px">${esc(D.summary)}</div>` : ''}
+    <div id="photoStrip" class="thumbs"></div>
+  </div></div></div>
+  <div class="card"><div class="sechead"><h2><i class="fa-solid fa-signature"></i> Үйлчлүүлэгчийн гарын үсэг <small>Оношилгооны үр дүнтэй танилцсан</small></h2>${readOnly ? '' : '<button class="btn sm ghost" onclick="clearSig()"><i class="fa-solid fa-eraser"></i> Арилгах</button>'}</div>
+    ${readOnly ? (D.signature ? `<img src="${D.signature}" style="width:100%;max-width:520px;background:#fff;border-radius:14px">` : '<div class="empty">Гарын үсэг зураагүй</div>') : '<canvas id="sigPad"></canvas>'}
+  </div>
+  <div class="grid g2">
+    <button class="btn" style="min-height:64px" onclick="printReport()"><i class="fa-solid fa-print"></i> Хэвлэх / PDF хадгалах</button>
+    ${D.status === 'done' && !readOnly ? `<button class="btn" style="min-height:64px" onclick="reopen()"><i class="fa-solid fa-rotate-left"></i> Дахин засах (касс руу илгээснийг буцаах)</button>` : dRef && D.status === 'draft' && (D.engineer === me.email || me.role === 'admin') ? `<button class="btn ghost" style="min-height:64px;color:#fca5a5" onclick="discard()"><i class="fa-solid fa-trash"></i> Устгах</button>` : '<span></span>'}
+  </div>`;
+  renderPhotoStrip();
+  if ($('sigPad')) initSig();
+}
+function renderPhotoStrip() { const el = $('photoStrip'); if (el) el.innerHTML = photos.map(p => `<img src="${p.data}" onclick="viewPhoto('${p.id}')">`).join(''); }
+function initSig() {
+  const cv = $('sigPad'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+  if (D.signature) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, r.width, r.height); im.src = D.signature; }
+  let drawing = false, last = null;
+  const pos = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  cv.onpointerdown = e => { if (readOnly) return; drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => { if (!drawing) return; const p = pos(e); ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke(); last = p; };
+  cv.onpointerup = cv.onpointercancel = () => { if (!drawing) return; drawing = false; D.signature = sigData(cv); D.signedAt = new Date().toISOString(); touch(); };
+}
+function sigData(cv) { const o = document.createElement('canvas'); o.width = 600; o.height = Math.round(600 * cv.height / cv.width); const x = o.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.drawImage(cv, 0, 0, o.width, o.height); return o.toDataURL('image/png'); }
+function clearSig() { D.signature = null; touch(); renderFinish(); }
+async function finish() {
+  if (readOnly) return;
+  const c = counts();
+  if (!D.signature && !confirm('Үйлчлүүлэгч гарын үсэг зураагүй байна. Тэгсэн ч касс руу илгээх үү?')) return;
+  D.status = 'done'; dirty = true;
+  const up = { status: 'done', doneAt: TS(), updatedAt: TS(), updatedBy: me.email };
+  EDIT_FIELDS.forEach(k => up[k] = D[k] === undefined ? null : D[k]);
+  try { await dRef.update(up); dirty = false; }
+  catch (e) { D.status = 'draft'; return alert('Илгээж чадсангүй: ' + e.message); }
+  alert(`Касс руу илгээлээ ✓\n${c.bad} солих, ${c.warn} анхаарах зүйлтэй. Касс «Оношилгоо» хэсгээс сагсанд хийнэ.`);
+  goHome();
+}
+async function reopen() { D.status = 'draft'; try { await dRef.update({ status: 'draft', updatedAt: TS(), updatedBy: me.email }); go(1); } catch (e) { alert(e.message); } }
+async function discard() {
+  if (!confirm('Энэ оношилгоог бүрмөсөн устгах уу?')) return;
+  try { for (const p of photos) await dRef.collection('photos').doc(p.id).delete(); await dRef.delete(); D = null; dirty = false; goHome(); } catch (e) { alert('Устгаж чадсангүй: ' + e.message); }
+}
+
+// ---- Хэвлэх ----
+function printReport() {
+  if (dirty) saveNow();
+  const cls = v => v ? 'pr-' + v : '';
+  const lbl = v => v ? ST[v] : '—';
+  let rows = '';
+  SECTIONS.forEach(s => {
+    if (s.wheel) {
+      rows += `<tr><th colspan="6" style="background:#eee">${s.title}</th></tr><tr><th>Эд анги</th>${WHEELS.map(w => `<th>${w[1]} ${w[2]}</th>`).join('')}<th>Тэмдэглэл</th></tr>`;
+      s.items.forEach(([k, n]) => { const c = D.checks[k] || { s: {} }; rows += `<tr><td>${n}</td>${WHEELS.map(([w]) => `<td class="${cls(c.s[w])}">${lbl(c.s[w])}</td>`).join('')}<td>${esc(c.note || '')}</td></tr>`; });
+      const m = D.measures;
+      [['Хээний гүн (мм)', 'tread'], ['Накладын зузаан (мм)', 'pad'], ['Дугуйн даралт', 'press']].forEach(([n, f]) => { if (Object.values(m[f] || {}).some(Boolean)) rows += `<tr><td>${n}</td>${WHEELS.map(([w]) => `<td>${esc(m[f][w] || '')}</td>`).join('')}<td></td></tr>`; });
+    } else {
+      rows += `<tr><th colspan="6" style="background:#eee">${s.title}</th></tr>`;
+      s.items.forEach(([k, n]) => { const c = D.checks[k] || {}; rows += `<tr><td colspan="2">${n}</td><td colspan="2" class="${cls(c.s)}">${lbl(c.s)}</td><td colspan="2">${esc(c.note || '')}</td></tr>`; });
+    }
+  });
+  let recRows = '';
+  findings().forEach(f => { const r = D.recs[f.key]; if (r && r.skip) return; const ps = (r && r.products) || []; recRows += `<tr class="${f.level === 'now' ? 'pr-bad' : 'pr-warn'}"><td>${f.level === 'now' ? 'Яаралтай' : 'Удахгүй'}</td><td>${esc(recTitle(f))}</td><td>${ps.map(p => esc(p.name) + ' ×' + p.qty).join('<br>') || '—'}</td><td style="text-align:right">${ps.length ? money(ps.reduce((a, p) => a + p.price * p.qty, 0)) + '₮' : ''}</td></tr>`; });
+  D.extras.forEach(x => { if (!x.title && !x.products.length) return; recRows += `<tr><td>Нэмэлт</td><td>${esc(x.title)}</td><td>${x.products.map(p => esc(p.name) + ' ×' + p.qty).join('<br>')}</td><td style="text-align:right">${money(x.products.reduce((a, p) => a + p.price * p.qty, 0))}₮</td></tr>`; });
+  const c = counts();
+  $('printArea').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px">
+      <div><img src="runs_logo_bw.png" style="height:34px" onerror="this.style.display='none'"><div style="font-size:10px">${esc(company.companyName || 'Эвримоторс ХХК')} · ${esc(company.phone || '')} · ${esc(company.address || '')}</div></div>
+      <div style="text-align:right"><div style="font-size:17px;font-weight:bold">АВТОМАШИНЫ ОНОШИЛГООНЫ ХУУДАС</div><div>${fmtTs(D.createdAt) || new Date().toLocaleString('mn-MN')}</div></div>
+    </div>
+    <table style="margin-bottom:8px"><tr><td><b>Машины №:</b> ${esc(D.carNo)}</td><td><b>Загвар:</b> ${esc(D.carModel)} ${esc(D.year)}</td><td><b>КМ:</b> ${D.km ? money(D.km) : ''}</td></tr>
+      <tr><td><b>Үйлчлүүлэгч:</b> ${esc(D.customerName)}</td><td><b>Утас:</b> ${esc(D.phone)}</td><td><b>VIN:</b> ${esc(D.vin)}</td></tr>
+      <tr><td colspan="3"><b>Гомдол:</b> ${esc([...(D.tags || []), D.complaint].filter(Boolean).join(', '))}</td></tr></table>
+    <table>${rows}</table>
+    <h3 style="margin:10px 0 4px">Дүгнэлт: ${c.bad} яаралтай солих, ${c.warn} анхаарах</h3>
+    ${recRows ? `<table><tr><th>Зэрэг</th><th>Асуудал</th><th>Санал болгох бараа</th><th>Дүн</th></tr>${recRows}<tr><td colspan="3" style="text-align:right"><b>Урьдчилсан дүн</b></td><td style="text-align:right"><b>${money(recsTotal())}₮</b></td></tr></table>` : ''}
+    ${D.summary ? `<p><b>Инженерийн зөвлөмж:</b> ${esc(D.summary)}</p>` : ''}
+    <div style="display:flex;justify-content:space-between;margin-top:18px;gap:30px">
+      <div style="flex:1">Оношилгоо хийсэн инженер: <b>${esc(D.engineerName || me.name)}</b><div style="border-bottom:1px solid #000;height:40px"></div></div>
+      <div style="flex:1">Үйлчлүүлэгч танилцсан:<div style="height:40px;border-bottom:1px solid #000">${D.signature ? `<img src="${D.signature}" style="height:40px">` : ''}</div></div>
+    </div>
+    <p style="font-size:9px;color:#555;margin-top:8px">Үнэ нь урьдчилсан бөгөөд эцсийн үнийг касс дээр тооцно. Шалгах жагсаалт нь Toyota-гийн үйлчилгээний хуваарийн явах эд ангийн үзлэг дээр суурилсан.</p>`;
+  setTimeout(() => window.print(), 300);
+}
+</script>
+</body>
+</html>

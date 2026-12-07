@@ -516,6 +516,7 @@
         <button class="sb-item" data-nav="orders" onclick="showPage('orders')"><i class="fa-solid fa-cart-flatbed"></i> Бараа захиалах <span class="sb-count" id="sbOrderCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="customers" onclick="showPage('customers')"><i class="fa-solid fa-users"></i> Харилцагч</button>
         <button class="sb-item" data-nav="bookings" onclick="showPage('bookings')"><i class="fa-solid fa-calendar-check"></i> Цаг захиалга <span class="sb-count" id="sbBookingCount" style="display:none;"></span></button>
+        <button class="sb-item" data-nav="diag" onclick="showPage('diag')"><i class="fa-solid fa-stethoscope"></i> Оношилгоо <span class="sb-count" id="sbDiagCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="credit" onclick="showPage('credit')"><i class="fa-solid fa-hand-holding-dollar"></i> Зээл & Төлөлт <span class="sb-count" id="sbCreditCount" style="display:none;"></span></button>
         <button class="sb-item" data-nav="reports" onclick="showPage('reports')"><i class="fa-solid fa-chart-line"></i> Тайлан</button>
         <button class="sb-item admin-only" style="display:none;" data-nav="web" onclick="showPage('web')"><i class="fa-solid fa-globe"></i> Вэб сайт <span class="sb-count" id="sbWebCount" style="display:none;"></span></button>
@@ -792,6 +793,7 @@
                     <div class="mg-group"><h3>Касс ба үйлчилгээ</h3><div class="mg-tiles">
                         <button class="mg-tile" onclick="openPaymentMethodManager()"><i class="fa-solid fa-credit-card"></i>Төлбөрийн хэлбэр</button>
                         <button class="mg-tile" onclick="editEngineers()"><i class="fa-solid fa-user-gear"></i>Инженерүүд</button>
+                        <button class="mg-tile" onclick="openEngineerAccounts()"><i class="fa-solid fa-id-badge"></i>Инженерийн аккаунт</button>
                         <button class="mg-tile" onclick="openBookingSettingsModal()"><i class="fa-solid fa-clock"></i>Цагийн хуваарь</button>
                         <button class="mg-tile" onclick="openOilCalcManagerModal()"><i class="fa-solid fa-calculator"></i>Тосны тооцоолуурын дата</button>
                         <button class="mg-tile" onclick="openReceiptSettingsModal()"><i class="fa-solid fa-gear"></i>Баримтын тохиргоо</button>
@@ -817,6 +819,7 @@
                         <i class="fa-solid fa-calculator"></i> Тосны тооцоолуур
                     </button>
                 </div>
+                <div id="cartDiagBanner"></div>
                 <div id="cartList" class="cart-list"></div>
                 <div class="cart-sum">
                     <div class="row"><span>Бараа</span><b><span id="cartTotalQtyCount">0</span> төрөл</b></div>
@@ -845,6 +848,27 @@
                     <table>
                         <thead><tr><th>Огноо / Цаг</th><th>Үйлчлүүлэгч</th><th>Үйлчилгээ</th><th>Үйлдэл</th></tr></thead>
                         <tbody id="bookingsList"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ОНОШИЛГОО (инженерүүд iPad дээр diag.html-ээр хийнэ) -->
+            <div class="card" data-page="diag">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-stethoscope" style="color:var(--accent-blue);"></i> Автомашины оношилгоо</h2>
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                        <select id="diagFilter" onchange="renderDiagnostics()" style="width:auto; padding:6px 10px;">
+                            <option value="done">Касс руу ирсэн</option><option value="draft">Инженер хийж буй</option><option value="sold">Худалдан авсан</option><option value="declined">Татгалзсан</option><option value="all">Бүгд</option>
+                        </select>
+                        <input type="text" id="diagSearch" placeholder="Дугаар / утас" oninput="renderDiagnostics()" style="width:150px; padding:6px 10px;">
+                        <a class="btn-sm" style="background:#0ea5e9; color:white; text-decoration:none;" href="diag.html" target="_blank"><i class="fa-solid fa-tablet-screen-button"></i> iPad хуудас</a>
+                    </div>
+                </div>
+                <p class="rc-help" style="margin:0 0 8px;">Инженер iPad дээр <b>booking.everymotors.mn/diag.html</b>-ээр нэвтэрч оношилгоо хийгээд «Касс руу илгээх» дарахад энд ирнэ. «Сагсанд хийх» дарвал санал болгосон бараанууд сагсанд орж, төлбөр төлөхөд үйлчлүүлэгчийн мэдээлэл автоматаар бөглөгдөнө.</p>
+                <div class="scroll-box" style="max-height:560px;">
+                    <table>
+                        <thead><tr><th>Огноо</th><th>Машин</th><th>Үйлчлүүлэгч</th><th>Инженер</th><th>Илэрсэн</th><th>Санал</th><th>Төлөв</th><th>Үйлдэл</th></tr></thead>
+                        <tbody id="diagList"></tbody>
                     </table>
                 </div>
             </div>
@@ -1240,6 +1264,27 @@
                 <div class="form-group"><label>Файл (PDF эсвэл утсаар авсан зураг)</label><input type="file" id="attFile" accept="application/pdf,image/*"></div>
                 <div id="attProgress" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;"></div>
                 <button class="btn-brand" id="attUploadBtn" style="width:100%; padding:11px;" onclick="uploadAttachment()"><i class="fa-solid fa-upload"></i> Хадгалах</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ИНЖЕНЕРИЙН АККАУНТ -->
+    <div class="modal-overlay" id="engAccModal" style="z-index:2200;">
+        <div class="modal" style="max-width:640px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-user-gear"></i> Инженерийн аккаунт (оношилгоо)</h2>
+                <button onclick="document.getElementById('engAccModal').style.display='none'" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <p class="rc-help" style="margin-top:0;">Инженер бүр өөрийн аккаунтаар <b>diag.html</b>-д нэвтэрнэ. Инженерийн эрх зөвхөн оношилгоо — касс, борлуулалт, өртөг харагдахгүй.</p>
+            <div id="engAccList" class="mini-list" style="margin-bottom:12px;"></div>
+            <div style="background:var(--input-bg); padding:12px; border-radius:12px;">
+                <div class="flex-grid">
+                    <div class="form-group"><label>Инженерийн нэр</label><input type="text" id="engAccName" list="engAccNames" placeholder="Хэнмэдэх"><datalist id="engAccNames"></datalist></div>
+                    <div class="form-group"><label>И-мэйл (нэвтрэх нэр)</label><input type="email" id="engAccEmail" placeholder="henmedekh@everymotors.mn" autocapitalize="off"></div>
+                    <div class="form-group"><label>Анхны нууц үг (6+ тэмдэгт)</label><input type="text" id="engAccPass" placeholder="••••••"></div>
+                </div>
+                <button class="btn-brand" id="engAccBtn" style="width:100%; padding:11px;" onclick="createEngineerAccount()"><i class="fa-solid fa-user-plus"></i> Аккаунт үүсгэх</button>
+                <div id="engAccMsg" style="font-size:0.82rem; margin-top:8px;"></div>
             </div>
         </div>
     </div>
@@ -2192,6 +2237,7 @@
         let currentUserRole = null;
         let inventory = [], customers = [], salesData = [], categories = [], paymentMethods = [], packingLists = [], cart = [], receiptConfig = {};
         let carsDb = [];
+        let diagnosticsList = [], diagnosticsLoaded = false, pendingDiag = null;
         let documentsList = [];
         let bookingsList = [];
         let currentUserEmail = null;
@@ -2242,6 +2288,7 @@
             try {
                 const email = (user.email || '').toLowerCase();
                 const profile = await db.collection('users').doc(email).get();
+                if (profile.exists && profile.data().role === 'engineer') { location.href = 'diag.html'; return; }
                 if (!profile.exists || !['admin', 'cashier'].includes(profile.data().role)) {
                     await auth.signOut();
                     document.getElementById('loginError').textContent = 'Энэ хэрэглэгчид системийн эрх олгогдоогүй байна. Менежерт хандана уу.';
@@ -2296,6 +2343,7 @@
             unsubscribers.forEach(u => u()); unsubscribers = [];
             currentUserRole = null; currentUserEmail = null;
             cart = []; renderCart();
+            diagnosticsList = []; diagnosticsLoaded = false; pendingDiag = null; renderCartDiagBanner();
             document.getElementById('mainSystemContainer').style.display = 'none';
             document.body.classList.remove('logged-in');
             document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'none');
@@ -2761,6 +2809,13 @@
                 renderPaymentMethodsSelect(); renderPaymentMethodManageList();
             });
 
+            L(db.collection("diagnostics").orderBy("createdAt", "desc").limit(300), snapshot => {
+                const prevDone = new Set(diagnosticsList.filter(d => d.status === 'done').map(d => d.id));
+                const first = !diagnosticsLoaded; diagnosticsLoaded = true;
+                diagnosticsList = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                if (!first) diagnosticsList.filter(d => d.status === 'done' && !prevDone.has(d.id)).forEach(d => { showToastMsg(`🩺 Оношилгоо ирлээ: <b>${esc(d.carNo || '')}</b> (${esc(d.engineerName || '')}) — «Оношилгоо» цэс`); });
+                renderDiagnostics(); updateNavCounts();
+            });
             L(db.collection("packingLists"), snapshot => {
                 packingLists = [];
                 snapshot.forEach(doc => packingLists.push({ id: doc.id, ...doc.data() }));
@@ -4216,6 +4271,7 @@
             wn.style.display = wItems.length ? 'block' : 'none';
             wn.innerHTML = wItems.length ? `🛡️ Баталгаатай бараа байна (${wItems.map(i => esc(i.name)).join(', ')})${cart.some(i => i.warrantyKm > 0) ? ' — <b>КМ заавал</b> бичнэ' : ''}.` : '';
             document.getElementById('checkoutModal').style.display = 'flex';
+            prefillCheckoutFromDiag();
             updateSaveCustomerOption();
             toggleVatFields();
             if (!checkoutCustomerId) setTimeout(() => document.getElementById('modalCustomerSearch').focus(), 50);
@@ -4331,6 +4387,8 @@
                 ...(sendEmail ? { email: emailTo } : {})
             };
             batch.set(saleRef, saleData);
+            const diagLinked = pendingDiag && diagnosticsList.some(d => d.id === pendingDiag.id && d.status !== 'sold') ? pendingDiag : null;
+            if (diagLinked) batch.update(db.collection('diagnostics').doc(diagLinked.id), { status: 'sold', saleId: saleRef.id, invoiceNum: invNum, soldAt: firebase.firestore.FieldValue.serverTimestamp(), soldBy: currentUserEmail });
 
             try {
                 await batch.commit();
@@ -4341,6 +4399,7 @@
             closeCheckoutModal();
             clearCheckoutCustomer();
             if (isWarrantyRepl) { const wr = document.getElementById('modalWarrantyRepl'); wr.checked = false; ['paymentMethod', 'docTypeSelect', 'modalVat'].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = false; }); document.getElementById('modalWarrantyFields').style.display = 'none'; }
+            if (diagLinked) { pendingDiag = null; renderCartDiagBanner(); }
             document.getElementById('modalNotes').value = '';
             document.getElementById('modalSaleDate').value = ''; document.getElementById('modalBackdateStock').checked = true;
             if (backDate) {
@@ -7213,7 +7272,156 @@
             } catch (e) { alert('Алдаа: ' + e.message); }
         }
 
-        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', projects: 'Менежерийн хариуцсан төслүүд', orders: 'Бараа захиалах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд' };
+
+        // ===== АВТОМАШИНЫ ОНОШИЛГОО (diag.html-ээс ирнэ) =====
+        const DIAG_ST = { draft: ['Хийгдэж буй', 'var(--warning)'], done: ['Касс руу ирсэн', 'var(--accent-blue)'], sold: ['Худалдан авсан', 'var(--success)'], declined: ['Татгалзсан', 'var(--text-muted)'] };
+        const DIAG_WN = { FL: 'Урд зүүн', FR: 'Урд баруун', RL: 'Хойд зүүн', RR: 'Хойд баруун' };
+        // Илэрсэн асуудал бүрийн санал (diag.html-ийн findings()-тэй ижил дүрэм)
+        function diagFindings(d) {
+            const out = [];
+            Object.entries(d.checks || {}).forEach(([k, c]) => {
+                if (c && c.s && typeof c.s === 'object') {
+                    const bad = Object.keys(c.s).filter(w => c.s[w] === 'bad'), warn = Object.keys(c.s).filter(w => c.s[w] === 'warn');
+                    if (bad.length) out.push({ key: k, level: 'now', wheels: bad });
+                    if (warn.length) out.push({ key: k + '~w', level: 'soon', wheels: warn });
+                } else if (c && (c.s === 'bad' || c.s === 'warn')) out.push({ key: k, level: c.s === 'bad' ? 'now' : 'soon', wheels: [] });
+            });
+            return out;
+        }
+        function diagProducts(d) {
+            const list = [];
+            diagFindings(d).forEach(f => { const r = (d.recs || {})[f.key]; if (r && !r.skip) (r.products || []).forEach(p => list.push(p)); });
+            (d.extras || []).forEach(x => (x.products || []).forEach(p => list.push(p)));
+            const merged = {};
+            list.forEach(p => { if (merged[p.id]) merged[p.id].qty += p.qty; else merged[p.id] = { ...p }; });
+            return Object.values(merged).filter(p => p.qty > 0);
+        }
+        function renderDiagnostics() {
+            const tb = document.getElementById('diagList'); if (!tb) return;
+            const f = (document.getElementById('diagFilter') || {}).value || 'done';
+            const q = normKey((document.getElementById('diagSearch') || {}).value);
+            let list = diagnosticsList.filter(d => f === 'all' || d.status === f);
+            if (q) list = list.filter(d => normKey(d.carNo).includes(q) || normKey(d.phone).includes(q) || normKey(d.customerName).includes(q));
+            tb.innerHTML = list.map(d => {
+                const fs = diagFindings(d), nb = fs.filter(x => x.level === 'now').length, nw = fs.length - nb;
+                const ps = diagProducts(d), tot = ps.reduce((a, p) => a + p.price * p.qty, 0);
+                const st = DIAG_ST[d.status] || [d.status, 'var(--text-muted)'];
+                const when = d.createdAt && d.createdAt.toDate ? d.createdAt.toDate().toLocaleString('mn-MN').slice(0, 16) : '';
+                return `<tr${pendingDiag && pendingDiag.id === d.id ? ' style="background:rgba(56,189,248,0.08)"' : ''}>
+                    <td style="font-size:0.8rem;">${esc(when)}</td>
+                    <td><b>${esc(d.carNo || '')}</b><br><small style="color:var(--text-muted)">${esc(d.carModel || '')}${d.km ? ' · ' + Number(d.km).toLocaleString() + 'км' : ''}</small></td>
+                    <td>${esc(d.customerName || '')}<br><small style="color:var(--text-muted)">${esc(d.phone || '')}</small></td>
+                    <td>${esc(d.engineerName || '')}</td>
+                    <td>${nb ? `<b style="color:#ef4444">${nb} солих</b><br>` : ''}${nw ? `<span style="color:var(--warning)">${nw} анхаарах</span>` : ''}${!fs.length ? '—' : ''}</td>
+                    <td style="font-size:0.8rem;">${ps.length ? ps.map(p => esc(p.name) + ' ×' + p.qty).join('<br>') + `<br><b>${money(tot)}₮</b>` : '—'}</td>
+                    <td><span style="color:${st[1]}; font-weight:700; font-size:0.8rem;">${st[0]}</span>${d.invoiceNum ? `<br><small>${esc(d.invoiceNum)}</small>` : ''}</td>
+                    <td style="white-space:nowrap;">
+                        <a class="btn-sm btn-ghost" href="diag.html#${d.id}" target="_blank" title="Харах / хэвлэх"><i class="fa-solid fa-eye"></i></a>
+                        ${['done', 'draft'].includes(d.status) ? `<button class="btn-sm btn-primary" onclick="loadDiagToCart('${d.id}')" title="Сагсанд хийх"><i class="fa-solid fa-cart-plus"></i> Сагс</button>
+                        <button class="btn-sm btn-ghost" onclick="setDiagStatus('${d.id}','declined')" title="Үйлчлүүлэгч татгалзсан"><i class="fa-solid fa-ban"></i></button>` : ''}
+                        ${d.status === 'declined' ? `<button class="btn-sm btn-ghost" onclick="setDiagStatus('${d.id}','done')" title="Буцааж нээх"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
+                    </td></tr>`;
+            }).join('') || `<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:18px;">Оношилгоо алга</td></tr>`;
+        }
+        async function setDiagStatus(id, st) {
+            if (st === 'declined' && !confirm('Үйлчлүүлэгч засвар хийлгэхээс татгалзсан гэж тэмдэглэх үү?')) return;
+            try { await db.collection('diagnostics').doc(id).update({ status: st, statusBy: currentUserEmail, statusAt: firebase.firestore.FieldValue.serverTimestamp() }); }
+            catch (e) { alert('Алдаа: ' + e.message); }
+        }
+        function loadDiagToCart(id) {
+            const d = diagnosticsList.find(x => x.id === id); if (!d) return;
+            if (d.status === 'draft' && !confirm('Инженер энэ оношилгоог дуусгаж амжаагүй байна. Тэгсэн ч сагсанд хийх үү?')) return;
+            if (cart.length && !confirm('Сагсанд өөр бараа байна. Оношилгооны барааг нэмэх үү?')) return;
+            const miss = [];
+            diagProducts(d).forEach(dp => {
+                const p = inventory.find(i => i.id === dp.id);
+                if (!p || productStatus(p) !== 'active') { miss.push(dp.name + ' (бараа олдсонгүй)'); return; }
+                if (isLoose(p)) { miss.push(p.name + ' — задгай тосыг гараар нэмнэ үү'); return; }
+                const svc = isServiceProduct(p);
+                let item = cart.find(c => c.id === p.id);
+                const want = (item ? item.qty : 0) + dp.qty;
+                const qty = svc ? want : Math.min(want, Number(p.stock) || 0);
+                if (!svc && qty < want) miss.push(`${p.name}: үлдэгдэл ${p.stock}, хэрэгтэй ${want}`);
+                if (qty <= 0) return;
+                if (item) item.qty = qty;
+                else cart.push({ id: p.id, name: p.name, price: p.price, qty, discountPercent: 0, line: lineOfProduct(p), warrantyKm: warrantyKmOf(p), warrantyMonths: warrantyMonthsOf(p), service: svc });
+            });
+            pendingDiag = { id: d.id, carNo: d.carNo || '', customerName: d.customerName || '', phone: d.phone || '', km: d.km || '', carModel: d.carModel || '', customerId: d.customerId || null, engineerName: d.engineerName || '' };
+            renderCart(); renderCartDiagBanner(); renderDiagnostics();
+            showPage('pos');
+            if (miss.length) alert('Анхааруулга:\n' + miss.join('\n'));
+        }
+        function renderCartDiagBanner() {
+            const el = document.getElementById('cartDiagBanner'); if (!el) return;
+            el.innerHTML = pendingDiag ? `<div class="cust-picked" style="margin:0 0 10px; background:rgba(56,189,248,0.1); border-color:var(--accent-blue);"><span>🩺 Оношилгоо: <b>${esc(pendingDiag.carNo)}</b> · ${esc(pendingDiag.customerName)} · ${esc(pendingDiag.engineerName)}</span><button type="button" title="Холбоосыг салгах" onclick="pendingDiag=null;renderCartDiagBanner();renderDiagnostics();">✕</button></div>` : '';
+        }
+        function prefillCheckoutFromDiag() {
+            if (!pendingDiag) return;
+            const d = pendingDiag, cand = d.customerId && typeof findCandidate === 'function' ? findCandidate(d.customerId) : null;
+            if (cand && !checkoutCustomerId) pickCheckoutCustomer(d.customerId);
+            const set = (id, v) => { const el = document.getElementById(id); if (el && !el.value && v) el.value = v; };
+            set('modalCustName', d.customerName); set('modalCustPhone', d.phone); set('modalCarNo', d.carNo); set('modalCarModel', d.carModel); set('modalKm', d.km);
+            // Оношилгоо хийсэн инженерийг суурилуулалтад урьдчилан сонгоно (өөрчилж болно)
+            const pick = [...document.querySelectorAll('.eng-pick')].find(x => x.value === d.engineerName);
+            if (pick) pick.checked = true;
+            if (typeof renderCheckoutHistory === 'function') renderCheckoutHistory();
+        }
+
+        // ===== ИНЖЕНЕРИЙН АККАУНТ =====
+        async function openEngineerAccounts() {
+            if (currentUserRole !== 'admin') return;
+            document.getElementById('engAccModal').style.display = 'flex';
+            document.getElementById('engAccNames').innerHTML = engineersList.map(n => `<option value="${esc(n)}">`).join('');
+            document.getElementById('engAccMsg').textContent = '';
+            renderEngineerAccounts();
+        }
+        async function renderEngineerAccounts() {
+            const box = document.getElementById('engAccList');
+            box.innerHTML = '<div style="color:var(--text-muted); padding:8px;">Уншиж байна…</div>';
+            try {
+                const snap = await db.collection('users').where('role', 'in', ['engineer', 'engineer_off']).get();
+                box.innerHTML = snap.docs.map(d => { const u = d.data(), on = u.role === 'engineer';
+                    return `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-bottom:1px solid var(--border);">
+                        <span><b>${esc(u.name || '')}</b> <small style="color:var(--text-muted)">${esc(d.id)}</small>${on ? '' : ' <small style="color:#ef4444">(идэвхгүй)</small>'}</span>
+                        <button class="btn-sm btn-ghost" onclick="toggleEngineerAccount('${esc(d.id)}', ${on})">${on ? 'Идэвхгүй болгох' : 'Идэвхжүүлэх'}</button></div>`; }).join('')
+                    || '<div style="color:var(--text-muted); padding:8px;">Инженерийн аккаунт алга</div>';
+            } catch (e) { box.innerHTML = '<div style="color:#ef4444; padding:8px;">Уншиж чадсангүй: ' + esc(e.message) + '</div>'; }
+        }
+        async function toggleEngineerAccount(email, on) {
+            try { await db.collection('users').doc(email).update({ role: on ? 'engineer_off' : 'engineer' }); logAudit('engineer_account', `Инженерийн аккаунт ${on ? 'идэвхгүй болгов' : 'идэвхжүүлэв'}: ${email}`); renderEngineerAccounts(); }
+            catch (e) { alert('Алдаа: ' + e.message); }
+        }
+        async function createEngineerAccount() {
+            const name = document.getElementById('engAccName').value.trim();
+            const email = document.getElementById('engAccEmail').value.trim().toLowerCase();
+            const pass = document.getElementById('engAccPass').value;
+            const msg = document.getElementById('engAccMsg');
+            if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return alert('Нэр, и-мэйлийг зөв бичнэ үү.');
+            if (pass.length < 6) return alert('Нууц үг 6-аас дээш тэмдэгт байна.');
+            const ex = await db.collection('users').doc(email).get().catch(() => null);
+            if (ex && ex.exists && ['admin', 'cashier'].includes(ex.data().role)) return alert('Энэ и-мэйл менежер/кассчны аккаунт байна. Өөр и-мэйл ашиглана уу.');
+            const btn = document.getElementById('engAccBtn'); btn.disabled = true; msg.style.color = 'var(--text-muted)'; msg.textContent = 'Үүсгэж байна…';
+            // Менежер өөрөө гарахгүйн тулд тусдаа Firebase app-аар хэрэглэгч үүсгэнэ
+            let sec = firebase.apps.find(a => a.name === 'engCreate') || firebase.initializeApp(firebaseConfig, 'engCreate');
+            let existed = false;
+            try { await sec.auth().createUserWithEmailAndPassword(email, pass); await sec.auth().signOut(); }
+            catch (e) {
+                if (e.code === 'auth/email-already-in-use') existed = true;
+                else { btn.disabled = false; msg.style.color = '#ef4444'; msg.textContent = 'Алдаа: ' + e.message; return; }
+            }
+            try {
+                await db.collection('users').doc(email).set({ role: 'engineer', name, createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+                if (!engineersList.includes(name)) { const names = [...engineersList, name]; await db.collection('settings').doc('engineers').set({ names }); engineersList = names; }
+                logAudit('engineer_account', `Инженерийн аккаунт: ${name} (${email})${existed ? ' — өмнө бүртгэлтэй и-мэйлд эрх олгов' : ''}`);
+                msg.style.color = 'var(--success)';
+                msg.innerHTML = existed ? `✓ ${esc(email)} аль хэдийн бүртгэлтэй байсан тул инженерийн эрх олгов (нууц үг нь хуучнаараа).` : `✓ Үүсгэлээ. iPad дээр <b>booking.everymotors.mn/diag.html</b> → ${esc(email)} / <b>${esc(pass)}</b>`;
+                ['engAccName', 'engAccEmail', 'engAccPass'].forEach(i => document.getElementById(i).value = '');
+                renderEngineerAccounts();
+            } catch (e) { msg.style.color = '#ef4444'; msg.textContent = 'Эрх олгож чадсангүй: ' + e.message; }
+            btn.disabled = false;
+        }
+
+        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', projects: 'Менежерийн хариуцсан төслүүд', orders: 'Бараа захиалах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд', diag: 'Автомашины оношилгоо' };
         let currentPage = 'dashboard';
         let chartRange = 30;
 
@@ -7251,6 +7459,7 @@
             const set = (id, n) => { const el = document.getElementById(id); if (!el) return; el.textContent = n; el.style.display = n ? 'inline-block' : 'none'; };
             set('sbCartCount', cart.length);
             set('sbBookingCount', bookingsList.filter(b => b.status === 'new').length);
+            set('sbDiagCount', diagnosticsList.filter(d => d.status === 'done').length);
             set('sbCreditCount', salesData.filter(s => s.isCredit && s.status === 'credit_unpaid').length);
         }
 
