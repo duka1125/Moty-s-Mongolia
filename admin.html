@@ -779,6 +779,7 @@
                     </div></div>
                     <div class="mg-group"><h3>Хяналт ба нөөц</h3><div class="mg-tiles">
                         <button class="mg-tile" onclick="openAttachmentsBrowser()"><i class="fa-solid fa-folder-open"></i>Бүх баримт (PDF)</button>
+                        <button class="mg-tile" onclick="openSettlement()"><i class="fa-solid fa-scale-balanced"></i>Нийлүүлэгчийн тооцоо</button>
                         <button class="mg-tile" onclick="openAuditLogModal()"><i class="fa-solid fa-shield-halved"></i>Өөрчлөлтийн түүх</button>
                         <button class="mg-tile" onclick="downloadFullBackup()"><i class="fa-solid fa-download"></i>Бүрэн нөөц татах</button>
                     </div></div>
@@ -1648,6 +1649,22 @@
     </div>
 
     <!-- ШАЛГАХ (менежер) -->
+    <!-- НИЙЛҮҮЛЭГЧИЙН ТООЦОО (менежер) -->
+    <div class="modal-overlay" id="setlModal">
+        <div class="modal" style="max-width:1000px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-scale-balanced"></i> Нийлүүлэгчийн тооцоо</h2>
+                <button onclick="rcClose('setlModal')" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                <select id="setlSupplier" onchange="renderSettlement()" style="min-width:240px;"></select>
+                <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="exportSettlement()"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                <button class="btn-sm btn-brand" onclick="closeSettlement()"><i class="fa-solid fa-check"></i> Тооцоо хаах (төлсөн)</button>
+            </div>
+            <div id="setlBody"></div>
+        </div>
+    </div>
+
     <!-- БАРААНЫ ХӨДӨЛГӨӨН -->
     <div class="modal-overlay" id="phModal">
         <div class="modal" style="max-width:860px;">
@@ -5590,6 +5607,106 @@
         const RC_STATUS = { pending: 'Хүлээгдэж буй', counted: 'Тоологдсон — шалгах', received: 'Орлогдсон', open: 'Тоолж байна', closed: 'Баталгаажсан', cancelled: 'Цуцлагдсан' };
         const fsDelete = () => firebase.firestore.FieldValue.delete();
         function rcClose(id) { document.getElementById(id).style.display = 'none'; }
+
+        // ===== НИЙЛҮҮЛЭГЧИЙН ТООЦОО =====
+        // Нийлүүлэгчийн бараа зарагдах тусам өртгийг нь төлнө. Орлого (packing list) бүр нэг багц; борлуулалтыг FIFO-гоор
+        // (эхний үлдэгдэл → хуучин орлого → шинэ орлого) багцад хуваарилж өртгийг тооцно.
+        // Хаасан тооцоо packingListPrivate-д «settle_…» id-тай (kind: 'settlement') хадгалагдана — зөвхөн менежер харна.
+        let setlCtx = null;
+        function openSettlement() {
+            if (currentUserRole !== 'admin') return;
+            const sel = document.getElementById('setlSupplier'), cur = sel.value;
+            sel.innerHTML = suppliers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'mn')).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+            if (cur && suppliers.some(x => x.id === cur)) sel.value = cur;
+            document.getElementById('setlModal').style.display = 'flex';
+            renderSettlement();
+        }
+        function settlementsOf(sid) { return Object.entries(plPrivate).filter(([id, x]) => x && x.kind === 'settlement' && x.supplierId === sid).map(([id, x]) => ({ id, ...x })).sort((a, b) => String(a.closedAt).localeCompare(String(b.closedAt))); }
+        function computeSettlement(sid) {
+            const prods = inventory.filter(p => p.supplierId === sid && !isServiceProduct(p));
+            const prev = settlementsOf(sid), last = prev[prev.length - 1];
+            const settledQty = {}; prev.forEach(st => Object.entries(st.lines || {}).forEach(([pid, l]) => settledQty[pid] = (settledQty[pid] || 0) + (Number(l.sold) || 0)));
+            const plSort = (a, b) => (b.opening ? 1 : 0) - (a.opening ? 1 : 0) || String(a.date || '').localeCompare(String(b.date || '')) || rcTime(a) - rcTime(b);
+            const pls = packingLists.filter(pl => pl.status === 'received' && pl.receivedQty).sort(plSort);
+            const periodFrom = last ? new Date(last.closedAt) : null;
+            const rows = prods.map(p => {
+                // Багцууд (FIFO дарааллаар)
+                const batches = pls.filter(pl => p.id in pl.receivedQty).map(pl => ({ code: pl.code, qty: Number(pl.receivedQty[p.id]) || 0, cost: ((plPrivate[pl.id] || {}).cost || {})[p.id] }));
+                let soldAll = 0, soldPeriod = 0, revPeriod = 0;
+                salesData.forEach(sl => {
+                    if (sl.opening || sl.status === 'returned') return;
+                    (sl.items || []).forEach(i => { if (i.id !== p.id) return; const q = Number(i.qty) || 0; soldAll += q; if (!periodFrom || saleDate(sl) > periodFrom) { soldPeriod += q; revPeriod += itemNet(i); } });
+                });
+                const recv = batches.reduce((a, b) => a + b.qty, 0), stock = Number(p.stock) || 0;
+                // Packing list-гүй үлдэгдэл (өртөг тодорхойгүй) — хамгийн түрүүнд зарагдсанд тооцно
+                const unknown = Math.max(0, stock + soldAll - recv);
+                const fifo = unknown ? [{ code: 'Баримтгүй үлдэгдэл', qty: unknown, cost: undefined }, ...batches] : batches;
+                const from = settledQty[p.id] || 0, to = soldAll;
+                let amount = 0, missing = 0, pos = 0;
+                fifo.forEach(b => { const a = Math.max(from, pos), z = Math.min(to, pos + b.qty); if (z > a) { if (b.cost === undefined || b.cost === null || b.cost === '') missing += z - a; else amount += (z - a) * Number(b.cost); } pos += b.qty; });
+                if (to > pos) missing += to - Math.max(from, pos);
+                const owedQty = Math.max(0, to - from);
+                return { id: p.id, name: p.name, recv: recv + unknown, soldAll, soldPeriod, owedQty, stock, pct: recv + unknown ? Math.round(soldAll / (recv + unknown) * 100) : 0, amount: Math.round(amount), missing, rev: Math.round(revPeriod), unknown };
+            });
+            rows.sort((a, b) => b.pct - a.pct || b.soldAll - a.soldAll || a.name.localeCompare(b.name));
+            return { sid, rows, prev, periodFrom, total: rows.reduce((a, r) => a + r.amount, 0), missing: rows.reduce((a, r) => a + r.missing, 0) };
+        }
+        function renderSettlement() {
+            const sid = document.getElementById('setlSupplier').value, box = document.getElementById('setlBody');
+            if (!sid) { box.innerHTML = '<p class="rc-empty">Нийлүүлэгч бүртгэгдээгүй байна.</p>'; return; }
+            const c = setlCtx = computeSettlement(sid);
+            if (!c.rows.length) { box.innerHTML = '<p class="rc-empty">Энэ нийлүүлэгчид холбогдсон бараа алга. Бараа засах цонхноос нийлүүлэгчийг сонгоно уу.</p>'; return; }
+            const R = c.rows, sum = k => R.reduce((a, r) => a + r[k], 0);
+            const tile = (l, v, col) => `<div style="flex:1; min-width:130px; padding:10px; border:1px solid var(--border); border-radius:10px;"><small style="color:var(--text-muted);">${l}</small><div style="font-size:1.2rem; font-weight:700; ${col ? 'color:' + col : ''}">${v}</div></div>`;
+            const top = R.filter(r => r.soldAll > 0).slice(0, 3), dead = R.filter(r => r.soldAll === 0 && r.stock > 0);
+            box.innerHTML = `
+                <p style="margin:0 0 8px; color:var(--text-muted); font-size:0.85rem;">Тооцооны үе: <b>${c.periodFrom ? c.periodFrom.toLocaleDateString('mn-MN') + '-аас' : 'эхнээс'}</b> өнөөдрийг хүртэл</p>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                    ${tile('Нийт орсон', sum('recv') + ' ш')}
+                    ${tile('Нийт зарсан', sum('soldAll') + ' ш (' + (sum('recv') ? Math.round(sum('soldAll') / sum('recv') * 100) : 0) + '%)')}
+                    ${tile('Үлдэгдэл', sum('stock') + ' ш')}
+                    ${tile('Энэ үед төлөх (' + sum('owedQty') + ' ш)', money(c.total) + '₮', 'var(--danger)')}
+                </div>
+                ${c.missing ? `<p class="rc-err" style="margin:0 0 8px;">⚠️ ${c.missing} ширхэгийн өртөг тодорхойгүй (packing list-гүй үлдэгдэл) — дүнд ороогүй. Тэдгээрийг «зөвхөн өртөг» packing list-ээр бүртгэнэ үү.</p>` : ''}
+                <p style="margin:0 0 8px; font-size:0.85rem;">🔥 Хамгийн их: ${top.map(r => `<b>${esc(r.name)}</b> ${r.pct}%`).join(', ') || '—'}<br>🧊 Огт зарагдаагүй: ${dead.length ? dead.map(r => esc(r.name) + ' (' + r.stock + ')').join(', ') : '—'}</p>
+                <div class="scroll-box" style="max-height:50vh;"><table>
+                    <thead><tr><th>Бараа</th><th style="text-align:right;">Орсон</th><th style="text-align:right;">Зарсан</th><th style="text-align:right;">%</th><th style="text-align:right;">Үлдэгдэл</th><th style="text-align:right;">Энэ үед зарсан</th><th style="text-align:right;">Төлөх</th></tr></thead>
+                    <tbody>${R.map(r => `<tr>
+                        <td><span style="cursor:pointer;" onclick="openProductHistory('${esc(r.id)}')">${esc(r.name)}</span></td>
+                        <td style="text-align:right;">${r.recv}</td><td style="text-align:right;">${r.soldAll}</td>
+                        <td style="text-align:right;"><span style="color:${r.pct >= 50 ? 'var(--success)' : r.pct === 0 ? 'var(--danger)' : 'inherit'}; font-weight:700;">${r.pct}%</span></td>
+                        <td style="text-align:right;">${r.stock}</td><td style="text-align:right;">${r.owedQty}</td>
+                        <td style="text-align:right; font-weight:700;">${r.amount ? money(r.amount) + '₮' : '—'}${r.missing ? ' <small class="rc-err">+' + r.missing + 'ш ?</small>' : ''}</td></tr>`).join('')}
+                    </tbody></table></div>
+                <div class="rc-h3" style="margin-top:12px;">Өмнөх тооцоонууд</div>
+                ${c.prev.length ? c.prev.slice().reverse().map(st => `<div class="rc-item"><div><b>${new Date(st.closedAt).toLocaleDateString('mn-MN')}</b> · ${Object.values(st.lines || {}).reduce((a, l) => a + (Number(l.sold) || 0), 0)} ш · төлөх ${money(st.total)}₮ · <span style="color:var(--success);">төлсөн ${money(st.paid)}₮</span>${st.note ? `<br><small style="color:var(--text-muted);">${esc(st.note)}</small>` : ''}</div><small style="color:var(--text-muted);">${esc(staffLabel(st.by))}</small></div>`).join('') : '<p class="rc-empty">Одоогоор хаасан тооцоо алга.</p>'}`;
+        }
+        async function closeSettlement() {
+            const c = setlCtx; if (!c || currentUserRole !== 'admin') return;
+            const lines = {}; c.rows.filter(r => r.owedQty > 0).forEach(r => lines[r.id] = { sold: r.owedQty, amount: r.amount, name: r.name });
+            if (!Object.keys(lines).length) return alert('Энэ үед зарагдсан бараа алга.');
+            const sup = suppliers.find(x => x.id === c.sid) || {};
+            const v = prompt(`${sup.name || ''}\nЭнэ үед зарсан ${Object.values(lines).reduce((a, l) => a + l.sold, 0)} ш — төлөх ${money(c.total)}₮${c.missing ? `\n⚠️ ${c.missing} ширхэгийн өртөг тодорхойгүй` : ''}\n\nТөлсөн дүнгээ бичнэ үү:`, String(c.total));
+            if (v === null) return;
+            const paid = Number(String(v).replace(/[^0-9.]/g, ''));
+            if (!(paid >= 0)) return alert('Дүнг зөв бичнэ үү.');
+            const note = prompt('Тэмдэглэл (жишээ: дансаар шилжүүлсэн, шинэ орлогын дугаар):', '') || '';
+            if (!confirm(`Тооцоог хаах уу?\nТөлөх ${money(c.total)}₮, төлсөн ${money(paid)}₮.\nДараагийн тооцоо өнөөдрөөс эхэлнэ.`)) return;
+            const closedAt = new Date().toISOString();
+            try {
+                await db.collection('packingListPrivate').doc('settle_' + c.sid + '_' + Date.now()).set({ kind: 'settlement', supplierId: c.sid, supplierName: sup.name || '', periodFrom: c.periodFrom ? c.periodFrom.toISOString() : '', closedAt, lines, total: c.total, missingQty: c.missing, paid, note, by: currentUserEmail });
+                logAudit('supplier_settle', `Нийлүүлэгчийн тооцоо хаав: ${sup.name || ''} — төлөх ${money(c.total)}₮, төлсөн ${money(paid)}₮`);
+                setTimeout(renderSettlement, 800);
+            } catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
+        }
+        function exportSettlement() {
+            const c = setlCtx; if (!c) return;
+            const sup = suppliers.find(x => x.id === c.sid) || {};
+            const rows = c.rows.map(r => ({ 'Бараа': r.name, 'Нийт орсон': r.recv, 'Нийт зарсан': r.soldAll, 'Зарагдсан %': r.pct, 'Үлдэгдэл': r.stock, 'Энэ үед зарсан': r.owedQty, 'Төлөх өртөг ₮': r.amount, 'Өртөггүй ш': r.missing || '' }));
+            rows.push({ 'Бараа': 'НИЙТ', 'Нийт орсон': c.rows.reduce((a, r) => a + r.recv, 0), 'Нийт зарсан': c.rows.reduce((a, r) => a + r.soldAll, 0), 'Үлдэгдэл': c.rows.reduce((a, r) => a + r.stock, 0), 'Энэ үед зарсан': c.rows.reduce((a, r) => a + r.owedQty, 0), 'Төлөх өртөг ₮': c.total });
+            const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Тооцоо');
+            XLSX.writeFile(wb, `Tootsoo_${String(sup.name || 'supplier').replace(/[^A-Za-z0-9]+/g, '_')}_${localISODate(new Date())}.xlsx`);
+        }
 
         // ===== БАРААНЫ ХӨДӨЛГӨӨН: орлого, борлуулалт, буцаалт, сав задлалт, тооллого — огноогоор =====
         async function openProductHistory(pid) {
