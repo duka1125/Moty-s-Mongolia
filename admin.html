@@ -5631,12 +5631,17 @@
             const periodFrom = last ? new Date(last.closedAt) : null;
             const rows = prods.map(p => {
                 // Багцууд (FIFO дарааллаар)
-                const batches = pls.filter(pl => p.id in pl.receivedQty).map(pl => ({ code: pl.code, qty: Number(pl.receivedQty[p.id]) || 0, cost: ((plPrivate[pl.id] || {}).cost || {})[p.id] }));
-                let soldAll = 0, soldPeriod = 0, revPeriod = 0;
+                const batches = pls.filter(pl => p.id in pl.receivedQty).map(pl => ({ code: pl.code, date: pl.date, qty: Number(pl.receivedQty[p.id]) || 0, cost: ((plPrivate[pl.id] || {}).cost || {})[p.id] }));
+                let soldAll = 0, soldPeriod = 0, revPeriod = 0, firstSale = null, lastSale = null;
                 salesData.forEach(sl => {
                     if (sl.opening || sl.status === 'returned') return;
-                    (sl.items || []).forEach(i => { if (i.id !== p.id) return; const q = Number(i.qty) || 0; soldAll += q; if (!periodFrom || saleDate(sl) > periodFrom) { soldPeriod += q; revPeriod += itemNet(i); } });
+                    (sl.items || []).forEach(i => { if (i.id !== p.id) return; const q = Number(i.qty) || 0, d = saleDate(sl); soldAll += q; if (!firstSale || d < firstSale) firstSale = d; if (!lastSale || d > lastSale) lastSale = d; if (!periodFrom || d > periodFrom) { soldPeriod += q; revPeriod += itemNet(i); } });
                 });
+                // Хугацаа: анх орсон огнооноос өнөөдрийг хүртэл; сард дунджаар хэд зарагдаж, үлдэгдэл хэдэн сард дуусах вэ
+                const ds = batches.map(b => b.date).filter(Boolean).sort(), firstIn = ds.length ? new Date(ds[0] + 'T00:00:00') : firstSale;
+                const lastIn = ds.length ? new Date(ds[ds.length - 1] + 'T00:00:00') : null;
+                const days = firstIn ? Math.max(1, Math.round((Date.now() - firstIn) / 864e5)) : 0;
+                const perMonth = days ? soldAll / days * 30 : 0;
                 const recv = batches.reduce((a, b) => a + b.qty, 0), stock = Number(p.stock) || 0;
                 // Packing list-гүй үлдэгдэл (өртөг тодорхойгүй) — хамгийн түрүүнд зарагдсанд тооцно
                 const unknown = Math.max(0, stock + soldAll - recv);
@@ -5646,10 +5651,12 @@
                 fifo.forEach(b => { const a = Math.max(from, pos), z = Math.min(to, pos + b.qty); if (z > a) { if (b.cost === undefined || b.cost === null || b.cost === '') missing += z - a; else amount += (z - a) * Number(b.cost); } pos += b.qty; });
                 if (to > pos) missing += to - Math.max(from, pos);
                 const owedQty = Math.max(0, to - from);
-                return { id: p.id, name: p.name, recv: recv + unknown, soldAll, soldPeriod, owedQty, stock, pct: recv + unknown ? Math.round(soldAll / (recv + unknown) * 100) : 0, amount: Math.round(amount), missing, rev: Math.round(revPeriod), unknown };
+                const monthsLeft = perMonth > 0 ? stock / perMonth : (stock > 0 ? Infinity : 0);
+                return { id: p.id, name: p.name, firstIn, lastIn, firstSale, lastSale, days, perMonth, monthsLeft, recv: recv + unknown, soldAll, soldPeriod, owedQty, stock, pct: recv + unknown ? Math.round(soldAll / (recv + unknown) * 100) : 0, amount: Math.round(amount), missing, rev: Math.round(revPeriod), unknown };
             });
             rows.sort((a, b) => b.pct - a.pct || b.soldAll - a.soldAll || a.name.localeCompare(b.name));
-            return { sid, rows, prev, periodFrom, total: rows.reduce((a, r) => a + r.amount, 0), missing: rows.reduce((a, r) => a + r.missing, 0) };
+            const allIn = rows.map(r => r.firstIn).filter(Boolean).sort((a, b) => a - b)[0] || null;
+            return { sid, rows, prev, periodFrom, allIn, total: rows.reduce((a, r) => a + r.amount, 0), missing: rows.reduce((a, r) => a + r.missing, 0) };
         }
         function renderSettlement() {
             const sid = document.getElementById('setlSupplier').value, box = document.getElementById('setlBody');
@@ -5660,7 +5667,7 @@
             const tile = (l, v, col) => `<div style="flex:1; min-width:130px; padding:10px; border:1px solid var(--border); border-radius:10px;"><small style="color:var(--text-muted);">${l}</small><div style="font-size:1.2rem; font-weight:700; ${col ? 'color:' + col : ''}">${v}</div></div>`;
             const top = R.filter(r => r.soldAll > 0).slice(0, 3), dead = R.filter(r => r.soldAll === 0 && r.stock > 0);
             box.innerHTML = `
-                <p style="margin:0 0 8px; color:var(--text-muted); font-size:0.85rem;">Тооцооны үе: <b>${c.periodFrom ? c.periodFrom.toLocaleDateString('mn-MN') + '-аас' : 'эхнээс'}</b> өнөөдрийг хүртэл</p>
+                <p style="margin:0 0 8px; color:var(--text-muted); font-size:0.85rem;">Анх орсон: <b>${c.allIn ? fmtD(c.allIn) : '—'}</b> · өнөөдөр <b>${fmtD(new Date())}</b>${c.allIn ? ` (${Math.round((Date.now() - c.allIn) / 864e5)} хоног)` : ''} · Тооцооны үе: <b>${c.periodFrom ? fmtD(c.periodFrom) + '-аас' : 'эхнээс'}</b> өнөөдрийг хүртэл</p>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
                     ${tile('Нийт орсон', sum('recv') + ' ш')}
                     ${tile('Нийт зарсан', sum('soldAll') + ' ш (' + (sum('recv') ? Math.round(sum('soldAll') / sum('recv') * 100) : 0) + '%)')}
@@ -5670,11 +5677,15 @@
                 ${c.missing ? `<p class="rc-err" style="margin:0 0 8px;">⚠️ ${c.missing} ширхэгийн өртөг тодорхойгүй (packing list-гүй үлдэгдэл) — дүнд ороогүй. Тэдгээрийг «зөвхөн өртөг» packing list-ээр бүртгэнэ үү.</p>` : ''}
                 <p style="margin:0 0 8px; font-size:0.85rem;">🔥 Хамгийн их: ${top.map(r => `<b>${esc(r.name)}</b> ${r.pct}%`).join(', ') || '—'}<br>🧊 Огт зарагдаагүй: ${dead.length ? dead.map(r => esc(r.name) + ' (' + r.stock + ')').join(', ') : '—'}</p>
                 <div class="scroll-box" style="max-height:50vh;"><table>
-                    <thead><tr><th>Бараа</th><th style="text-align:right;">Орсон</th><th style="text-align:right;">Зарсан</th><th style="text-align:right;">%</th><th style="text-align:right;">Үлдэгдэл</th><th style="text-align:right;">Энэ үед зарсан</th><th style="text-align:right;">Төлөх</th></tr></thead>
+                    <thead><tr><th>Бараа</th><th>Орсон огноо</th><th style="text-align:right;">Орсон</th><th style="text-align:right;">Зарсан</th><th style="text-align:right;">%</th><th>Сүүлд зарсан</th><th style="text-align:right;" title="Сард дунджаар зарагдсан тоо">Сард</th><th style="text-align:right;" title="Одоогийн хурдаар үлдэгдэл дуусах хугацаа">Дуусах</th><th style="text-align:right;">Үлдэгдэл</th><th style="text-align:right;">Энэ үед зарсан</th><th style="text-align:right;">Төлөх</th></tr></thead>
                     <tbody>${R.map(r => `<tr>
                         <td><span style="cursor:pointer;" onclick="openProductHistory('${esc(r.id)}')">${esc(r.name)}</span></td>
+                        <td style="white-space:nowrap;"><small>${r.firstIn ? fmtD(r.firstIn) : '—'}${r.lastIn && r.firstIn && r.lastIn - r.firstIn > 864e5 ? '<br>сүүлд ' + fmtD(r.lastIn) : ''}</small></td>
                         <td style="text-align:right;">${r.recv}</td><td style="text-align:right;">${r.soldAll}</td>
                         <td style="text-align:right;"><span style="color:${r.pct >= 50 ? 'var(--success)' : r.pct === 0 ? 'var(--danger)' : 'inherit'}; font-weight:700;">${r.pct}%</span></td>
+                        <td style="white-space:nowrap;"><small>${r.lastSale ? fmtD(r.lastSale) : '—'}</small></td>
+                        <td style="text-align:right;">${r.perMonth ? r.perMonth.toFixed(1) : '0'}</td>
+                        <td style="text-align:right; white-space:nowrap;">${fmtLeft(r)}</td>
                         <td style="text-align:right;">${r.stock}</td><td style="text-align:right;">${r.owedQty}</td>
                         <td style="text-align:right; font-weight:700;">${r.amount ? money(r.amount) + '₮' : '—'}${r.missing ? ' <small class="rc-err">+' + r.missing + 'ш ?</small>' : ''}</td></tr>`).join('')}
                     </tbody></table></div>
@@ -5699,10 +5710,18 @@
                 setTimeout(renderSettlement, 800);
             } catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
         }
+        function fmtD(d) { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())}`; }
+        // Одоогийн борлуулалтын хурдаар үлдэгдэл хэдэн сард дуусах
+        function fmtLeft(r, plain) {
+            if (!r.stock) { const d = r.firstIn && r.lastSale ? Math.max(1, Math.round((r.lastSale - r.firstIn) / 864e5)) : 0, t = d ? d + ' хоногт дууссан' : 'дууссан'; return plain ? t : `<span style="color:var(--success);">${t}</span>`; }
+            if (!isFinite(r.monthsLeft)) return plain ? 'Зарагдаагүй' : '<span style="color:var(--danger);">∞</span>';
+            const t = r.monthsLeft < 1 ? Math.max(1, Math.round(r.monthsLeft * 30)) + ' хоног' : r.monthsLeft.toFixed(1) + ' сар';
+            return plain ? t : `<span style="color:${r.monthsLeft > 6 ? 'var(--danger)' : r.monthsLeft < 1 ? 'var(--warning)' : 'inherit'};">${t}</span>`;
+        }
         function exportSettlement() {
             const c = setlCtx; if (!c) return;
             const sup = suppliers.find(x => x.id === c.sid) || {};
-            const rows = c.rows.map(r => ({ 'Бараа': r.name, 'Нийт орсон': r.recv, 'Нийт зарсан': r.soldAll, 'Зарагдсан %': r.pct, 'Үлдэгдэл': r.stock, 'Энэ үед зарсан': r.owedQty, 'Төлөх өртөг ₮': r.amount, 'Өртөггүй ш': r.missing || '' }));
+            const rows = c.rows.map(r => ({ 'Бараа': r.name, 'Анх орсон огноо': r.firstIn ? fmtD(r.firstIn) : '', 'Хоног': r.days, 'Нийт орсон': r.recv, 'Нийт зарсан': r.soldAll, 'Зарагдсан %': r.pct, 'Анх зарсан': r.firstSale ? fmtD(r.firstSale) : '', 'Сүүлд зарсан': r.lastSale ? fmtD(r.lastSale) : '', 'Сард дунджаар': Math.round(r.perMonth * 10) / 10, 'Дуусах хугацаа': fmtLeft(r, true), 'Үлдэгдэл': r.stock, 'Энэ үед зарсан': r.owedQty, 'Төлөх өртөг ₮': r.amount, 'Өртөггүй ш': r.missing || '' }));
             rows.push({ 'Бараа': 'НИЙТ', 'Нийт орсон': c.rows.reduce((a, r) => a + r.recv, 0), 'Нийт зарсан': c.rows.reduce((a, r) => a + r.soldAll, 0), 'Үлдэгдэл': c.rows.reduce((a, r) => a + r.stock, 0), 'Энэ үед зарсан': c.rows.reduce((a, r) => a + r.owedQty, 0), 'Төлөх өртөг ₮': c.total });
             const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Тооцоо');
             XLSX.writeFile(wb, `Tootsoo_${String(sup.name || 'supplier').replace(/[^A-Za-z0-9]+/g, '_')}_${localISODate(new Date())}.xlsx`);
