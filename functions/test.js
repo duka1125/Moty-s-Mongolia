@@ -31,5 +31,14 @@ const deps = { getSale: async () => sale, getRole: async () => 'cashier', countS
   assert.equal((await processJob(poJob, { ...poDeps, getRole: async () => null })).status, 'error');
   assert.equal((await processJob({ ...poJob, poId: '' }, poDeps)).error, 'Захиалга заагаагүй');
   assert.equal((await processJob(poJob, { ...poDeps, getPo: async () => ({ ...po, status: 'cancelled' }) })).error, 'Цуцлагдсан захиалга');
+  // Тооцоо нийлсэн акт
+  const actJob = { type: 'settlement_act', supplierId: 's1', customer: 'Yokoso (AUTO ART)', invoiceNum: 'TA-261207-1', to: 'acc@yokoso.mn', createdBy: 'a@b.mn', status: 'pending',
+    files: [{ path: 'attachments/2026/12/1_TA-261207-1_tootsoo_niilsen_akt.pdf', name: 'TA-261207-1_tootsoo_niilsen_akt.pdf' }], periodFrom: '2026.10.30', periodTo: '2026.12.07', qty: 42, total: 499000 };
+  assert.deepStrictEqual(await processJob(actJob, { ...deps, getRole: async () => 'admin' }), { status: 'sent', messageId: 'x' });
+  assert.equal(sent.to, 'acc@yokoso.mn'); assert.equal(sent.attachments.length, 1); assert.equal(sent.attachments[0].filename, 'TA-261207-1_tootsoo_niilsen_akt.pdf');
+  assert.match(sent.subject, /Тооцоо нийлсэн акт TA-261207-1 \(2026\.10\.30 – 2026\.12\.07\)/); assert.match(sent.text, /499,000₮/); assert.match(sent.text, /гарын үсэг, тамгатай/);
+  assert.equal((await processJob(actJob, { ...deps, getRole: async () => 'cashier' })).error, 'Зөвхөн менежер илгээнэ');
+  assert.equal(validate({ ...actJob, files: [] }), 'Хавсралтын тоо буруу');
+  assert.equal(validate({ ...actJob, files: [{ path: 'receiving/x.pdf' }] }), 'Хавсралтын зам буруу');
   console.log('Бүх туршилт амжилттай ✓');
 })().catch(e => { console.error(e); process.exit(1); });

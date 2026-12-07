@@ -12,10 +12,17 @@ const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&a
 const MAX_SENDS_PER_PO = 5;
 
 function validate(job) {
-  if (!job || (job.type !== 'sale_docs' && job.type !== 'purchase_order')) return 'Тодорхойгүй төрөл';
+  if (!job || !['sale_docs', 'purchase_order', 'settlement_act'].includes(job.type)) return 'Тодорхойгүй төрөл';
   const to = String(job.to || '');
   if (!EMAIL_RE.test(to) || to.length > 120) return 'И-мэйл хаяг буруу';
   if (job.type === 'purchase_order') return job.poId && typeof job.poId === 'string' ? null : 'Захиалга заагаагүй';
+  if (job.type === 'settlement_act') {
+    const f = Array.isArray(job.files) ? job.files : [];
+    if (f.length !== 1) return 'Хавсралтын тоо буруу';
+    const p = String(f[0] && f[0].path || '');
+    if (!p.startsWith('attachments/') || !p.endsWith('.pdf') || p.includes('..')) return 'Хавсралтын зам буруу';
+    return null;
+  }
   if (!job.saleId || typeof job.saleId !== 'string') return 'Борлуулалт заагаагүй';
   const files = Array.isArray(job.files) ? job.files : [];
   if (!files.length || files.length > MAX_FILES) return 'Хавсралтын тоо буруу';
@@ -88,6 +95,49 @@ ${po.notes ? `<p><b>Тэмдэглэл:</b> ${esc(po.notes)}</p>` : ''}
   return { subject, text, html };
 }
 
+// Нийлүүлэгчид тооцоо нийлсэн акт (PDF хавсралттай) — зөвхөн менежер
+function buildActMessage(job, cfg) {
+  const phone = cfg.phone || '', company = cfg.companyName || 'Эвримоторс ХХК';
+  const money = v => Math.round(Number(v) || 0).toLocaleString('en-US');
+  const period = `${job.periodFrom || ''} – ${job.periodTo || ''}`;
+  const subject = `Every Motors — Тооцоо нийлсэн акт ${job.invoiceNum || ''} (${period})`;
+  const text = [
+    `Сайн байна уу${job.customer ? ', ' + job.customer : ''}!`,
+    '',
+    `${company} нь ${period} хугацааны танай барааны борлуулалтын тайлан, тооцоо нийлсэн актыг хавсаргаж байна.`,
+    `Энэ хугацаанд борлуулсан: ${Number(job.qty) || 0} ш · Төлөх дүн: ${money(job.total)}₮`,
+    '',
+    'Актыг шалгаж, зөрүүгүй бол гарын үсэг, тамгатайгаар баталгаажуулан энэ мэйлд хариу илгээнэ үү. Зөрүү байвал 5 хоногт багтаан мэдэгдэнэ үү.',
+    '',
+    `Холбоо барих: ${phone ? phone + ' · ' : ''}${SMTP.user}`,
+    'Every Motors'
+  ].join('\n');
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111;line-height:1.5">
+<p>Сайн байна уу${job.customer ? ', ' + esc(job.customer) : ''}!</p>
+<p>${esc(company)} нь <b>${esc(period)}</b> хугацааны танай барааны борлуулалтын тайлан, тооцоо нийлсэн актыг хавсаргаж байна.</p>
+<p>Энэ хугацаанд борлуулсан: <b>${Number(job.qty) || 0} ш</b> · Төлөх дүн: <b>${money(job.total)}₮</b></p>
+<p>Актыг шалгаж, зөрүүгүй бол <b>гарын үсэг, тамгатайгаар баталгаажуулан</b> энэ мэйлд хариу илгээнэ үү. Зөрүү байвал 5 хоногт багтаан мэдэгдэнэ үү.</p>
+<p style="color:#555">Холбоо барих: ${phone ? esc(phone) + ' · ' : ''}<a href="mailto:${SMTP.user}">${SMTP.user}</a><br>Every Motors</p>
+</div>`;
+  return { subject, text, html };
+}
+
+async function processActJob(job, deps) {
+  const role = job.createdBy ? await deps.getRole(job.createdBy) : null;
+  if (role !== 'admin') return { status: 'error', error: 'Зөвхөн менежер илгээнэ' };
+  const cfg = (await deps.receiptConfig()) || {};
+  const msg = buildActMessage(job, cfg);
+  const f = job.files[0];
+  const content = await deps.readFile(f.path);
+  const filename = String(f.name || f.path.split('/').pop()).replace(/^\d+_/, '').replace(/[^\w.\-]/g, '_');
+  try {
+    const info = await deps.send({ from: { name: FROM_NAME, address: SMTP.user }, to: job.to, replyTo: SMTP.user, subject: msg.subject, text: msg.text, html: msg.html, attachments: [{ filename, content, contentType: 'application/pdf' }] });
+    return { status: 'sent', messageId: info && info.messageId || '' };
+  } catch (e) {
+    return { status: 'error', error: String(e && e.message || e).slice(0, 300) };
+  }
+}
+
 async function processPoJob(job, deps) {
   const role = job.createdBy ? await deps.getRole(job.createdBy) : null;
   if (!['admin', 'cashier'].includes(role)) return { status: 'error', error: 'Ажилтны эрх алга' };
@@ -114,6 +164,7 @@ async function processJob(job, deps) {
   const bad = validate(job);
   if (bad) return { status: 'error', error: bad };
   if (job.type === 'purchase_order') return processPoJob(job, deps);
+  if (job.type === 'settlement_act') return processActJob(job, deps);
   const role = job.createdBy ? await deps.getRole(job.createdBy) : null;
   if (!['admin', 'cashier'].includes(role)) return { status: 'error', error: 'Ажилтны эрх алга' };
   const sale = await deps.getSale(job.saleId);
@@ -139,4 +190,4 @@ async function processJob(job, deps) {
   }
 }
 
-module.exports = { SMTP, validate, buildMessage, buildPoMessage, processJob };
+module.exports = { SMTP, validate, buildMessage, buildPoMessage, buildActMessage, processJob };

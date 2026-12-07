@@ -1659,6 +1659,8 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
                 <select id="setlSupplier" onchange="renderSettlement()" style="min-width:240px;"></select>
                 <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="exportSettlement()"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="actPdfPreview()"><i class="fa-solid fa-file-pdf"></i> Акт PDF</button>
+                <button class="btn-sm" style="background:var(--accent-blue); color:#fff;" onclick="sendSettlementAct()"><i class="fa-solid fa-paper-plane"></i> Акт и-мэйлээр илгээх</button>
                 <button class="btn-sm btn-brand" onclick="closeSettlement()"><i class="fa-solid fa-check"></i> Тооцоо хаах (төлсөн)</button>
             </div>
             <div id="setlBody"></div>
@@ -5709,6 +5711,83 @@
                 logAudit('supplier_settle', `Нийлүүлэгчийн тооцоо хаав: ${sup.name || ''} — төлөх ${money(c.total)}₮, төлсөн ${money(paid)}₮`);
                 setTimeout(renderSettlement, 800);
             } catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
+        }
+        // ===== ТООЦОО НИЙЛСЭН АКТ (албан ёсны PDF) =====
+        function actData() {
+            const c = setlCtx; if (!c) return null;
+            const sup = suppliers.find(x => x.id === c.sid) || {};
+            const now = new Date(), from = c.periodFrom || c.allIn;
+            const prevDebt = c.prev.reduce((a, st) => a + (Number(st.total) || 0) - (Number(st.paid) || 0), 0);
+            const z = n => String(n).padStart(2, '0');
+            const no = 'TA-' + String(now.getFullYear()).slice(2) + z(now.getMonth() + 1) + z(now.getDate()) + '-' + (c.prev.length + 1);
+            return { c, sup, now, from, prevDebt, no, qty: c.rows.reduce((a, r) => a + r.owedQty, 0), payable: c.total + prevDebt };
+        }
+        function actHtml(a) {
+            const rc = receiptConfig || {}, e = esc, c = a.c;
+            const td = 'border:1px solid #444; padding:4px 6px;', th = td + 'background:#eee; font-weight:700;';
+            const rows = c.rows.map((r, i) => `<tr><td style="${td} text-align:center;">${i + 1}</td><td style="${td}">${e(r.name)}</td><td style="${td} text-align:right;">${r.recv}</td><td style="${td} text-align:right;">${r.owedQty}</td><td style="${td} text-align:right;">${r.owedQty ? money(r.amount / r.owedQty) : ''}</td><td style="${td} text-align:right;">${r.amount ? money(r.amount) : '—'}</td><td style="${td} text-align:right;">${r.stock}</td></tr>`).join('');
+            return `<div style="font-family:Arial,sans-serif; color:#000; font-size:11px; line-height:1.4;">
+                <div style="display:flex; justify-content:space-between; font-size:10px;"><span>${e(rc.companyName || 'Эвримоторс ХХК')}</span><span>Огноо: ${fmtD(a.now)}</span></div>
+                <h2 style="text-align:center; margin:14px 0 2px; font-size:16px; color:#000;">ТООЦОО НИЙЛСЭН АКТ № ${e(a.no)}</h2>
+                <div style="text-align:center; margin-bottom:12px;">Борлуулалтын тайлан: ${a.from ? fmtD(a.from) : '—'} – ${fmtD(a.now)}</div>
+                <table style="width:100%; margin-bottom:10px; font-size:11px;"><tr>
+                    <td style="width:50%; vertical-align:top;"><b>Нийлүүлэгч:</b> ${e(a.sup.name || '')}</td>
+                    <td style="vertical-align:top;"><b>Худалдан авагч:</b> ${e(rc.companyName || 'Эвримоторс ХХК')}<br>${e(rc.address || '')}${rc.phone ? ' · Утас ' + e(rc.phone) : ''}</td></tr></table>
+                <p style="margin:0 0 8px;">Дээрх хугацаанд нийлүүлэгчийн бараанаас борлуулсан тоо ширхэг, төлөх өртгийг доор нэгтгэв. Өртгийг орлогын баримтын нэгж үнээр, эхэлж орсон барааг эхэлж зарсан (FIFO) зарчмаар тооцов.</p>
+                <table style="width:100%; border-collapse:collapse; font-size:10.5px;">
+                    <tr><th style="${th}">№</th><th style="${th} text-align:left;">Барааны нэр</th><th style="${th}">Нийт орсон</th><th style="${th}">Энэ үед зарсан</th><th style="${th}">Нэгж өртөг</th><th style="${th}">Төлөх дүн ₮</th><th style="${th}">Үлдэгдэл</th></tr>
+                    ${rows}
+                    <tr><td style="${th}" colspan="2">НИЙТ</td><td style="${th} text-align:right;">${c.rows.reduce((x, r) => x + r.recv, 0)}</td><td style="${th} text-align:right;">${a.qty}</td><td style="${th}"></td><td style="${th} text-align:right;">${money(c.total)}</td><td style="${th} text-align:right;">${c.rows.reduce((x, r) => x + r.stock, 0)}</td></tr>
+                </table>
+                <table style="margin:10px 0 0 auto; font-size:11px; border-collapse:collapse;">
+                    <tr><td style="padding:2px 8px;">Энэ үеийн борлуулалтын өртөг:</td><td style="padding:2px 8px; text-align:right;">${money(c.total)}₮</td></tr>
+                    <tr><td style="padding:2px 8px;">Өмнөх тооцооны төлөгдөөгүй үлдэгдэл:</td><td style="padding:2px 8px; text-align:right;">${money(a.prevDebt)}₮</td></tr>
+                    <tr><td style="padding:4px 8px; font-weight:700; border-top:2px solid #000;">НИЙТ ТӨЛӨХ ДҮН:</td><td style="padding:4px 8px; text-align:right; font-weight:700; border-top:2px solid #000;">${money(a.payable)}₮</td></tr>
+                </table>
+                ${c.missing ? `<p style="color:#b00;">Анхаар: ${c.missing} ширхэгийн өртөг тодорхойгүй тул дүнд ороогүй.</p>` : ''}
+                <p style="margin:14px 0 22px;">Дээрх тооцоог хоёр тал нягталж, зөрүүгүй болохыг баталгаажуулав. Зөрүү байвал актыг хүлээн авснаас хойш 5 хоногт мэдэгдэнэ үү.</p>
+                <table style="width:100%; font-size:11px;"><tr>
+                    <td style="width:50%; vertical-align:top;"><b>Нийлүүлэгчийг төлөөлж:</b><br>${e(a.sup.name || '')}<br><br>Гарын үсэг: ______________________<br><br>Тамга</td>
+                    <td style="vertical-align:top;"><b>Худалдан авагчийг төлөөлж:</b><br>${e(rc.companyName || 'Эвримоторс ХХК')}<br><br>Гарын үсэг: ______________________<br><br>Тамга</td></tr></table>
+            </div>`;
+        }
+        async function buildActPdf(a) {
+            await loadScriptOnce('htmlToImage', PDF_LIBS.htmlToImage);
+            await loadScriptOnce('PDFLib', PDF_LIBS.PDFLib);
+            const box = document.createElement('div');
+            box.className = 'pdf-capture'; box.style.width = '719px'; box.style.padding = '38px'; box.style.background = '#fff';
+            box.innerHTML = actHtml(a);
+            document.body.appendChild(box);
+            let dataUrl; try { dataUrl = await nodeToJpeg(box); } finally { box.remove(); }
+            const pdf = await PDFLib.PDFDocument.create();
+            const img = await pdf.embedJpg(Uint8Array.from(atob(dataUrl.split(',')[1]), ch => ch.charCodeAt(0)));
+            const W = 595.28, H = 841.89, k = Math.min(W / img.width, H / img.height);
+            pdf.addPage([W, H]).drawImage(img, { x: (W - img.width * k) / 2, y: H - img.height * k, width: img.width * k, height: img.height * k });
+            return new Blob([await pdf.save()], { type: 'application/pdf' });
+        }
+        async function actPdfPreview() {
+            const a = actData(); if (!a) return;
+            try { const blob = await buildActPdf(a); window.open(URL.createObjectURL(blob), '_blank'); }
+            catch (e) { alert('PDF үүсгэж чадсангүй: ' + e.message); }
+        }
+        async function sendSettlementAct() {
+            const a = actData(); if (!a || currentUserRole !== 'admin') return;
+            const v = prompt(`${a.sup.name || ''}-д тооцоо нийлсэн акт илгээх и-мэйл:\n(Нийт зарсан ${a.qty} ш · төлөх ${money(a.payable)}₮)`, a.sup.email || '');
+            if (v === null) return;
+            const to = cleanEmail(v);
+            if (!validEmail(to)) return alert('И-мэйл хаяг буруу байна.');
+            if (a.sup.id && a.sup.email !== to) db.collection('suppliers').doc(a.sup.id).update({ email: to }).catch(() => { });
+            showToastMsg(`📧 Акт бэлдэж байна...`);
+            try {
+                const blob = await buildActPdf(a), ym = `${a.now.getFullYear()}/${String(a.now.getMonth() + 1).padStart(2, '0')}`;
+                const name = `${a.no}_tootsoo_niilsen_akt.pdf`, path = `attachments/${ym}/${Date.now()}_${name}`;
+                await storage.ref(path).put(blob, { contentType: 'application/pdf' });
+                await db.collection('attachments').add({ entityType: 'supplier', entityId: a.sup.id || '', entityLabel: a.sup.name || '', title: `Тооцоо нийлсэн акт ${a.no} — ${a.sup.name || ''}`, category: 'Бусад', fileName: name, path, size: blob.size, contentType: 'application/pdf', auto: true, uploadedBy: currentUserEmail, uploadedAt: firebase.firestore.FieldValue.serverTimestamp(), uploadedAtLocal: a.now.toLocaleString('mn-MN') });
+                await db.collection('mailQueue').add({ type: 'settlement_act', supplierId: a.sup.id || '', customer: a.sup.name || '', invoiceNum: a.no, to, files: [{ path, name }],
+                    periodFrom: a.from ? fmtD(a.from) : '', periodTo: fmtD(a.now), qty: a.qty, total: a.payable, status: 'pending', createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                logAudit('settlement_act', `Тооцоо нийлсэн акт ${a.no} → ${a.sup.name || ''} (${to}), ${a.qty} ш, ${money(a.payable)}₮`);
+                showToastMsg(`📧 Акт ${esc(to)} руу илгээх дараалалд орлоо.`);
+            } catch (e) { alert('Акт илгээж чадсангүй: ' + e.message); }
         }
         function fmtD(d) { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())}`; }
         // Одоогийн борлуулалтын хурдаар үлдэгдэл хэдэн сард дуусах
