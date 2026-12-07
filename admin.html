@@ -181,6 +181,8 @@
             .inv-header { display: flex; justify-content: space-between; border-bottom: 2px solid #e61924; padding-bottom: 15px; margin-bottom: 20px; }
             .inv-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
             .inv-table th, .inv-table td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 12px; color: #000; }
+            .inv-table th { background: #f5f5f5; font-size: 10.5px; text-transform: uppercase; color: #444; }
+            .inv-table td small { color: #555; }
         }
 
         /* PDF үүсгэхэд нэхэмжлэхийг дэлгэцэн дээр (нуугдмал) зурах */
@@ -1938,14 +1940,12 @@
                 <div>
                     <img id="invLogoImg" class="inv-logo-img" src="Moty's_logo.webp" alt="Logo" style="max-width:200px; max-height:80px;" onerror="this.style.display='none'">
                     <div style="font-size:11px; color:#555; margin-top:6px;">
-                        <strong style="font-size:13px; color:#111;"><span id="invStoreName">Every Motors</span></strong><br>
-                        Компани: <span id="invCompName">Эвримоторс ХХК</span><br>
-                        Утас: <span id="invPhone">75751595</span> | Хаяг: <span id="invAddress">Улаанбаатар</span><span id="invEmailWrap"></span><br>
-                        <div id="invBankInfoContainer" style="margin-top:4px; white-space:pre-line; font-size:10px; color:#333;"></div>
+                        <strong style="font-size:13px; color:#111;"><span id="invStoreName">Every Motors</span></strong> · <span id="invCompName">Эвримоторс ХХК</span><br>
+                        Утас: <span id="invPhone">75751595</span> · <span id="invAddress">Улаанбаатар</span><span id="invEmailWrap"></span>
                     </div>
                 </div>
                 <div style="text-align:right;">
-                    <h2 id="invTitleHeader" style="color:#e61924; font-size:22px;">НЭХЭМЖЛЭХ</h2>
+                    <h2 id="invTitleHeader" style="color:#111; font-size:22px; letter-spacing:0.5px; margin:0;">НЭХЭМЖЛЭХ</h2>
                     <div style="font-size:12px; margin-top:4px;">
                         <strong>Дугаар:</strong> <span id="invNum">INV-000</span><br>
                         <strong>Огноо:</strong> <span id="invDate">2026-11-04</span><br>
@@ -1953,9 +1953,11 @@
                     </div>
                 </div>
             </div>
-            <div style="display:flex; justify-content:space-between; font-size:12px; background:#f8fafc; padding:12px; border-radius:6px; border:1px solid #e2e8f0;">
-                <div>Харилцагч: <span id="invCustName">-</span> (<span id="invCustPhone">-</span>)</div>
-                <div>Машин: <span id="invCustCar">-</span> | КМ: <span id="invCustKm">-</span></div>
+            <div style="display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:10px; font-size:12px; background:#f5f5f5; padding:10px 12px; border-radius:6px;">
+                <div><div style="font-size:9.5px; color:#777;">ХАРИЛЦАГЧ</div><b id="invCustName">-</b></div>
+                <div><div style="font-size:9.5px; color:#777;">УТАС</div><b id="invCustPhone">-</b></div>
+                <div><div style="font-size:9.5px; color:#777;">МАШИН</div><b id="invCustCar">-</b></div>
+                <div><div style="font-size:9.5px; color:#777;">КМ</div><b id="invCustKm">-</b></div>
             </div>
             <table class="inv-table" id="invTableElement">
                 <thead>
@@ -1967,18 +1969,19 @@
             <div style="margin-top: 10px; font-size: 12px; font-weight: bold; color: #333;">
                 Нийт барааны тоо ширхэг: <span id="invTotalQtyText">0</span> ш
             </div>
-            <div id="invTotalsSection" style="margin-top:10px; text-align:right; font-size:13px;">
-                <p>Дүн: <span id="invSubTotal">0</span> ₮</p>
-                <p id="invDiscountRow">Хөнгөлөлт: -<span id="invDiscount">0</span> ₮</p>
-                <p id="invAdvanceRow" style="display:none;">Урьдчилгаа төлсөн: <span id="invAdvancePaid">0</span> ₮</p>
-                <p style="font-size:16px; font-weight:bold; color:#e61924; margin-top:6px;"><span id="invFinalLabel">ЭЦСИЙН ҮЛДЭГДЭЛ ДҮН</span>: <span id="invFinalTotal">0</span> ₮</p>
+            <div id="invTotalsSection" style="margin:10px 0 0 auto; width:280px; font-size:12.5px;">
+                <div style="display:flex; justify-content:space-between; padding:3px 0;"><span>Дүн</span><span><span id="invSubTotal">0</span> ₮</span></div>
+                <div id="invDiscountRow" style="display:flex; justify-content:space-between; padding:3px 0;"><span>Хөнгөлөлт</span><span>−<span id="invDiscount">0</span> ₮</span></div>
+                <div id="invAdvanceRow" style="display:none; justify-content:space-between; padding:3px 0;"><span>Урьдчилгаа төлсөн</span><span><span id="invAdvancePaid">0</span> ₮</span></div>
+                <div style="display:flex; justify-content:space-between; align-items:baseline; border-top:2px solid #111; margin-top:4px; padding-top:6px; font-weight:bold;"><span id="invFinalLabel" style="font-size:12px;">ЭЦСИЙН ҮЛДЭГДЭЛ ДҮН</span><span style="font-size:17px;"><span id="invFinalTotal">0</span> ₮</span></div>
             </div>
+            <div id="invBankInfoContainer" style="display:none; margin-top:14px; white-space:pre-line; font-size:12px; border:1px solid #111; border-radius:6px; padding:8px 12px;"></div>
             <div id="invPayInfo" style="margin-top:10px; font-size:12px; color:#333;"></div>
-            <div id="invSignRow" style="margin-top:40px; display:flex; justify-content:space-between; font-size:12px;">
-                <div>Хүлээлгэн өгсөн: ........................................</div>
-                <div>Хүлээн авсан: ........................................</div>
+            <div id="invSignRow" style="margin-top:46px; display:flex; gap:40px; font-size:11px; color:#444;">
+                <div style="flex:1; border-top:1px solid #111; padding-top:4px;">Хүлээлгэн өгсөн (нэр, гарын үсэг)</div>
+                <div style="flex:1; border-top:1px solid #111; padding-top:4px;">Хүлээн авсан (нэр, гарын үсэг)</div>
             </div>
-            <div class="inv-footer" style="margin-top:30px; text-align:center; font-size:12px; font-weight:bold; color:#333; border-top:1px dashed #ccc; padding-top:15px;">
+            <div class="inv-footer" style="margin-top:30px; text-align:center; font-size:11px; color:#555; padding-top:10px;">
                 Манайхаар үйлчлүүлсэн танд баярлалаа!
             </div>
         </div>
@@ -1989,22 +1992,23 @@
                 <div>
                     <img id="plLogoImg" class="inv-logo-img" src="Moty's_logo.webp" alt="Logo" style="max-width:200px; max-height:80px;" onerror="this.style.display='none'">
                     <div style="font-size:11px; color:#555; margin-top:6px;">
-                        <strong style="font-size:13px; color:#111;"><span class="plStoreName">Every Motors</span></strong><br>
-                        Компани: <span class="plCompName">Эвримоторс ХХК</span><br>
+                        <strong style="font-size:13px; color:#111;"><span class="plStoreName">Every Motors</span></strong> · <span class="plCompName">Эвримоторс ХХК</span><br>
                         Утас: <span class="plPhone">75751595</span>
                     </div>
                 </div>
                 <div style="text-align:right;">
-                    <h2 style="color:#e61924; font-size:22px;">БАРАА ХҮЛЭЭЛЦЭХ ПАДААН (Packing List)</h2>
+                    <h2 style="color:#111; font-size:22px; letter-spacing:0.5px; margin:0;">БАРАА ХҮЛЭЭЛЦЭХ ПАДААН</h2>
                     <div style="font-size:12px; margin-top:4px;">
                         <strong>Дугаар:</strong> <span class="plNum">INV-000</span><br>
                         <strong>Огноо:</strong> <span class="plDate">2026-11-04</span>
                     </div>
                 </div>
             </div>
-            <div style="display:flex; justify-content:space-between; font-size:12px; background:#f8fafc; padding:12px; border-radius:6px; border:1px solid #e2e8f0;">
-                <div>Харилцагч: <span class="plCustName">-</span> (<span class="plCustPhone">-</span>)</div>
-                <div>Машин: <span class="plCustCar">-</span> | КМ: <span class="plCustKm">-</span></div>
+            <div style="display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:10px; font-size:12px; background:#f5f5f5; padding:10px 12px; border-radius:6px;">
+                <div><div style="font-size:9.5px; color:#777;">ХАРИЛЦАГЧ</div><b class="plCustName">-</b></div>
+                <div><div style="font-size:9.5px; color:#777;">УТАС</div><b class="plCustPhone">-</b></div>
+                <div><div style="font-size:9.5px; color:#777;">МАШИН</div><b class="plCustCar">-</b></div>
+                <div><div style="font-size:9.5px; color:#777;">КМ</div><b class="plCustKm">-</b></div>
             </div>
             <table class="inv-table">
                 <thead>
@@ -2016,9 +2020,9 @@
             <div style="margin-top: 15px; font-size: 13px; font-weight: bold; color: #000;">
                 Нийт барааны тоо ширхэг: <span id="plTotalQtyText">0</span> ш
             </div>
-            <div style="margin-top:50px; display:flex; justify-content:space-between; font-size:12px;">
-                <div>Хүлээлгэн өгсөн ажилтан: ........................................</div>
-                <div>Хүлээн авсан жолооч/ажилтан: ........................................</div>
+            <div style="margin-top:50px; display:flex; gap:40px; font-size:11px; color:#444;">
+                <div style="flex:1; border-top:1px solid #111; padding-top:4px;">Хүлээлгэн өгсөн ажилтан (нэр, гарын үсэг)</div>
+                <div style="flex:1; border-top:1px solid #111; padding-top:4px;">Хүлээн авсан жолооч/ажилтан (нэр, гарын үсэг)</div>
             </div>
             <div class="inv-footer" style="margin-top:40px; text-align:center; font-size:12px; font-weight:bold; color:#333; border-top:1px dashed #ccc; padding-top:15px;">
                 Манайхаар үйлчлүүлсэн танд баярлалаа!
@@ -2225,12 +2229,13 @@
             document.getElementById('invPhone').innerText = b.phone;
             document.getElementById('invAddress').innerText = b.address;
             document.getElementById('invEmailWrap').innerText = b.email ? ' | И-мэйл: ' + b.email : '';
-            document.getElementById('invBankInfoContainer').innerText = b.bank;
+            document.getElementById('invBankInfoContainer').innerText = b.bank ? 'Төлбөр шилжүүлэх данс:\n' + b.bank : '';
             document.querySelector('.plStoreName').innerText = b.store;
             document.querySelector('.plCompName').innerText = b.company;
             document.querySelector('.plPhone').innerText = b.phone;
             document.querySelectorAll('.inv-footer').forEach(el => el.innerText = b.footer);
         }
+        function showA4Bank(on) { const el = document.getElementById('invBankInfoContainer'); el.style.display = on && el.innerText.trim() ? 'block' : 'none'; }
         function applyA4PayInfo(paid) {
             const m = printMeta || {}, p = [];
             if (m.paymentMethod) p.push('Төлбөрийн хэлбэр: <b>' + esc(m.paymentMethod) + '</b>');
@@ -4588,12 +4593,12 @@
             document.getElementById('firstPageSection').style.display = 'block';
             document.getElementById('secondPagePackingSection').style.display = 'none';
 
-            document.getElementById('invTitleHeader').innerText = isPackingList ? "БАРАА ХҮЛЭЭЛЦЭХ ПАДААН (Packing List)" : (isPaidFull ? "ТӨЛБӨРИЙН БАРИМТ" : "ЗАХИАЛГЫН НЭХЭМЖЛЭХ");
+            document.getElementById('invTitleHeader').innerText = isPackingList ? "БАРАА ХҮЛЭЭЛЦЭХ ПАДААН" : (isPaidFull ? "ТӨЛБӨРИЙН БАРИМТ" : "НЭХЭМЖЛЭХ");
             document.getElementById('invNum').innerText = invNum;
             document.getElementById('invDate').innerText = dateStr.slice(0, 10);
             
             const dueDateWrapper = document.getElementById('invDueDateWrapper');
-            if (dueDate && !isPackingList) {
+            if (dueDate && !isPackingList && !isPaidFull) {
                 dueDateWrapper.style.display = 'block';
                 document.getElementById('invDueDate').innerText = dueDate;
             } else {
@@ -4603,7 +4608,7 @@
             document.getElementById('invCustName').innerText = custName;
             document.getElementById('invCustPhone').innerText = phone;
             document.getElementById('invCustCar').innerText = carNo;
-            document.getElementById('invCustKm').innerText = currentKm;
+            document.getElementById('invCustKm').innerText = Number(currentKm) > 0 ? Number(currentKm).toLocaleString('en-US') : '—';
 
             applyA4Branding(items);
 
@@ -4619,9 +4624,9 @@
                 totalQtyCount += (item.qty || 0);
                 let rowTotal = (item.price * item.qty) * (1 - (item.discountPercent || 0) / 100);
                 if (isPackingList) {
-                    list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;"><strong>${item.qty} ширхэг</strong></td></tr>`;
+                    list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;"><strong>${item.qty} ${item.unit === 'л' ? 'л' : 'ш'}</strong></td></tr>`;
                 } else {
-                    list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}${item.unit === 'л' ? ' л' : ''}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮${item.unit === 'л' ? '/л' : ''}</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
+                    list.innerHTML += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}${item.unit === 'л' ? ' л' : ''}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮${item.unit === 'л' ? '/л' : ''}${Number(item.discountPercent) ? '<br><small>−' + Number(item.discountPercent) + '%</small>' : ''}</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
                 }
             });
 
@@ -4629,11 +4634,11 @@
 
             if (!isPackingList) {
                 document.getElementById('invSubTotal').innerText = money(subTotal);
-                document.getElementById('invDiscount').innerText = money(discountAmount); document.getElementById('invDiscountRow').style.display = discountAmount > 0 ? '' : 'none';
+                document.getElementById('invDiscount').innerText = money(discountAmount); document.getElementById('invDiscountRow').style.display = discountAmount > 0 ? 'flex' : 'none';
                 
                 const advRow = document.getElementById('invAdvanceRow');
                 if (advancePaid > 0) {
-                    advRow.style.display = 'block';
+                    advRow.style.display = 'flex';
                     document.getElementById('invAdvancePaid').innerText = money(advancePaid);
                 } else {
                     advRow.style.display = 'none';
@@ -4642,7 +4647,8 @@
             }
             applyA4PayInfo(isPaidFull);
             document.getElementById('invPayInfo').style.display = isPackingList ? 'none' : '';
-            document.getElementById('invSignRow').style.display = isPackingList ? 'none' : 'flex';
+            document.getElementById('invSignRow').style.display = 'flex';
+            showA4Bank(!isPaidFull && !isPackingList);
 
             window.print();
         }
@@ -4654,7 +4660,7 @@
             document.getElementById('firstPageSection').style.display = 'block';
             document.getElementById('secondPagePackingSection').style.display = 'block';
 
-            document.getElementById('invTitleHeader').innerText = "ЗАХИАЛГЫН НЭХЭМЖЛЭХ";
+            document.getElementById('invTitleHeader').innerText = "НЭХЭМЖЛЭХ";
             document.getElementById('invNum').innerText = invNum;
             document.getElementById('invDate').innerText = dateStr.slice(0, 10);
             
@@ -4669,7 +4675,7 @@
             document.getElementById('invCustName').innerText = custName;
             document.getElementById('invCustPhone').innerText = phone;
             document.getElementById('invCustCar').innerText = carNo;
-            document.getElementById('invCustKm').innerText = currentKm;
+            document.getElementById('invCustKm').innerText = Number(currentKm) > 0 ? Number(currentKm).toLocaleString('en-US') : '—';
 
             applyA4Branding(items);
 
@@ -4681,16 +4687,16 @@
             items.forEach((item, idx) => {
                 totalQtyCount += (item.qty || 0);
                 let rowTotal = (item.price * item.qty) * (1 - (item.discountPercent || 0) / 100);
-                listHtml += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}${item.unit === 'л' ? ' л' : ''}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮${item.unit === 'л' ? '/л' : ''}</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
+                listHtml += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;">${item.qty}${item.unit === 'л' ? ' л' : ''}</td><td style="text-align:right;" class="price-col">${money(item.price)}₮${item.unit === 'л' ? '/л' : ''}${Number(item.discountPercent) ? '<br><small>−' + Number(item.discountPercent) + '%</small>' : ''}</td><td style="text-align:right;" class="price-col">${money(rowTotal)}₮</td></tr>`;
             });
             document.getElementById('invItemsList').innerHTML = listHtml;
             document.getElementById('invTotalQtyText').innerText = totalQtyCount;
 
             document.getElementById('invSubTotal').innerText = money(subTotal);
-            document.getElementById('invDiscount').innerText = money(discountAmount); document.getElementById('invDiscountRow').style.display = discountAmount > 0 ? '' : 'none';
+            document.getElementById('invDiscount').innerText = money(discountAmount); document.getElementById('invDiscountRow').style.display = discountAmount > 0 ? 'flex' : 'none';
             const advRow = document.getElementById('invAdvanceRow');
             if (advancePaid > 0) {
-                advRow.style.display = 'block';
+                advRow.style.display = 'flex';
                 document.getElementById('invAdvancePaid').innerText = money(advancePaid);
             } else {
                 advRow.style.display = 'none';
@@ -4699,17 +4705,18 @@
             applyA4PayInfo(false);
             document.getElementById('invPayInfo').style.display = '';
             document.getElementById('invSignRow').style.display = 'flex';
+            showA4Bank(true);
 
             document.querySelector('.plNum').innerText = invNum + "-PL";
             document.querySelector('.plDate').innerText = dateStr.slice(0, 10);
             document.querySelector('.plCustName').innerText = custName;
             document.querySelector('.plCustPhone').innerText = phone;
             document.querySelector('.plCustCar').innerText = carNo;
-            document.querySelector('.plCustKm').innerText = currentKm;
+            document.querySelector('.plCustKm').innerText = Number(currentKm) > 0 ? Number(currentKm).toLocaleString('en-US') : '—';
 
             let plListHtml = '';
             items.forEach((item, idx) => {
-                plListHtml += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;"><strong>${item.qty} ширхэг</strong></td></tr>`;
+                plListHtml += `<tr><td>${idx+1}</td><td>${esc(item.name)}${wNote(item)}</td><td style="text-align:center;"><strong>${item.qty} ${item.unit === 'л' ? 'л' : 'ш'}</strong></td></tr>`;
             });
             document.getElementById('plItemsList').innerHTML = plListHtml;
             document.getElementById('plTotalQtyText').innerText = totalQtyCount;
