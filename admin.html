@@ -1416,6 +1416,7 @@
             <form id="receiptSettingsForm" onsubmit="saveReceiptSettings(event)">
                 <div class="form-group"><label>Дэлгүүрийн нэр:</label><input type="text" id="cfgStoreName" required></div>
                 <div class="form-group"><label>Компанийн нэр:</label><input type="text" id="cfgCompanyName" required></div>
+                <div class="form-group"><label>Компанийн РД (баталгааны хуудсанд):</label><input type="text" id="cfgRegNo" inputmode="numeric" maxlength="10"></div>
                 <div class="flex-grid">
                     <div class="form-group"><label>Утас:</label><input type="text" id="cfgPhone" required></div>
                     <div class="form-group"><label>И-мэйл:</label><input type="text" id="cfgEmail"></div>
@@ -3168,6 +3169,7 @@
         function openReceiptSettingsModal() {
             document.getElementById('cfgStoreName').value = receiptConfig.storeName || '';
             document.getElementById('cfgCompanyName').value = receiptConfig.companyName || '';
+            document.getElementById('cfgRegNo').value = receiptConfig.regNo || '';
             document.getElementById('cfgPhone').value = receiptConfig.phone || '';
             document.getElementById('cfgEmail').value = receiptConfig.email || '';
             document.getElementById('cfgAddress').value = receiptConfig.address || '';
@@ -3183,6 +3185,7 @@
             await db.collection("settings").doc("receiptConfig").set({
                 storeName: document.getElementById('cfgStoreName').value,
                 companyName: document.getElementById('cfgCompanyName').value,
+                regNo: document.getElementById('cfgRegNo').value.trim(),
                 phone: document.getElementById('cfgPhone').value,
                 email: document.getElementById('cfgEmail').value,
                 address: document.getElementById('cfgAddress').value,
@@ -3915,38 +3918,91 @@
         // ===== БАТАЛГААНЫ ХУУДАС (A5) =====
         function warrantyNo(sale) { return 'БХ-' + String(sale.invoiceNum || '').replace(/^INV-/, ''); }
         function warrantyParts(sale, S) {
-            const items = (sale.items || []).filter(i => i.warrantyKm > 0 || i.warrantyMonths > 0 || i.warrantyUntilKm || i.warrantyUntilDate);
-            if (!items.length) return null;
+            const wItems = (sale.items || []).filter(i => i.warrantyKm > 0 || i.warrantyMonths > 0 || i.warrantyUntilKm || i.warrantyUntilDate);
+            if (!wItems.length) return null;
             const rc = receiptConfig || {}, delivery = sale.install === 'delivery';
-            const d = saleDate(sale) || new Date(), dStr = localISODate(d);
-            const kmTxt = Number(sale.km) > 0 ? Number(sale.km).toLocaleString() : '';
-            const until = i => {
-                const p = [];
-                if (i.warrantyUntilKm) p.push(Number(i.warrantyUntilKm).toLocaleString() + ' км');
-                else if (i.warrantyKm > 0) p.push(`суурилуулсан км + ${Number(i.warrantyKm).toLocaleString()}`);
-                if (i.warrantyUntilDate) p.push(i.warrantyUntilDate);
-                return p.join(' / ');
-            };
+            const d = saleDate(sale) || new Date();
             const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const fmt = n => Math.round(Number(n) || 0).toLocaleString('en-US');
+            const km = Number(sale.km) || 0;
+            // Баталгааны хугацаа: бараанаас (амортизатор 10,000 км, пүрш 12 сар г.м)
+            const wKm = Math.max(0, ...wItems.map(i => Number(i.warrantyKm) || 0));
+            const wMo = Math.max(0, ...wItems.map(i => Number(i.warrantyMonths) || 0));
+            const wLabel = [wKm ? fmt(wKm) + ' км' : '', wMo ? wMo + ' сар' : ''].filter(Boolean).join(' / ') || '10,000 км';
+            const untilKm = Math.max(0, ...wItems.map(i => Number(i.warrantyUntilKm) || 0));
+            const untilDate = wItems.map(i => i.warrantyUntilDate).filter(Boolean).sort().pop() || '';
+            const diag = (typeof diagnosticsList !== 'undefined' && sale.id) ? diagnosticsList.find(x => x.saleId === sale.id) : null;
+            const vin = sale.vin || (diag && diag.vin) || '';
+            const rows = (sale.items || []).map(i => { const unit = Math.round((Number(i.price) || 0) * (1 - (Number(i.discountPercent) || 0) / 100)); return { n: i.name, u: i.unit || 'ш', q: i.qty, p: unit, t: unit * (Number(i.qty) || 0), w: i.warrantyKm > 0 || i.warrantyMonths > 0 || i.warrantyUntilKm || i.warrantyUntilDate }; });
+            const total = sale.total != null ? sale.total : rows.reduce((a, r) => a + r.t, 0);
+            const engineers = delivery ? 'Хүргэлт / суурилуулалтгүй' : (sale.engineers || []).join(', ');
+            const plate = sale.carNo && sale.carNo !== 'Бүртгэлгүй' ? sale.carNo : '';
+            const cust = sale.customer && sale.customer !== 'Энгийн үйлчлүүлэгч' ? sale.customer : '';
+            const f = (label, val) => `<div class="f"><span>${label}</span><b>${val || '<i class="blank"></i>'}</b></div>`;
+            const dStr = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
             return { css: `
-                ${S === 'body' ? '@page { size: A5; margin: 10mm; }' : ''} ${S} { font-family: Arial, sans-serif; font-size: 11pt; color: #111; margin: 0; }
-                ${S} .top { display:flex; justify-content:space-between; border-bottom: 1.5px solid #111; padding-bottom: 6px; }
-                ${S} .muted { color:#555; font-size: 9pt; } ${S} h1 { font-size: 14pt; margin: 0; } ${S} .no { font-family: monospace; font-size: 12pt; }
-                ${S} .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; padding: 8px 0; border-bottom: 0.5px solid #999; font-size: 10pt; }
-                ${S} table { width:100%; border-collapse: collapse; margin: 8px 0; font-size: 10pt; } ${S} th { text-align:left; border-bottom: 0.5px solid #999; font-weight: 600; padding: 3px 0; }
-                ${S} td { padding: 3px 0; } ${S} .terms { border: 0.5px solid #999; border-radius: 6px; padding: 6px 8px; font-size: 8.5pt; color:#333; }
-                ${S} .sig { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; font-size: 9pt; } ${S} .line { border-bottom: 0.5px solid #111; height: 20px; }
+                ${S === 'body' ? '@page { size: A5 portrait; margin: 9mm 10mm; }' : ''}
+                ${S} { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; font-size: 9pt; line-height: 1.35; }
+                ${S} * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+                ${S} .top { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 6px; }
+                ${S} .top img { height: 34px; display: block; }
+                ${S} .top .co { font-size: 7.5pt; color: #555; margin-top: 3px; }
+                ${S} .top h1 { margin: 0; font-size: 15pt; letter-spacing: 0.5px; text-align: right; }
+                ${S} .top .meta { text-align: right; font-size: 8pt; color: #444; margin-top: 2px; }
+                ${S} .wbox { display: flex; margin: 10px 0; border: 1.5px solid #111; border-radius: 6px; overflow: hidden; }
+                ${S} .wbox > div { flex: 1; padding: 6px 8px; border-left: 1px solid #ccc; }
+                ${S} .wbox > div:first-child { border-left: none; background: #111; color: #fff; }
+                ${S} .wbox small { display: block; font-size: 7pt; color: #777; text-transform: uppercase; letter-spacing: 0.3px; }
+                ${S} .wbox > div:first-child small { color: #bbb; }
+                ${S} .wbox b { font-size: 11pt; }
+                ${S} .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+                ${S} .f { display: flex; justify-content: space-between; gap: 8px; border-bottom: 0.5px solid #ddd; padding: 4px 0; }
+                ${S} .f span { color: #666; white-space: nowrap; }
+                ${S} .f b { text-align: right; }
+                ${S} .f .blank { display: inline-block; width: 90px; }
+                ${S} table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                ${S} th { font-size: 7.5pt; color: #666; text-transform: uppercase; text-align: left; border-bottom: 1.2px solid #111; padding: 3px 2px; font-weight: 600; }
+                ${S} td { padding: 4px 2px; border-bottom: 0.5px solid #ddd; vertical-align: top; }
+                ${S} .r { text-align: right; white-space: nowrap; } ${S} .c { text-align: center; }
+                ${S} .tag { font-size: 6.5pt; border: 0.7px solid #111; border-radius: 3px; padding: 0 3px; margin-left: 4px; white-space: nowrap; }
+                ${S} tr.tot td { border-bottom: none; border-top: 1.2px solid #111; font-weight: bold; font-size: 10pt; padding-top: 5px; }
+                ${S} .terms { margin-top: 10px; background: #f4f4f4; border-radius: 6px; padding: 7px 9px; font-size: 7.8pt; color: #222; }
+                ${S} .terms b { font-size: 8.5pt; }
+                ${S} .terms ul { margin: 3px 0 0; padding-left: 14px; columns: 2; }
+                ${S} .sig { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; font-size: 8pt; color: #555; }
+                ${S} .sig div { border-top: 0.8px solid #111; padding-top: 3px; }
+                ${S} .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 7.5pt; color: #555; }
+                ${S} .stamp { border: 1.2px solid #444; padding: 2px; writing-mode: vertical-rl; font-size: 8pt; line-height: 1.1; color: #333; }
             `, body: `
-            <div class="top"><div><img src="${new URL(receiptBrand(sale.items).logo, location.href).href}" alt="" style="max-height:44px; max-width:200px; display:block; margin-bottom:4px;"><div class="muted">${e(rc.companyName || 'Эвримоторс ХХК')} · Kazama · RS★R · KIC · RUNS</div><div class="muted">Утас ${e(rc.phone || '')} · ${e(rc.address || '')}</div></div>
-            <div style="text-align:right;"><div style="font-weight:700;">Баталгааны хуудас</div><div class="no">№ ${e(warrantyNo(sale))}</div><div class="muted">${e(dStr)}</div></div></div>
-            <div class="grid"><div>Үйлчлүүлэгч: <b>${e(sale.customer || '')}</b></div><div>Утас: ${e(sale.phone || '')}</div>
-            <div>Машин: ${e(sale.carModel || '')}</div><div>Улсын №: ${e(sale.carNo && sale.carNo !== 'Бүртгэлгүй' ? sale.carNo : '')}</div>
-            <div>Суурилуулсан км: ${kmTxt ? '<b>' + e(kmTxt) + '</b>' : '______________'}</div><div>Баримт №: ${e(sale.invoiceNum || '')}</div>
-            ${delivery ? '<div style="grid-column:1/3;">Суурилуулсан огноо: ______________ (хүргэлтээр авсан — суурилуулах үед бөглөнө)</div>' : ''}</div>
-            <table><tr><th>Бараа</th><th style="text-align:center;">Тоо</th><th style="text-align:right;">Баталгаа дуусах</th></tr>
-            ${items.map(i => `<tr><td>${e(i.name)}</td><td style="text-align:center;">${e(i.qty)}</td><td style="text-align:right;"><b>${e(until(i))}</b></td></tr>`).join('')}</table>
-            <div class="terms"><b>Баталгааны нөхцөл</b><br>1. Амортизатор 10,000 км, пүрш 12 сарын баталгаатай (аль түрүүлж хүрснээр).<br>2. Баталгаа хүчинтэй байхын тулд энэ хуудсыг хадгална.<br>3. Осол, буруу ашиглалт, зөвшөөрөлгүй задалсан тохиолдолд баталгаа хамаарахгүй.<br>4. Баталгаат солилтыг зөвхөн Every Motors-т хийнэ.</div>
-            <div class="sig"><div>Суурилуулсан: <b>${delivery ? 'Хүргэлт / суурилуулалтгүй' : e((sale.engineers || []).join(', '))}</b><div class="line"></div>Гарын үсэг</div><div>Хүлээн авсан: <b>${e(sale.customer || '')}</b><div class="line"></div>Гарын үсэг</div></div>
+            <div class="top">
+                <div><img src="${new URL('runs_logo_bw.png', location.href).href}" alt="RUNS"><div class="co">${e(rc.companyName || 'Эвримоторс ХХК')}${rc.regNo ? ' · РД ' + e(rc.regNo) : ''}</div></div>
+                <div><h1>БАТАЛГААНЫ ХУУДАС</h1><div class="meta">№ ${e(warrantyNo(sale))} · ${e(dStr)}</div></div>
+            </div>
+            <div class="wbox">
+                <div><small>Баталгаа</small><b>${e(wLabel)}</b></div>
+                <div><small>Суурилуулсан гүйлт</small><b>${km ? e(fmt(km)) + ' км' : (delivery ? '—' : '')}</b></div>
+                <div><small>Баталгаа дуусах</small><b>${untilKm ? e(fmt(untilKm)) + ' км' : ''}${untilDate ? (untilKm ? '<br>' : '') + e(untilDate) : ''}${!untilKm && !untilDate ? (delivery ? 'суурилуулах үед' : '—') : ''}</b></div>
+            </div>
+            <div class="grid">
+                ${f('Худалдан авагч', e(cust))}
+                ${f('Утас', e(sale.phone || ''))}
+                ${f('Автомашин', e(sale.carModel || ''))}
+                ${f('Улсын дугаар', e(plate))}
+                ${f('Арлын дугаар', e(vin))}
+                ${f('Инженер', e(engineers))}
+                ${sale.vatRegNo ? f('Худалдан авагчийн РД', e(sale.vatRegNo)) : ''}
+                ${sale.vatRegNo ? f('Баримт', e(sale.invoiceNum || '')) : ''}
+            </div>
+            <table>
+                <tr><th style="width:14px">#</th><th>Бараа</th><th class="c" style="width:30px">Тоо</th><th class="r" style="width:62px">Үнэ</th><th class="r" style="width:70px">Нийт</th></tr>
+                ${rows.map((r, k) => `<tr><td>${k + 1}</td><td>${e(r.n)}${r.w ? '<span class="tag">баталгаат</span>' : ''}</td><td class="c">${e(r.q)} ${r.u !== 'ш' ? e(r.u) : ''}</td><td class="r">${fmt(r.p)}</td><td class="r">${fmt(r.t)}</td></tr>`).join('')}
+                <tr class="tot"><td></td><td>Нийт дүн</td><td></td><td></td><td class="r">${fmt(total)}₮</td></tr>
+            </table>
+            <div class="terms"><b>Баталгааны нөхцөл</b><br>Final Konnexion / RUNS брэндийн амортизатор, пүршийг зориулалт, зааврын дагуу ашигласан боловч баталгаат хугацаанд ажиллагаанд эвдрэл, доголдол гарвал засах эсвэл шинээр сольж өгнө. Дараах тохиолдолд баталгаа хамаарахгүй:
+                <ul><li>Өндөрлөх</li><li>Пүршинд өндөрлөгөө резин суулгах</li><li>Гулзайлгах</li><li>Осол, эвдрэл гэмтэл</li></ul>
+                Баталгаа эдлэхдээ энэ хуудсыг авчирна уу.</div>
+            <div class="sig"><div>Инженер: ${e(engineers)}</div><div>Худалдан авагч: ${e(cust)}</div></div>
+            <div class="foot"><span>Холбоо барих: <b>${e(rc.phone || '7575 1595')}</b>${rc.address ? ' · ' + e(rc.address) : ''}</span><span class="stamp">ファイナル<br>コネク<br>ション印</span></div>
             `, title: warrantyNo(sale) };
         }
         function printWarranty(sale) {
