@@ -521,6 +521,7 @@
         <button class="sb-item admin-only" style="display:none;" data-nav="web" onclick="showPage('web')"><i class="fa-solid fa-globe"></i> Вэб сайт <span class="sb-count" id="sbWebCount" style="display:none;"></span></button>
         <button class="sb-item admin-only" style="display:none;" data-nav="edits" onclick="showPage('edits')"><i class="fa-solid fa-pen-to-square"></i> Засварууд <span class="sb-count" id="sbEditsNew" style="display:none;"></span></button>
         <button class="sb-item admin-only" style="display:none;" data-nav="mail" onclick="showPage('mail')"><i class="fa-solid fa-envelope"></i> И-мэйл <span class="sb-count" id="sbMailErr" style="display:none;"></span></button>
+        <button class="sb-item admin-only" style="display:none;" data-nav="projects" onclick="showPage('projects')"><i class="fa-solid fa-briefcase"></i> Менежерийн төслүүд</button>
         <button class="sb-item admin-only" style="display:none;" data-nav="manage" onclick="showPage('manage')"><i class="fa-solid fa-screwdriver-wrench"></i> Удирдлага</button>
         <div class="sb-label">Хэрэгсэл</div>
         <button class="sb-item" onclick="openOilCalculatorModal()"><i class="fa-solid fa-calculator"></i> Тосны тооцоолуур</button>
@@ -759,6 +760,24 @@
             </div>
 
             <!-- 3. МЕНЕЖЕРИЙН УДИРДЛАГЫН ХЭСЭГ -->
+            <!-- МЕНЕЖЕРИЙН ХАРИУЦСАН ТӨСЛҮҮД (хамтын ажиллагааны гэрээ) -->
+            <div class="card admin-only" data-page="projects" style="display:none;">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-briefcase"></i> <span id="projTitle">Менежерийн хариуцсан төслүүд</span></h2>
+                    <button class="btn-sm btn-ghost" id="projBack" style="display:none;" onclick="renderProjects()"><i class="fa-solid fa-arrow-left"></i> Төслүүд</button>
+                </div>
+                <div id="projList"></div>
+                <div id="projView" style="display:none;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                        <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="exportSettlement()"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                        <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="actPdfPreview()"><i class="fa-solid fa-file-pdf"></i> Акт PDF</button>
+                        <button class="btn-sm" style="background:var(--accent-blue); color:#fff;" onclick="sendSettlementAct()"><i class="fa-solid fa-paper-plane"></i> Акт и-мэйлээр илгээх</button>
+                        <button class="btn-sm btn-brand" onclick="closeSettlement()"><i class="fa-solid fa-check"></i> Сарын тооцоо хаах (төлсөн)</button>
+                    </div>
+                    <div id="projBody"></div>
+                </div>
+            </div>
+
             <div class="card admin-only" data-page="manage" style="display:none;">
                 <div class="card-header">
                     <h2><i class="fa-solid fa-screwdriver-wrench"></i> Удирдлага</h2>
@@ -5613,38 +5632,76 @@
         // ===== НИЙЛҮҮЛЭГЧИЙН ТООЦОО =====
         // Нийлүүлэгчийн бараа зарагдах тусам өртгийг нь төлнө. Орлого (packing list) бүр нэг багц; борлуулалтыг FIFO-гоор
         // (эхний үлдэгдэл → хуучин орлого → шинэ орлого) багцад хуваарилж өртгийг тооцно.
-        // Хаасан тооцоо packingListPrivate-д «settle_…» id-тай (kind: 'settlement') хадгалагдана — зөвхөн менежер харна.
-        let setlCtx = null, setlOps = [];
+        // Хамтран ажиллагч (жишээ нь AIC Co., Ltd): нийлүүлэгч дээр currency (MNT/JPY), share (ашгийн хувь, %), vatExcl тохируулна.
+        //   Цэвэр ашиг = борлуулалт (НӨАТ-гүй) − борлуулсан барааны өртөг (валют × ханш) − шууд зардал + өмнөх үеийн алдагдал
+        //   Шилжүүлэх = өртөг + цэвэр ашгийн share%. Алдагдал гарвал дараагийн үед шилжинэ.
+        // Хаасан тооцоо (kind: 'settlement'), зардал (kind: 'expense'), гэрээ/баримт (kind: 'supplierDoc') нь
+        // packingListPrivate-д хадгалагдана — зөвхөн менежер харна.
+        let setlCtx = null, setlOps = [], setlView = { box: 'setlBody', sid: null };
+        const EXP_CATS = ['Гаалийн татвар', 'Тээвэр', 'Маркетинг', 'Цалин', 'Бусад'];
+        const curSym = cur => cur === 'JPY' ? '¥' : cur === 'USD' ? '$' : '₮';
+        const fmtCur = (v, cur) => cur === 'JPY' || cur === 'USD' ? curSym(cur) + money(v) : money(v) + '₮';
         async function openSettlement() {
             if (currentUserRole !== 'admin') return;
             // 20л сав задлалт: задалсан сав = тэр савыг борлуулсанд тооцно (задгайгаар литрээр зарагдана)
             try { setlOps = (await db.collection('drumOpenings').get()).docs.map(d => d.data()); } catch (e) { console.warn('drumOpenings:', e); }
+            setlView = { box: 'setlBody', sid: null };
             const sel = document.getElementById('setlSupplier'), cur = sel.value;
             sel.innerHTML = suppliers.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'mn')).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
             if (cur && suppliers.some(x => x.id === cur)) sel.value = cur;
             document.getElementById('setlModal').style.display = 'flex';
             renderSettlement();
         }
-        function settlementsOf(sid) { return Object.entries(plPrivate).filter(([id, x]) => x && x.kind === 'settlement' && x.supplierId === sid).map(([id, x]) => ({ id, ...x })).sort((a, b) => String(a.closedAt).localeCompare(String(b.closedAt))); }
+        // Менежерийн төслүүд: ашиг хуваах гэрээтэй (share > 0) нийлүүлэгч бүр нэг төсөл
+        function renderProjects() {
+            if (currentUserRole !== 'admin') return;
+            document.getElementById('projTitle').textContent = 'Менежерийн хариуцсан төслүүд';
+            document.getElementById('projBack').style.display = 'none';
+            document.getElementById('projView').style.display = 'none';
+            const list = document.getElementById('projList'); list.style.display = 'block';
+            const ps = suppliers.filter(x => Number(x.share) > 0);
+            list.innerHTML = ps.length ? ps.map(x => {
+                const n = inventory.filter(p => p.supplierId === x.id).length, st = settlementsOf(x.id), last = st[st.length - 1];
+                return `<div class="rc-item" style="cursor:pointer;" onclick="openProject('${esc(x.id)}')"><div><b style="font-size:1.05rem;">📁 ${esc(x.projectName || x.name)}</b><br><small style="color:var(--text-muted);">${esc(x.name)} · ${n} бараа · ашиг ${x.share}:${100 - x.share} · ${esc(x.currency || 'MNT')}${last ? ' · сүүлийн тооцоо ' + new Date(last.closedAt).toLocaleDateString('mn-MN') : ' · тооцоо хийгээгүй'}</small></div><i class="fa-solid fa-chevron-right" style="color:var(--text-muted);"></i></div>`;
+            }).join('') : '<p class="rc-empty">Төсөл алга. Нийлүүлэгчийн тооцоо → ⚙ Нөхцөл хэсэгт ашгийн хувийг тохируулбал энд гарна.</p>';
+        }
+        async function openProject(sid) {
+            if (currentUserRole !== 'admin') return;
+            const sup = suppliers.find(x => x.id === sid); if (!sup) return;
+            try { setlOps = (await db.collection('drumOpenings').get()).docs.map(d => d.data()); } catch (e) { console.warn('drumOpenings:', e); }
+            setlView = { box: 'projBody', sid };
+            document.getElementById('projTitle').textContent = sup.projectName || sup.name;
+            document.getElementById('projBack').style.display = '';
+            document.getElementById('projList').style.display = 'none';
+            document.getElementById('projView').style.display = 'block';
+            renderSettlement();
+        }
+        function privOf(kind, sid) { return Object.entries(plPrivate).filter(([id, x]) => x && x.kind === kind && x.supplierId === sid).map(([id, x]) => ({ id, ...x })); }
+        function settlementsOf(sid) { return privOf('settlement', sid).sort((a, b) => String(a.closedAt).localeCompare(String(b.closedAt))); }
         function computeSettlement(sid) {
+            const sup = suppliers.find(x => x.id === sid) || {};
             const prods = inventory.filter(p => p.supplierId === sid && !isServiceProduct(p));
             const prev = settlementsOf(sid), last = prev[prev.length - 1];
             const settledQty = {}; prev.forEach(st => Object.entries(st.lines || {}).forEach(([pid, l]) => settledQty[pid] = (settledQty[pid] || 0) + (Number(l.sold) || 0)));
             const plSort = (a, b) => (b.opening ? 1 : 0) - (a.opening ? 1 : 0) || String(a.date || '').localeCompare(String(b.date || '')) || rcTime(a) - rcTime(b);
             const pls = packingLists.filter(pl => pl.status === 'received' && pl.receivedQty).sort(plSort);
             const periodFrom = last ? new Date(last.closedAt) : null;
+            const inPeriod = d => !periodFrom || d > periodFrom;
             const rows = prods.map(p => {
                 // Багцууд (FIFO дарааллаар)
                 const batches = pls.filter(pl => p.id in pl.receivedQty).map(pl => ({ code: pl.code, date: pl.date, qty: Number(pl.receivedQty[p.id]) || 0, cost: ((plPrivate[pl.id] || {}).cost || {})[p.id] }));
-                let soldAll = 0, soldPeriod = 0, revPeriod = 0, firstSale = null, lastSale = null;
+                let soldAll = 0, soldPeriod = 0, revPeriod = 0, vatPeriod = 0, firstSale = null, lastSale = null;
                 salesData.forEach(sl => {
                     if (sl.opening || sl.status === 'returned') return;
-                    (sl.items || []).forEach(i => { if (i.id !== p.id) return; const q = Number(i.qty) || 0, d = saleDate(sl); soldAll += q; if (!firstSale || d < firstSale) firstSale = d; if (!lastSale || d > lastSale) lastSale = d; if (!periodFrom || d > periodFrom) { soldPeriod += q; revPeriod += itemNet(i); } });
+                    (sl.items || []).forEach(i => { if (i.id !== p.id) return; const q = Number(i.qty) || 0, d = saleDate(sl); soldAll += q; if (!firstSale || d < firstSale) firstSale = d; if (!lastSale || d > lastSale) lastSale = d; if (inPeriod(d)) { soldPeriod += q; revPeriod += itemNet(i); if (sl.vat) vatPeriod += itemNet(i) / 11; } });
                 });
-                // Хугацаа: анх орсон огнооноос өнөөдрийг хүртэл; сард дунджаар хэд зарагдаж, үлдэгдэл хэдэн сард дуусах вэ
+                // 20л сав: задалсан сав = борлуулсан; задгайгаар зарсан литрийн орлого энэ бараанд орно
                 const opens = setlOps.filter(o => o.drumId === p.id), lo = looseOfDrum(p);
-                opens.forEach(o => { const d = o.at && o.at.toDate ? o.at.toDate() : null; soldAll += 1; if (d && (!periodFrom || d > periodFrom)) soldPeriod += 1; if (d && (!lastSale || d > lastSale)) lastSale = d; if (d && (!firstSale || d < firstSale)) firstSale = d; });
-                let looseL = 0; if (lo) salesData.forEach(sl => { if (sl.opening || sl.status === 'returned') return; (sl.items || []).forEach(i => { if (i.id === lo.id) looseL += Number(i.qty) || 0; }); });
+                opens.forEach(o => { const d = o.at && o.at.toDate ? o.at.toDate() : null; soldAll += 1; if (d && inPeriod(d)) soldPeriod += 1; if (d && (!lastSale || d > lastSale)) lastSale = d; if (d && (!firstSale || d < firstSale)) firstSale = d; });
+                let looseL = 0, looseRev = 0;
+                if (lo) salesData.forEach(sl => { if (sl.opening || sl.status === 'returned') return; (sl.items || []).forEach(i => { if (i.id !== lo.id) return; looseL += Number(i.qty) || 0; if (inPeriod(saleDate(sl))) { looseRev += itemNet(i); if (sl.vat) vatPeriod += itemNet(i) / 11; } }); });
+                revPeriod += looseRev;
+                // Хугацаа: анх орсон огнооноос өнөөдрийг хүртэл; сард дунджаар хэд зарагдаж, үлдэгдэл хэдэн сард дуусах вэ
                 const ds = batches.map(b => b.date).filter(Boolean).sort(), firstIn = ds.length ? new Date(ds[0] + 'T00:00:00') : firstSale;
                 const lastIn = ds.length ? new Date(ds[ds.length - 1] + 'T00:00:00') : null;
                 const days = firstIn ? Math.max(1, Math.round((Date.now() - firstIn) / 864e5)) : 0;
@@ -5659,32 +5716,108 @@
                 if (to > pos) missing += to - Math.max(from, pos);
                 const owedQty = Math.max(0, to - from);
                 const monthsLeft = perMonth > 0 ? stock / perMonth : (stock > 0 ? Infinity : 0);
-                return { id: p.id, name: p.name, opened: opens.length, looseL: roundL(looseL), looseStock: lo ? roundL(Number(lo.stock) || 0) : 0, firstIn, lastIn, firstSale, lastSale, days, perMonth, monthsLeft, recv: recv + unknown, soldAll, soldPeriod, owedQty, stock, pct: recv + unknown ? Math.round(soldAll / (recv + unknown) * 100) : 0, amount: Math.round(amount), missing, rev: Math.round(revPeriod), unknown };
+                return { id: p.id, name: p.name, opened: opens.length, looseL: roundL(looseL), looseStock: lo ? roundL(Number(lo.stock) || 0) : 0, firstIn, lastIn, firstSale, lastSale, days, perMonth, monthsLeft, recv: recv + unknown, soldAll, soldPeriod, owedQty, stock, pct: recv + unknown ? Math.round(soldAll / (recv + unknown) * 100) : 0, amount: Math.round(amount), missing, rev: Math.round(revPeriod), vat: vatPeriod, unknown };
             });
             rows.sort((a, b) => b.pct - a.pct || b.soldAll - a.soldAll || a.name.localeCompare(b.name));
             const allIn = rows.map(r => r.firstIn).filter(Boolean).sort((a, b) => a - b)[0] || null;
-            return { sid, rows, prev, periodFrom, allIn, total: rows.reduce((a, r) => a + r.amount, 0), missing: rows.reduce((a, r) => a + r.missing, 0) };
+            // Энэ үеийн зардал: өмнөх тооцоонд ороогүй бүх зардал
+            const used = new Set(); prev.forEach(st => (st.expenseIds || []).forEach(id => used.add(id)));
+            const expenses = privOf('expense', sid).filter(x => !used.has(x.id)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+            return { sid, sup, cur: sup.currency || 'MNT', share: Number(sup.share) || 0, vatExcl: sup.vatExcl !== false, rows, prev, last, periodFrom, allIn, expenses,
+                total: rows.reduce((a, r) => a + r.amount, 0), missing: rows.reduce((a, r) => a + r.missing, 0), rev: rows.reduce((a, r) => a + r.rev, 0), vatAmt: Math.round(rows.reduce((a, r) => a + r.vat, 0)) };
+        }
+        // Ашиг хуваарилалт (share > 0 үед). rate: 1 валют = ? ₮ (төгрөг бол 1)
+        function profitCalc(c, rate) {
+            const r = c.cur === 'MNT' ? 1 : Number(rate) || 0;
+            // НӨАТ: зөвхөн НӨАТ-ын баримт гаргасан борлуулалтын 1/11
+            const revGross = c.rev, vat = c.vatExcl ? c.vatAmt : 0, revNet = revGross - vat;
+            const costMNT = Math.round(c.total * r), exp = c.expenses.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+            const carryIn = Math.min(0, Number(c.last && c.last.carryOut) || 0);
+            const profit = revNet - costMNT - exp + carryIn;
+            const partner = profit > 0 ? Math.round(profit * c.share / 100) : 0, ours = profit > 0 ? profit - partner : 0;
+            const payoutMNT = costMNT + partner;
+            const byCat = {}; c.expenses.forEach(x => byCat[x.category || 'Бусад'] = (byCat[x.category || 'Бусад'] || 0) + (Number(x.amount) || 0));
+            return { r, revGross, vat, revNet, costMNT, exp, byCat, carryIn, profit, partner, ours, payoutMNT, payoutCur: r ? payoutMNT / r : 0, carryOut: profit < 0 ? profit : 0 };
+        }
+        function setlRate() { const v = Number(String((document.getElementById('setlRate') || {}).value || '').replace(',', '.')); return v > 0 ? v : 0; }
+        // Тооцоо хаах/акт илгээх дүн: хамтран ажиллагч бол өртөг + ашгийн хувь (валютаар), бусад үед зөвхөн өртөг
+        function setlPayable(c) {
+            if (!c.share) return { amount: c.total, pc: null };
+            const rate = setlRate();
+            if (c.cur !== 'MNT' && !rate) return { amount: null, pc: null };
+            const pc = profitCalc(c, rate);
+            return { amount: c.cur === 'MNT' ? pc.payoutMNT : Math.round(pc.payoutCur), pc };
         }
         function renderSettlement() {
-            const sid = document.getElementById('setlSupplier').value, box = document.getElementById('setlBody');
+            const sid = setlView.sid || document.getElementById('setlSupplier').value, box = document.getElementById(setlView.box);
             if (!sid) { box.innerHTML = '<p class="rc-empty">Нийлүүлэгч бүртгэгдээгүй байна.</p>'; return; }
             const c = setlCtx = computeSettlement(sid);
             if (!c.rows.length) { box.innerHTML = '<p class="rc-empty">Энэ нийлүүлэгчид холбогдсон бараа алга. Бараа засах цонхноос нийлүүлэгчийг сонгоно уу.</p>'; return; }
-            const R = c.rows, sum = k => R.reduce((a, r) => a + r[k], 0);
+            const R = c.rows, sum = k => R.reduce((a, r) => a + r[k], 0), sym = curSym(c.cur);
             const tile = (l, v, col) => `<div style="flex:1; min-width:130px; padding:10px; border:1px solid var(--border); border-radius:10px;"><small style="color:var(--text-muted);">${l}</small><div style="font-size:1.2rem; font-weight:700; ${col ? 'color:' + col : ''}">${v}</div></div>`;
             const top = R.filter(r => r.soldAll > 0).slice(0, 3), dead = R.filter(r => r.soldAll === 0 && r.stock > 0);
+            const btn = 'background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);';
+            const defRate = (c.last && c.last.rate) || c.sup.defaultRate || '';
+            const rateIn = document.getElementById('setlRate'), rateVal = rateIn && rateIn.dataset.sid === sid ? rateIn.value : defRate;
+            // Ашиг хуваарилалтын хэсэг
+            let profitHtml = '';
+            if (c.share) {
+                const rate = c.cur === 'MNT' ? 1 : Number(String(rateVal).replace(',', '.')) || 0;
+                const pc = rate ? profitCalc(c, rate) : null;
+                const line = (l, v, b) => `<tr><td style="padding:3px 8px;${b ? ' font-weight:700; border-top:1px solid var(--border);' : ''}">${l}</td><td style="padding:3px 8px; text-align:right; white-space:nowrap;${b ? ' font-weight:700; border-top:1px solid var(--border);' : ''}">${v}</td></tr>`;
+                profitHtml = `<div style="border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+                        <b>💹 Ашиг хуваарилалт (${c.share}% : ${100 - c.share}%)</b>
+                        ${c.cur !== 'MNT' ? `<label style="display:flex; gap:6px; align-items:center;">Ханш: 1${sym} = <input id="setlRate" data-sid="${esc(sid)}" type="number" step="0.01" min="0" value="${esc(String(rateVal))}" style="width:90px;" onchange="renderSettlement()" onkeydown="if(event.key==='Enter')renderSettlement()"> ₮ <small style="color:var(--text-muted);">(шилжүүлэх өдрийн ханш)</small></label>` : ''}
+                        <button class="btn-sm" style="${btn} margin-left:auto;" onclick="editSupplierTerms()">⚙ Нөхцөл</button>
+                    </div>
+                    ${pc ? `<table style="width:100%; max-width:560px;">
+                        ${line('Борлуулалтын орлого (НӨАТ-тэй)', money(pc.revGross) + '₮')}
+                        ${c.vatExcl ? line('НӨАТ (НӨАТ-ын баримттай борлуулалтын 1/11)', '−' + money(pc.vat) + '₮') : ''}
+                        ${line('Борлуулсан барааны өртөг' + (c.cur !== 'MNT' ? ` (${fmtCur(c.total, c.cur)} × ${rate})` : ''), '−' + money(pc.costMNT) + '₮')}
+                        ${Object.entries(pc.byCat).map(([k, v]) => line('Зардал: ' + esc(k), '−' + money(v) + '₮')).join('')}
+                        ${pc.carryIn ? line('Өмнөх үеийн алдагдал', money(pc.carryIn) + '₮') : ''}
+                        ${line('ЦЭВЭР АШИГ', `<span style="color:${pc.profit < 0 ? 'var(--danger)' : 'var(--success)'};">${money(pc.profit)}₮</span>`, true)}
+                        ${line(`${esc(c.sup.name || '')}-ийн хувь ${c.share}%`, money(pc.partner) + '₮')}
+                        ${line(`Манай хувь ${100 - c.share}%`, money(pc.ours) + '₮')}
+                        ${line(`${esc(c.sup.name || '')}-д шилжүүлэх (өртөг + ашгийн хувь)`, `${money(pc.payoutMNT)}₮${c.cur !== 'MNT' ? ' = <span style="color:var(--danger);">' + fmtCur(pc.payoutCur, c.cur) + '</span>' : ''}`, true)}
+                    </table>${pc.profit < 0 ? '<p class="rc-err" style="margin:6px 0 0;">Алдагдал гарсан — дараагийн үед шилжинэ.</p>' : ''}` : '<p class="rc-err" style="margin:0;">Ашгийг тооцохын тулд ханшаа оруулна уу.</p>'}
+                </div>`;
+            }
+            // Зардал, гэрээ/баримт
+            const docs = privOf('supplierDoc', sid);
+            const fileBtn = x => x.scanPath ? `<button class="btn-sm" style="${btn}" onclick="rcOpenFile('${esc(x.scanPath)}')">📄</button>` : '<small class="rc-err">баримтгүй</small>';
+            const expHtml = `<div class="rc-h3" style="margin-top:12px;">Энэ үеийн зардал ${c.share ? '' : '<small style="color:var(--text-muted); font-weight:400;">(мэдээллийн зорилгоор)</small>'}</div>
+                ${c.expenses.length ? c.expenses.map(x => `<div class="rc-item"><div><b>${esc(x.date || '')}</b> · ${esc(x.category || '')} · <b>${money(x.amount)}₮</b>${x.note ? `<br><small style="color:var(--text-muted);">${esc(x.note)}</small>` : ''}</div><div style="display:flex; gap:6px;">${fileBtn(x)}<button class="btn-sm btn-danger" title="Устгах" onclick="deleteSetlPriv('${esc(x.id)}')">×</button></div></div>`).join('') : '<p class="rc-empty">Зардал бүртгээгүй.</p>'}
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:6px;">
+                    <input type="date" id="expDate" value="${localISODate(new Date())}" style="width:140px;">
+                    <select id="expCat">${EXP_CATS.map(k => `<option>${k}</option>`).join('')}</select>
+                    <input type="number" id="expAmount" placeholder="Дүн ₮" min="0" style="width:120px;">
+                    <input type="text" id="expNote" placeholder="Тайлбар" style="flex:1; min-width:140px;">
+                    <input type="file" id="expFile" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx" style="max-width:200px;">
+                    <button class="btn-sm btn-primary" onclick="addSetlExpense()">+ Зардал</button>
+                </div>
+                <div class="rc-h3" style="margin-top:12px;">Гэрээ, баримт бичиг</div>
+                ${docs.length ? docs.map(x => `<div class="rc-item"><div><b>${esc(x.title || x.scanName || '')}</b><br><small style="color:var(--text-muted);">${esc(x.atLocal || '')} · ${esc(staffLabel(x.by))}</small></div><div style="display:flex; gap:6px;">${fileBtn(x)}<button class="btn-sm btn-danger" title="Устгах" onclick="deleteSetlPriv('${esc(x.id)}')">×</button></div></div>`).join('') : '<p class="rc-empty">Хавсаргасан баримт алга.</p>'}
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:6px;">
+                    <input type="text" id="docTitle" placeholder="Нэр (жишээ: Хамтын гэрээ 2026.05.27)" style="flex:1; min-width:200px;">
+                    <input type="file" id="docFile" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx" style="max-width:220px;">
+                    <button class="btn-sm btn-primary" onclick="addSetlDoc()">📎 Хавсаргах</button>
+                </div>`;
             box.innerHTML = `
                 <p style="margin:0 0 8px; color:var(--text-muted); font-size:0.85rem;">Анх орсон: <b>${c.allIn ? fmtD(c.allIn) : '—'}</b> · өнөөдөр <b>${fmtD(new Date())}</b>${c.allIn ? ` (${Math.round((Date.now() - c.allIn) / 864e5)} хоног)` : ''} · Тооцооны үе: <b>${c.periodFrom ? fmtD(c.periodFrom) + '-аас' : 'эхнээс'}</b> өнөөдрийг хүртэл</p>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
                     ${tile('Нийт орсон', sum('recv') + ' ш')}
                     ${tile('Нийт зарсан', sum('soldAll') + ' ш (' + (sum('recv') ? Math.round(sum('soldAll') / sum('recv') * 100) : 0) + '%)')}
                     ${tile('Үлдэгдэл', sum('stock') + ' ш')}
-                    ${tile('Энэ үед төлөх (' + sum('owedQty') + ' ш)', money(c.total) + '₮', 'var(--danger)')}
+                    ${tile('Энэ үеийн борлуулалт', money(c.rev) + '₮')}
+                    ${tile('Энэ үед зарсны өртөг (' + sum('owedQty') + ' ш)', fmtCur(c.total, c.cur), 'var(--danger)')}
                 </div>
-                ${c.missing ? `<p class="rc-err" style="margin:0 0 8px;">⚠️ ${c.missing} ширхэгийн өртөг тодорхойгүй (packing list-гүй үлдэгдэл) — дүнд ороогүй. Тэдгээрийг «зөвхөн өртөг» packing list-ээр бүртгэнэ үү.</p>` : ''}
+                ${c.missing ? `<p class="rc-err" style="margin:0 0 8px;">⚠️ ${c.missing} ширхэгийн өртөг тодорхойгүй (packing list-гүй эсвэл өртөг оруулаагүй) — дүнд ороогүй.</p>` : ''}
+                ${profitHtml}
                 <p style="margin:0 0 8px; font-size:0.85rem;">🔥 Хамгийн их: ${top.map(r => `<b>${esc(r.name)}</b> ${r.pct}%`).join(', ') || '—'}<br>🧊 Огт зарагдаагүй: ${dead.length ? dead.map(r => esc(r.name) + ' (' + r.stock + ')').join(', ') : '—'}</p>
                 <div class="scroll-box" style="max-height:50vh;"><table>
-                    <thead><tr><th>Бараа</th><th>Орсон огноо</th><th style="text-align:right;">Орсон</th><th style="text-align:right;">Зарсан</th><th style="text-align:right;">%</th><th>Сүүлд зарсан</th><th style="text-align:right;" title="Сард дунджаар зарагдсан тоо">Сард</th><th style="text-align:right;" title="Одоогийн хурдаар үлдэгдэл дуусах хугацаа">Дуусах</th><th style="text-align:right;">Үлдэгдэл</th><th style="text-align:right;">Энэ үед зарсан</th><th style="text-align:right;">Төлөх</th></tr></thead>
+                    <thead><tr><th>Бараа</th><th>Орсон огноо</th><th style="text-align:right;">Орсон</th><th style="text-align:right;">Зарсан</th><th style="text-align:right;">%</th><th>Сүүлд зарсан</th><th style="text-align:right;" title="Сард дунджаар зарагдсан тоо">Сард</th><th style="text-align:right;" title="Одоогийн хурдаар үлдэгдэл дуусах хугацаа">Дуусах</th><th style="text-align:right;">Үлдэгдэл</th><th style="text-align:right;">Энэ үед зарсан</th><th style="text-align:right;">Борлуулалт ₮</th><th style="text-align:right;">Өртөг ${sym}</th></tr></thead>
                     <tbody>${R.map(r => `<tr>
                         <td><span style="cursor:pointer;" onclick="openProductHistory('${esc(r.id)}')">${esc(r.name)}</span>${r.opened ? `<br><small style="color:var(--text-muted);">🛢 ${r.opened} сав задалсан · задгай ${fmtL(r.looseL)} л зарсан, ${fmtL(r.looseStock)} л үлдсэн</small>` : ''}</td>
                         <td style="white-space:nowrap;"><small>${r.firstIn ? fmtD(r.firstIn) : '—'}${r.lastIn && r.firstIn && r.lastIn - r.firstIn > 864e5 ? '<br>сүүлд ' + fmtD(r.lastIn) : ''}</small></td>
@@ -5694,80 +5827,169 @@
                         <td style="text-align:right;">${r.perMonth ? r.perMonth.toFixed(1) : '0'}</td>
                         <td style="text-align:right; white-space:nowrap;">${fmtLeft(r)}</td>
                         <td style="text-align:right;">${r.stock}</td><td style="text-align:right;">${r.owedQty}</td>
-                        <td style="text-align:right; font-weight:700;">${r.amount ? money(r.amount) + '₮' : '—'}${r.missing ? ' <small class="rc-err">+' + r.missing + 'ш ?</small>' : ''}</td></tr>`).join('')}
+                        <td style="text-align:right;">${r.rev ? money(r.rev) : '—'}</td>
+                        <td style="text-align:right; font-weight:700;">${r.amount ? fmtCur(r.amount, c.cur) : '—'}${r.missing ? ' <small class="rc-err">+' + r.missing + 'ш ?</small>' : ''}</td></tr>`).join('')}
                     </tbody></table></div>
+                ${expHtml}
                 <div class="rc-h3" style="margin-top:12px;">Өмнөх тооцоонууд</div>
-                ${c.prev.length ? c.prev.slice().reverse().map(st => `<div class="rc-item"><div><b>${new Date(st.closedAt).toLocaleDateString('mn-MN')}</b> · ${Object.values(st.lines || {}).reduce((a, l) => a + (Number(l.sold) || 0), 0)} ш · төлөх ${money(st.total)}₮ · <span style="color:var(--success);">төлсөн ${money(st.paid)}₮</span>${st.note ? `<br><small style="color:var(--text-muted);">${esc(st.note)}</small>` : ''}</div><small style="color:var(--text-muted);">${esc(staffLabel(st.by))}</small></div>`).join('') : '<p class="rc-empty">Одоогоор хаасан тооцоо алга.</p>'}`;
+                ${c.prev.length ? c.prev.slice().reverse().map(st => `<div class="rc-item"><div><b>${new Date(st.closedAt).toLocaleDateString('mn-MN')}</b> · ${Object.values(st.lines || {}).reduce((a, l) => a + (Number(l.sold) || 0), 0)} ш · төлөх ${fmtCur(st.total, st.currency || 'MNT')} · <span style="color:var(--success);">төлсөн ${fmtCur(st.paid, st.currency || 'MNT')}</span>${st.rate ? ` · ханш ${st.rate}` : ''}${st.profit !== undefined ? ` · цэвэр ашиг ${money(st.profit)}₮` : ''}${st.note ? `<br><small style="color:var(--text-muted);">${esc(st.note)}</small>` : ''}</div><small style="color:var(--text-muted);">${esc(staffLabel(st.by))}</small></div>`).join('') : '<p class="rc-empty">Одоогоор хаасан тооцоо алга.</p>'}`;
+        }
+        async function editSupplierTerms() {
+            const c = setlCtx; if (!c || currentUserRole !== 'admin') return;
+            const cur = prompt('Өртгийн валют (MNT, JPY, USD):', c.cur); if (cur === null) return;
+            const share = prompt(`${c.sup.name || ''}-ийн цэвэр ашгийн хувь (%) — хуваахгүй бол 0:`, String(c.share)); if (share === null) return;
+            const vat = confirm('НӨАТ-ын баримт гаргасан борлуулалтын НӨАТ (1/11)-ыг орлогоос хасаж ашгийг бодох уу?\n\nOK = хасна, Cancel = хасахгүй');
+            const C = String(cur).trim().toUpperCase(), S = Number(share);
+            if (!['MNT', 'JPY', 'USD'].includes(C) || !(S >= 0 && S <= 100)) return alert('Утга буруу байна.');
+            try {
+                await db.collection('suppliers').doc(c.sid).update({ currency: C, share: S, vatExcl: vat, updatedBy: currentUserEmail, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+                logAudit('supplier_save', `Нийлүүлэгчийн нөхцөл: ${c.sup.name || ''} — валют ${C}, ашгийн хувь ${S}%, ${vat ? 'НӨАТ-гүй' : 'НӨАТ-тэй'} орлогоор`);
+                setTimeout(renderSettlement, 600);
+            } catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
+        }
+        // Нууц баримт (зардал, гэрээ) — packingLists/<id>/ замд (менежерийн эрхтэй)
+        async function uploadPrivFile(id, file) {
+            if (!file) return {};
+            if (file.size > 15 * 1048576) throw new Error('Файл хэт том байна (15 MB-аас бага).');
+            const isImg = /^image\//.test(file.type), blob = isImg ? await compressImage(file) : file;
+            const ext = isImg ? 'jpg' : (String(file.name).split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const path = `packingLists/${id}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+            await storage.ref(path).put(blob, { contentType: isImg ? 'image/jpeg' : (file.type || 'application/octet-stream') });
+            return { scanPath: path, scanName: file.name };
+        }
+        async function addSetlExpense() {
+            const c = setlCtx; if (!c || currentUserRole !== 'admin') return;
+            const date = document.getElementById('expDate').value, category = document.getElementById('expCat').value;
+            const amount = Number(document.getElementById('expAmount').value), note = document.getElementById('expNote').value.trim(), file = document.getElementById('expFile').files[0];
+            if (!date || !(amount > 0)) return alert('Огноо, дүнгээ бөглөнө үү.');
+            if (!file && !confirm('Баримт хавсаргаагүй байна. Баримтгүйгээр хадгалах уу?')) return;
+            const id = 'exp_' + c.sid + '_' + Date.now();
+            try {
+                const f = await uploadPrivFile(id, file);
+                await db.collection('packingListPrivate').doc(id).set({ kind: 'expense', supplierId: c.sid, date, category, amount, note, ...f, by: currentUserEmail, atLocal: new Date().toLocaleString('mn-MN'), createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                logAudit('supplier_expense', `Зардал: ${c.sup.name || ''} — ${category} ${money(amount)}₮ (${date})${note ? ' · ' + note : ''}`);
+                setTimeout(renderSettlement, 600);
+            } catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
+        }
+        async function addSetlDoc() {
+            const c = setlCtx; if (!c || currentUserRole !== 'admin') return;
+            const file = document.getElementById('docFile').files[0], title = document.getElementById('docTitle').value.trim();
+            if (!file) return alert('Файлаа сонгоно уу.');
+            const id = 'doc_' + c.sid + '_' + Date.now();
+            try {
+                const f = await uploadPrivFile(id, file);
+                await db.collection('packingListPrivate').doc(id).set({ kind: 'supplierDoc', supplierId: c.sid, title: title || file.name, ...f, by: currentUserEmail, atLocal: new Date().toLocaleString('mn-MN'), createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                logAudit('supplier_doc', `Баримт хавсаргав: ${c.sup.name || ''} — ${title || file.name}`);
+                setTimeout(renderSettlement, 600);
+            } catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
+        }
+        async function deleteSetlPriv(id) {
+            const x = plPrivate[id]; if (!x || currentUserRole !== 'admin') return;
+            if (x.kind === 'expense' && settlementsOf(x.supplierId).some(st => (st.expenseIds || []).includes(id))) return alert('Хаагдсан тооцоонд орсон зардлыг устгах боломжгүй.');
+            if (!confirm(`Устгах уу?\n${x.kind === 'expense' ? `${x.category} ${money(x.amount)}₮ (${x.date})` : x.title || ''}`)) return;
+            try {
+                await db.collection('packingListPrivate').doc(id).delete();
+                if (x.scanPath) storage.ref(x.scanPath).delete().catch(() => { });
+                logAudit('supplier_priv_delete', `Устгав: ${x.kind === 'expense' ? `зардал ${x.category} ${money(x.amount)}₮ (${x.date})` : 'баримт ' + (x.title || '')}`);
+                setTimeout(renderSettlement, 600);
+            } catch (e) { alert('Устгаж чадсангүй: ' + e.message); }
         }
         async function closeSettlement() {
             const c = setlCtx; if (!c || currentUserRole !== 'admin') return;
-            const lines = {}; c.rows.filter(r => r.owedQty > 0).forEach(r => lines[r.id] = { sold: r.owedQty, amount: r.amount, name: r.name });
-            if (!Object.keys(lines).length) return alert('Энэ үед зарагдсан бараа алга.');
-            const sup = suppliers.find(x => x.id === c.sid) || {};
-            const v = prompt(`${sup.name || ''}\nЭнэ үед зарсан ${Object.values(lines).reduce((a, l) => a + l.sold, 0)} ш — төлөх ${money(c.total)}₮${c.missing ? `\n⚠️ ${c.missing} ширхэгийн өртөг тодорхойгүй` : ''}\n\nТөлсөн дүнгээ бичнэ үү:`, String(c.total));
+            const lines = {}; c.rows.filter(r => r.owedQty > 0).forEach(r => lines[r.id] = { sold: r.owedQty, amount: r.amount, rev: r.rev, name: r.name });
+            if (!Object.keys(lines).length && !c.expenses.length) return alert('Энэ үед зарагдсан бараа, зардал алга.');
+            const P = setlPayable(c);
+            if (P.amount === null) return alert('Ханшаа оруулна уу.');
+            const sup = c.sup, cur = c.cur;
+            const v = prompt(`${sup.name || ''}\nЭнэ үед зарсан ${Object.values(lines).reduce((a, l) => a + l.sold, 0)} ш — шилжүүлэх ${fmtCur(P.amount, cur)}${P.pc ? ` (цэвэр ашиг ${money(P.pc.profit)}₮)` : ''}${c.missing ? `\n⚠️ ${c.missing} ширхэгийн өртөг тодорхойгүй` : ''}\n\nТөлсөн дүнгээ (${curSym(cur)}) бичнэ үү:`, String(P.amount));
             if (v === null) return;
             const paid = Number(String(v).replace(/[^0-9.]/g, ''));
             if (!(paid >= 0)) return alert('Дүнг зөв бичнэ үү.');
-            const note = prompt('Тэмдэглэл (жишээ: дансаар шилжүүлсэн, шинэ орлогын дугаар):', '') || '';
-            if (!confirm(`Тооцоог хаах уу?\nТөлөх ${money(c.total)}₮, төлсөн ${money(paid)}₮.\nДараагийн тооцоо өнөөдрөөс эхэлнэ.`)) return;
-            const closedAt = new Date().toISOString();
+            const note = prompt('Тэмдэглэл (жишээ: дансаар шилжүүлсэн, гүйлгээний дугаар):', '') || '';
+            if (!confirm(`Тооцоог хаах уу?\nШилжүүлэх ${fmtCur(P.amount, cur)}, төлсөн ${fmtCur(paid, cur)}.\nДараагийн тооцоо өнөөдрөөс эхэлнэ.`)) return;
+            const closedAt = new Date().toISOString(), pc = P.pc;
+            const rec = { kind: 'settlement', supplierId: c.sid, supplierName: sup.name || '', currency: cur, periodFrom: c.periodFrom ? c.periodFrom.toISOString() : '', closedAt, lines, costCur: c.total, total: P.amount, missingQty: c.missing, paid, note, by: currentUserEmail, expenseIds: c.expenses.map(x => x.id) };
+            if (pc) Object.assign(rec, { rate: pc.r, share: c.share, revGross: pc.revGross, vat: pc.vat, revNet: pc.revNet, costMNT: pc.costMNT, expenses: pc.exp, carryIn: pc.carryIn, profit: pc.profit, partner: pc.partner, ours: pc.ours, payoutMNT: pc.payoutMNT, carryOut: pc.carryOut });
             try {
-                await db.collection('packingListPrivate').doc('settle_' + c.sid + '_' + Date.now()).set({ kind: 'settlement', supplierId: c.sid, supplierName: sup.name || '', periodFrom: c.periodFrom ? c.periodFrom.toISOString() : '', closedAt, lines, total: c.total, missingQty: c.missing, paid, note, by: currentUserEmail });
-                logAudit('supplier_settle', `Нийлүүлэгчийн тооцоо хаав: ${sup.name || ''} — төлөх ${money(c.total)}₮, төлсөн ${money(paid)}₮`);
+                await db.collection('packingListPrivate').doc('settle_' + c.sid + '_' + Date.now()).set(rec);
+                logAudit('supplier_settle', `Нийлүүлэгчийн тооцоо хаав: ${sup.name || ''} — шилжүүлэх ${fmtCur(P.amount, cur)}, төлсөн ${fmtCur(paid, cur)}${pc ? `, цэвэр ашиг ${money(pc.profit)}₮, ханш ${pc.r}` : ''}`);
                 setTimeout(renderSettlement, 800);
             } catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
         }
         // ===== ТООЦОО НИЙЛСЭН АКТ (албан ёсны PDF) =====
         function actData() {
             const c = setlCtx; if (!c) return null;
-            const sup = suppliers.find(x => x.id === c.sid) || {};
+            const P = setlPayable(c);
+            if (P.amount === null) { alert('Ашгийг тооцохын тулд ханшаа оруулна уу.'); return null; }
             const now = new Date(), from = c.periodFrom || c.allIn;
             const prevDebt = c.prev.reduce((a, st) => a + (Number(st.total) || 0) - (Number(st.paid) || 0), 0);
             const z = n => String(n).padStart(2, '0');
             const no = 'TA-' + String(now.getFullYear()).slice(2) + z(now.getMonth() + 1) + z(now.getDate()) + '-' + (c.prev.length + 1);
-            return { c, sup, now, from, prevDebt, no, qty: c.rows.reduce((a, r) => a + r.owedQty, 0), payable: c.total + prevDebt };
+            return { c, sup: c.sup, cur: c.cur, pc: P.pc, now, from, prevDebt, no, qty: c.rows.reduce((a, r) => a + r.owedQty, 0), payable: P.amount + prevDebt };
         }
+        // Хуудас бүрийн HTML-ийн жагсаалт буцаана
         function actHtml(a) {
-            const rc = receiptConfig || {}, e = esc, c = a.c;
+            const rc = receiptConfig || {}, e = esc, c = a.c, cur = a.cur, pc = a.pc, partner = !!pc;
             const td = 'border:1px solid #444; padding:4px 6px;', th = td + 'background:#eee; font-weight:700;';
-            const rows = c.rows.map((r, i) => `<tr><td style="${td} text-align:center;">${i + 1}</td><td style="${td}">${e(r.name)}${r.opened ? `<br><span style="font-size:9px;">${r.opened} сав задалж ${fmtL(r.looseL)} л задгайгаар зарсан</span>` : ''}</td><td style="${td} text-align:right;">${r.recv}</td><td style="${td} text-align:right;">${r.owedQty}</td><td style="${td} text-align:right;">${r.owedQty ? money(r.amount / r.owedQty) : ''}</td><td style="${td} text-align:right;">${r.amount ? money(r.amount) : '—'}</td><td style="${td} text-align:right;">${r.stock}</td></tr>`).join('');
-            return `<div style="font-family:Arial,sans-serif; color:#000; font-size:11px; line-height:1.4;">
-                <div style="display:flex; justify-content:space-between; font-size:10px;"><span>${e(rc.companyName || 'Эвримоторс ХХК')}</span><span>Огноо: ${fmtD(a.now)}</span></div>
+            const co = e(rc.companyName || 'Эвримоторс ХХК');
+            const head = `<div style="display:flex; justify-content:space-between; font-size:10px;"><span>${co}</span><span>Огноо: ${fmtD(a.now)}</span></div>
                 <h2 style="text-align:center; margin:14px 0 2px; font-size:16px; color:#000;">ТООЦОО НИЙЛСЭН АКТ № ${e(a.no)}</h2>
                 <div style="text-align:center; margin-bottom:12px;">Борлуулалтын тайлан: ${a.from ? fmtD(a.from) : '—'} – ${fmtD(a.now)}</div>
                 <table style="width:100%; margin-bottom:10px; font-size:11px;"><tr>
-                    <td style="width:50%; vertical-align:top;"><b>Нийлүүлэгч:</b> ${e(a.sup.name || '')}</td>
-                    <td style="vertical-align:top;"><b>Худалдан авагч:</b> ${e(rc.companyName || 'Эвримоторс ХХК')}<br>${e(rc.address || '')}${rc.phone ? ' · Утас ' + e(rc.phone) : ''}</td></tr></table>
-                <p style="margin:0 0 8px;">Дээрх хугацаанд нийлүүлэгчийн бараанаас борлуулсан тоо ширхэг, төлөх өртгийг доор нэгтгэв. Өртгийг орлогын баримтын нэгж үнээр, эхэлж орсон барааг эхэлж зарсан (FIFO) зарчмаар тооцов.</p>
-                <table style="width:100%; border-collapse:collapse; font-size:10.5px;">
-                    <tr><th style="${th}">№</th><th style="${th} text-align:left;">Барааны нэр</th><th style="${th}">Нийт орсон</th><th style="${th}">Энэ үед зарсан</th><th style="${th}">Нэгж өртөг</th><th style="${th}">Төлөх дүн ₮</th><th style="${th}">Үлдэгдэл</th></tr>
+                    <td style="width:50%; vertical-align:top;"><b>${partner ? 'А тал (бараа нийлүүлэгч):' : 'Нийлүүлэгч:'}</b> ${e(a.sup.name || '')}</td>
+                    <td style="vertical-align:top;"><b>${partner ? 'Б тал (борлуулагч):' : 'Худалдан авагч:'}</b> ${co}<br>${e(rc.address || '')}${rc.phone ? ' · Утас ' + e(rc.phone) : ''}</td></tr></table>`;
+            const rows = c.rows.map((r, i) => `<tr><td style="${td} text-align:center;">${i + 1}</td><td style="${td}">${e(r.name)}${r.opened ? `<br><span style="font-size:9px;">${r.opened} сав задалж ${fmtL(r.looseL)} л задгайгаар зарсан</span>` : ''}</td><td style="${td} text-align:right;">${r.recv}</td><td style="${td} text-align:right;">${r.owedQty}</td>${partner ? `<td style="${td} text-align:right;">${r.rev ? money(r.rev) : '—'}</td>` : ''}<td style="${td} text-align:right;">${r.owedQty ? fmtCur(r.amount / r.owedQty, cur) : ''}</td><td style="${td} text-align:right;">${r.amount ? fmtCur(r.amount, cur) : '—'}</td><td style="${td} text-align:right;">${r.stock}</td></tr>`).join('');
+            const table = `<p style="margin:0 0 8px;">Дээрх хугацаанд ${partner ? 'А талын нийлүүлсэн' : 'нийлүүлэгчийн'} бараанаас борлуулсан тоо ширхэг${partner ? ', борлуулалтын орлого' : ''}, өртгийг доор нэгтгэв. Өртгийг орлогын баримтын нэгж үнээр, эхэлж орсон барааг эхэлж зарсан (FIFO) зарчмаар тооцов. 20л савыг задалсан үед борлуулсанд тооцов.</p>
+                <table style="width:100%; border-collapse:collapse; font-size:10px;">
+                    <tr><th style="${th}">№</th><th style="${th} text-align:left;">Барааны нэр</th><th style="${th}">Нийт орсон</th><th style="${th}">Энэ үед зарсан</th>${partner ? `<th style="${th}">Борлуулалт ₮</th>` : ''}<th style="${th}">Нэгж өртөг</th><th style="${th}">Өртөг ${curSym(cur)}</th><th style="${th}">Үлдэгдэл</th></tr>
                     ${rows}
-                    <tr><td style="${th}" colspan="2">НИЙТ</td><td style="${th} text-align:right;">${c.rows.reduce((x, r) => x + r.recv, 0)}</td><td style="${th} text-align:right;">${a.qty}</td><td style="${th}"></td><td style="${th} text-align:right;">${money(c.total)}</td><td style="${th} text-align:right;">${c.rows.reduce((x, r) => x + r.stock, 0)}</td></tr>
-                </table>
-                <table style="margin:10px 0 0 auto; font-size:11px; border-collapse:collapse;">
-                    <tr><td style="padding:2px 8px;">Энэ үеийн борлуулалтын өртөг:</td><td style="padding:2px 8px; text-align:right;">${money(c.total)}₮</td></tr>
-                    <tr><td style="padding:2px 8px;">Өмнөх тооцооны төлөгдөөгүй үлдэгдэл:</td><td style="padding:2px 8px; text-align:right;">${money(a.prevDebt)}₮</td></tr>
-                    <tr><td style="padding:4px 8px; font-weight:700; border-top:2px solid #000;">НИЙТ ТӨЛӨХ ДҮН:</td><td style="padding:4px 8px; text-align:right; font-weight:700; border-top:2px solid #000;">${money(a.payable)}₮</td></tr>
-                </table>
-                ${c.missing ? `<p style="color:#b00;">Анхаар: ${c.missing} ширхэгийн өртөг тодорхойгүй тул дүнд ороогүй.</p>` : ''}
-                <p style="margin:14px 0 22px;">Дээрх тооцоог хоёр тал нягталж, зөрүүгүй болохыг баталгаажуулав. Зөрүү байвал актыг хүлээн авснаас хойш 5 хоногт мэдэгдэнэ үү.</p>
+                    <tr><td style="${th}" colspan="2">НИЙТ</td><td style="${th} text-align:right;">${c.rows.reduce((x, r) => x + r.recv, 0)}</td><td style="${th} text-align:right;">${a.qty}</td>${partner ? `<td style="${th} text-align:right;">${money(c.rev)}</td>` : ''}<td style="${th}"></td><td style="${th} text-align:right;">${fmtCur(c.total, cur)}</td><td style="${th} text-align:right;">${c.rows.reduce((x, r) => x + r.stock, 0)}</td></tr>
+                </table>`;
+            const L = (l, v, b) => `<tr><td style="padding:3px 8px;${b ? ' font-weight:700; border-top:2px solid #000;' : ''}">${l}</td><td style="padding:3px 8px; text-align:right; white-space:nowrap;${b ? ' font-weight:700; border-top:2px solid #000;' : ''}">${v}</td></tr>`;
+            const sign = `<p style="margin:14px 0 22px;">Дээрх тооцоог хоёр тал нягталж, зөрүүгүй болохыг баталгаажуулав. Зөрүү байвал актыг хүлээн авснаас хойш 5 хоногт мэдэгдэнэ үү.</p>
                 <table style="width:100%; font-size:11px;"><tr>
-                    <td style="width:50%; vertical-align:top;"><b>Нийлүүлэгчийг төлөөлж:</b><br>${e(a.sup.name || '')}<br><br>Гарын үсэг: ______________________<br><br>Тамга</td>
-                    <td style="vertical-align:top;"><b>Худалдан авагчийг төлөөлж:</b><br>${e(rc.companyName || 'Эвримоторс ХХК')}<br><br>Гарын үсэг: ______________________<br><br>Тамга</td></tr></table>
-            </div>`;
+                    <td style="width:50%; vertical-align:top;"><b>${partner ? 'А талыг' : 'Нийлүүлэгчийг'} төлөөлж:</b><br>${e(a.sup.name || '')}<br><br>Гарын үсэг: ______________________<br><br>Тамга</td>
+                    <td style="vertical-align:top;"><b>${partner ? 'Б талыг' : 'Худалдан авагчийг'} төлөөлж:</b><br>${co}<br><br>Гарын үсэг: ______________________<br><br>Тамга</td></tr></table>`;
+            const wrap = h => `<div style="font-family:Arial,sans-serif; color:#000; font-size:11px; line-height:1.4;">${h}</div>`;
+            if (!partner) {
+                return [wrap(head + table + `<table style="margin:10px 0 0 auto; font-size:11px; border-collapse:collapse;">
+                    ${L('Энэ үеийн борлуулалтын өртөг:', fmtCur(c.total, cur))}${L('Өмнөх тооцооны төлөгдөөгүй үлдэгдэл:', fmtCur(a.prevDebt, cur))}${L('НИЙТ ТӨЛӨХ ДҮН:', fmtCur(a.payable, cur), true)}</table>
+                    ${c.missing ? `<p style="color:#b00;">Анхаар: ${c.missing} ширхэгийн өртөг тодорхойгүй тул дүнд ороогүй.</p>` : ''}` + sign)];
+            }
+            const exp = c.expenses.length ? `<p style="margin:12px 0 4px; font-weight:700;">Шууд зардлын задаргаа</p><table style="width:100%; border-collapse:collapse; font-size:10px;"><tr><th style="${th}">Огноо</th><th style="${th} text-align:left;">Төрөл</th><th style="${th} text-align:left;">Тайлбар</th><th style="${th}">Дүн ₮</th></tr>${c.expenses.map(x => `<tr><td style="${td}">${e(x.date || '')}</td><td style="${td}">${e(x.category || '')}</td><td style="${td}">${e(x.note || '')}</td><td style="${td} text-align:right;">${money(x.amount)}</td></tr>`).join('')}</table>` : '';
+            const profit = `<h3 style="font-size:13px; margin:0 0 6px; color:#000;">Цэвэр ашгийн тооцоо ба хуваарилалт</h3>
+                <table style="width:100%; font-size:11px; border-collapse:collapse;">
+                    ${L('Борлуулалтын орлого (НӨАТ-тэй)', money(pc.revGross) + '₮')}
+                    ${c.vatExcl ? L('НӨАТ (НӨАТ-ын баримттай борлуулалтын 1/11)', '−' + money(pc.vat) + '₮') : ''}
+                    ${L('Борлуулсан барааны өртөг' + (cur !== 'MNT' ? ` (${fmtCur(c.total, cur)} × ${pc.r}₮)` : ''), '−' + money(pc.costMNT) + '₮')}
+                    ${Object.entries(pc.byCat).map(([k, v]) => L('Шууд зардал: ' + e(k), '−' + money(v) + '₮')).join('')}
+                    ${pc.carryIn ? L('Өмнөх үеийн алдагдал', money(pc.carryIn) + '₮') : ''}
+                    ${L('ЦЭВЭР АШИГ', money(pc.profit) + '₮', true)}
+                    ${L(`А талын хувь (${c.share}%)`, money(pc.partner) + '₮')}
+                    ${L(`Б талын хувь (${100 - c.share}%)`, money(pc.ours) + '₮')}
+                    ${L('А талд шилжүүлэх: барааны өртөг + ашгийн хувь', money(pc.payoutMNT) + '₮' + (cur !== 'MNT' ? ' = ' + fmtCur(pc.payoutCur, cur) : ''), true)}
+                    ${a.prevDebt ? L('Өмнөх тооцооны төлөгдөөгүй үлдэгдэл', fmtCur(a.prevDebt, cur)) : ''}
+                    ${L('НИЙТ ШИЛЖҮҮЛЭХ ДҮН', fmtCur(a.payable, cur), true)}
+                </table>
+                ${pc.profit < 0 ? '<p style="color:#b00;">Энэ үед алдагдал гарсан тул дараагийн тооцооны үед шилжүүлэв.</p>' : ''}
+                <p style="font-size:10px; margin:6px 0 0;">${cur !== 'MNT' ? `Ханш: 1${curSym(cur)} = ${pc.r}₮ (шилжүүлэх өдрийн ханш). ` : ''}Тооцоог талуудын хамтран ажиллах гэрээний 4.2–4.4-р зүйлийн дагуу хийв.</p>${exp}`;
+            return [wrap(head + table + (c.missing ? `<p style="color:#b00;">Анхаар: ${c.missing} ширхэгийн өртөг тодорхойгүй тул дүнд ороогүй.</p>` : '')),
+                wrap(`<div style="display:flex; justify-content:space-between; font-size:10px;"><span>${co}</span><span>Акт № ${e(a.no)} · 2-р хуудас</span></div><div style="height:12px"></div>` + profit + sign)];
         }
         async function buildActPdf(a) {
             await loadScriptOnce('htmlToImage', PDF_LIBS.htmlToImage);
             await loadScriptOnce('PDFLib', PDF_LIBS.PDFLib);
-            const box = document.createElement('div');
-            box.className = 'pdf-capture'; box.style.width = '719px'; box.style.padding = '38px'; box.style.background = '#fff';
-            box.innerHTML = actHtml(a);
-            document.body.appendChild(box);
-            let dataUrl; try { dataUrl = await nodeToJpeg(box); } finally { box.remove(); }
             const pdf = await PDFLib.PDFDocument.create();
-            const img = await pdf.embedJpg(Uint8Array.from(atob(dataUrl.split(',')[1]), ch => ch.charCodeAt(0)));
-            const W = 595.28, H = 841.89, k = Math.min(W / img.width, H / img.height);
-            pdf.addPage([W, H]).drawImage(img, { x: (W - img.width * k) / 2, y: H - img.height * k, width: img.width * k, height: img.height * k });
+            for (const html of actHtml(a)) {
+                const box = document.createElement('div');
+                box.className = 'pdf-capture'; box.style.width = '719px'; box.style.padding = '38px'; box.style.background = '#fff';
+                box.innerHTML = html;
+                document.body.appendChild(box);
+                let dataUrl; try { dataUrl = await nodeToJpeg(box); } finally { box.remove(); }
+                const img = await pdf.embedJpg(Uint8Array.from(atob(dataUrl.split(',')[1]), ch => ch.charCodeAt(0)));
+                const W = 595.28, H = 841.89, k = Math.min(W / img.width, H / img.height);
+                pdf.addPage([W, H]).drawImage(img, { x: (W - img.width * k) / 2, y: H - img.height * k, width: img.width * k, height: img.height * k });
+            }
             return new Blob([await pdf.save()], { type: 'application/pdf' });
         }
         async function actPdfPreview() {
@@ -5777,7 +5999,8 @@
         }
         async function sendSettlementAct() {
             const a = actData(); if (!a || currentUserRole !== 'admin') return;
-            const v = prompt(`${a.sup.name || ''}-д тооцоо нийлсэн акт илгээх и-мэйл:\n(Нийт зарсан ${a.qty} ш · төлөх ${money(a.payable)}₮)`, a.sup.email || '');
+            const totalText = fmtCur(a.payable, a.cur) + (a.pc && a.cur !== 'MNT' ? ` (${money(a.pc.payoutMNT)}₮, ханш ${a.pc.r})` : '');
+            const v = prompt(`${a.sup.name || ''}-д тооцоо нийлсэн акт илгээх и-мэйл:\n(Нийт зарсан ${a.qty} ш · шилжүүлэх ${totalText})`, a.sup.email || '');
             if (v === null) return;
             const to = cleanEmail(v);
             if (!validEmail(to)) return alert('И-мэйл хаяг буруу байна.');
@@ -5789,8 +6012,8 @@
                 await storage.ref(path).put(blob, { contentType: 'application/pdf' });
                 await db.collection('attachments').add({ entityType: 'supplier', entityId: a.sup.id || '', entityLabel: a.sup.name || '', title: `Тооцоо нийлсэн акт ${a.no} — ${a.sup.name || ''}`, category: 'Бусад', fileName: name, path, size: blob.size, contentType: 'application/pdf', auto: true, uploadedBy: currentUserEmail, uploadedAt: firebase.firestore.FieldValue.serverTimestamp(), uploadedAtLocal: a.now.toLocaleString('mn-MN') });
                 await db.collection('mailQueue').add({ type: 'settlement_act', supplierId: a.sup.id || '', customer: a.sup.name || '', invoiceNum: a.no, to, files: [{ path, name }],
-                    periodFrom: a.from ? fmtD(a.from) : '', periodTo: fmtD(a.now), qty: a.qty, total: a.payable, status: 'pending', createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
-                logAudit('settlement_act', `Тооцоо нийлсэн акт ${a.no} → ${a.sup.name || ''} (${to}), ${a.qty} ш, ${money(a.payable)}₮`);
+                    periodFrom: a.from ? fmtD(a.from) : '', periodTo: fmtD(a.now), qty: a.qty, total: a.payable, totalText, status: 'pending', createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                logAudit('settlement_act', `Тооцоо нийлсэн акт ${a.no} → ${a.sup.name || ''} (${to}), ${a.qty} ш, ${totalText}`);
                 showToastMsg(`📧 Акт ${esc(to)} руу илгээх дараалалд орлоо.`);
             } catch (e) { alert('Акт илгээж чадсангүй: ' + e.message); }
         }
@@ -5804,10 +6027,16 @@
         }
         function exportSettlement() {
             const c = setlCtx; if (!c) return;
-            const sup = suppliers.find(x => x.id === c.sid) || {};
-            const rows = c.rows.map(r => ({ 'Бараа': r.name + (r.opened ? ` (${r.opened} сав задалсан, задгай ${fmtL(r.looseL)} л зарсан)` : ''), 'Анх орсон огноо': r.firstIn ? fmtD(r.firstIn) : '', 'Хоног': r.days, 'Нийт орсон': r.recv, 'Нийт зарсан': r.soldAll, 'Зарагдсан %': r.pct, 'Анх зарсан': r.firstSale ? fmtD(r.firstSale) : '', 'Сүүлд зарсан': r.lastSale ? fmtD(r.lastSale) : '', 'Сард дунджаар': Math.round(r.perMonth * 10) / 10, 'Дуусах хугацаа': fmtLeft(r, true), 'Үлдэгдэл': r.stock, 'Энэ үед зарсан': r.owedQty, 'Төлөх өртөг ₮': r.amount, 'Өртөггүй ш': r.missing || '' }));
-            rows.push({ 'Бараа': 'НИЙТ', 'Нийт орсон': c.rows.reduce((a, r) => a + r.recv, 0), 'Нийт зарсан': c.rows.reduce((a, r) => a + r.soldAll, 0), 'Үлдэгдэл': c.rows.reduce((a, r) => a + r.stock, 0), 'Энэ үед зарсан': c.rows.reduce((a, r) => a + r.owedQty, 0), 'Төлөх өртөг ₮': c.total });
+            const sup = c.sup, sym = curSym(c.cur);
+            const rows = c.rows.map(r => ({ 'Бараа': r.name + (r.opened ? ` (${r.opened} сав задалсан, задгай ${fmtL(r.looseL)} л зарсан)` : ''), 'Анх орсон огноо': r.firstIn ? fmtD(r.firstIn) : '', 'Хоног': r.days, 'Нийт орсон': r.recv, 'Нийт зарсан': r.soldAll, 'Зарагдсан %': r.pct, 'Анх зарсан': r.firstSale ? fmtD(r.firstSale) : '', 'Сүүлд зарсан': r.lastSale ? fmtD(r.lastSale) : '', 'Сард дунджаар': Math.round(r.perMonth * 10) / 10, 'Дуусах хугацаа': fmtLeft(r, true), 'Үлдэгдэл': r.stock, 'Энэ үед зарсан': r.owedQty, 'Энэ үеийн борлуулалт ₮': r.rev, [`Өртөг ${sym}`]: r.amount, 'Өртөггүй ш': r.missing || '' }));
+            rows.push({ 'Бараа': 'НИЙТ', 'Нийт орсон': c.rows.reduce((a, r) => a + r.recv, 0), 'Нийт зарсан': c.rows.reduce((a, r) => a + r.soldAll, 0), 'Үлдэгдэл': c.rows.reduce((a, r) => a + r.stock, 0), 'Энэ үед зарсан': c.rows.reduce((a, r) => a + r.owedQty, 0), 'Энэ үеийн борлуулалт ₮': c.rev, [`Өртөг ${sym}`]: c.total });
             const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Тооцоо');
+            const P = c.share ? setlPayable(c) : null;
+            if (P && P.pc) {
+                const pc = P.pc, x = [['Борлуулалтын орлого (НӨАТ-тэй)', pc.revGross], ['НӨАТ (1/11)', -pc.vat], [`Барааны өртөг (${fmtCur(c.total, c.cur)} × ${pc.r})`, -pc.costMNT], ...Object.entries(pc.byCat).map(([k, v]) => ['Зардал: ' + k, -v]), ['Өмнөх үеийн алдагдал', pc.carryIn], ['ЦЭВЭР АШИГ', pc.profit], [`${sup.name || ''}-ийн хувь ${c.share}%`, pc.partner], [`Манай хувь ${100 - c.share}%`, pc.ours], ['Шилжүүлэх ₮', pc.payoutMNT], [`Шилжүүлэх ${sym}`, Math.round(pc.payoutCur)]];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Үзүүлэлт', 'Дүн'], ...x]), 'Ашиг');
+                if (c.expenses.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(c.expenses.map(e => ({ 'Огноо': e.date, 'Төрөл': e.category, 'Дүн ₮': e.amount, 'Тайлбар': e.note || '' }))), 'Зардал');
+            }
             XLSX.writeFile(wb, `Tootsoo_${String(sup.name || 'supplier').replace(/[^A-Za-z0-9]+/g, '_')}_${localISODate(new Date())}.xlsx`);
         }
 
@@ -6928,20 +7157,21 @@
             } catch (e) { alert('Алдаа: ' + e.message); }
         }
 
-        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', orders: 'Бараа захиалах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд' };
+        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', projects: 'Менежерийн хариуцсан төслүүд', orders: 'Бараа захиалах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд' };
         let currentPage = 'dashboard';
         let chartRange = 30;
 
         function showPage(page) {
             // Кассчинд самбар (орлогын тойм), удирдлага, вэб сайт харагдахгүй — касс руу шилжүүлнэ
             if (!PAGE_TITLES[page]) page = currentUserRole === 'admin' ? 'dashboard' : 'pos';
-            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail' || page === 'edits')) page = 'pos';
+            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail' || page === 'edits' || page === 'projects')) page = 'pos';
             currentPage = page;
             try { localStorage.setItem('lastPage', page); } catch (e) { }
             document.querySelectorAll('#mainSystemContainer [data-page]').forEach(el => el.classList.toggle('page-hidden', el.dataset.page !== page));
             document.querySelectorAll('.sb-item[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === page));
             document.getElementById('pageTitle').textContent = PAGE_TITLES[page];
             if (page === 'dashboard') renderDashboard();
+            if (page === 'projects') renderProjects();
             if (page === 'reports' && currentUserRole === 'admin' && !sfStats) loadSfStats();
             window.scrollTo(0, 0);
         }

@@ -105,7 +105,7 @@ function buildActMessage(job, cfg) {
     `Сайн байна уу${job.customer ? ', ' + job.customer : ''}!`,
     '',
     `${company} нь ${period} хугацааны танай барааны борлуулалтын тайлан, тооцоо нийлсэн актыг хавсаргаж байна.`,
-    `Энэ хугацаанд борлуулсан: ${Number(job.qty) || 0} ш · Төлөх дүн: ${money(job.total)}₮`,
+    `Энэ хугацаанд борлуулсан: ${Number(job.qty) || 0} ш · Төлөх дүн: ${job.totalText ? String(job.totalText).slice(0, 80) : money(job.total) + '₮'}`,
     '',
     'Актыг шалгаж, зөрүүгүй бол гарын үсэг, тамгатайгаар баталгаажуулан энэ мэйлд хариу илгээнэ үү. Зөрүү байвал 5 хоногт багтаан мэдэгдэнэ үү.',
     '',
@@ -115,7 +115,7 @@ function buildActMessage(job, cfg) {
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111;line-height:1.5">
 <p>Сайн байна уу${job.customer ? ', ' + esc(job.customer) : ''}!</p>
 <p>${esc(company)} нь <b>${esc(period)}</b> хугацааны танай барааны борлуулалтын тайлан, тооцоо нийлсэн актыг хавсаргаж байна.</p>
-<p>Энэ хугацаанд борлуулсан: <b>${Number(job.qty) || 0} ш</b> · Төлөх дүн: <b>${money(job.total)}₮</b></p>
+<p>Энэ хугацаанд борлуулсан: <b>${Number(job.qty) || 0} ш</b> · Төлөх дүн: <b>${job.totalText ? esc(String(job.totalText).slice(0, 80)) : money(job.total) + '₮'}</b></p>
 <p>Актыг шалгаж, зөрүүгүй бол <b>гарын үсэг, тамгатайгаар баталгаажуулан</b> энэ мэйлд хариу илгээнэ үү. Зөрүү байвал 5 хоногт багтаан мэдэгдэнэ үү.</p>
 <p style="color:#555">Холбоо барих: ${phone ? esc(phone) + ' · ' : ''}<a href="mailto:${SMTP.user}">${SMTP.user}</a><br>Every Motors</p>
 </div>`;
