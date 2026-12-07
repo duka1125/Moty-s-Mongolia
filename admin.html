@@ -165,7 +165,11 @@
         @media print {
             body * { visibility: hidden !important; }
             body.print-receipt-mode #receipt, body.print-receipt-mode #receipt * { visibility: visible !important; }
-            body.print-receipt-mode #receipt { display: block !important; position: absolute; left: 0; top: 0; width: 72mm; font-size: 11px; padding: 2mm 3mm; color: #000; background: #fff; font-family: Arial, sans-serif; }
+            body.print-receipt-mode #receipt { display: block !important; position: absolute; left: 0; top: 0; width: 72mm; font-size: 11px; padding: 2mm 3mm; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; }
+            body.print-receipt-mode #receipt * { font-family: Arial, Helvetica, sans-serif !important; color: #000 !important; }
+            body.print-receipt-mode #receipt th { border-bottom: 1px solid #000; padding: 0 0 2px; font-size: 9.5px; font-weight: bold; }
+            body.print-receipt-mode #receipt .rc-sub { font-size: 9.5px; }
+            body.print-receipt-mode #receipt .rc-total { display: flex; justify-content: space-between; font-size: 15px; font-weight: bold; margin: 3px 0; }
             body.print-receipt-mode #receipt p { margin: 1px 0; }
             body.print-receipt-mode #receipt td { padding: 2px 0; border: none; font-size: 11px; color: #000; vertical-align: top; }
             body.print-receipt-mode #receipt div { margin: 0; padding: 0; line-height: 1.35; }
@@ -2016,15 +2020,13 @@
 
     <div id="receipt">
         <div style="text-align:center; margin-bottom:4px;">
-            <img id="rcptLogoImg" src="Moty's_logo.webp" alt="Logo" style="max-height:46px; max-width:60mm; width:auto; display:block; margin:0 auto;" onerror="this.style.display='none'">
+            <img id="rcptLogoImg" src="Moty's_logo.webp" alt="Logo" style="max-height:15mm; max-width:52mm; width:auto; display:block; margin:0 auto;" onerror="this.style.display='none'">
         </div>
         <p style="font-weight:bold; font-size:12px; text-align:center; margin:2px 0;" id="rcptStoreText"></p>
         <p style="font-size:10px; text-align:center; margin:0;" id="rcptContact"></p>
         <div class="rc-dash"></div>
-        <p style="text-align:center; font-weight:bold; font-size:12px; margin:0;">ТӨЛБӨРИЙН БАРИМТ</p>
-        <p style="text-align:center; font-size:11px; margin:0;">№ <span id="rcptNum"></span></p>
-        <div class="rc-dash"></div>
-        <p id="receiptDate"></p>
+        <p style="text-align:center; font-weight:bold; font-size:13px; margin:0;">ТӨЛБӨРИЙН БАРИМТ</p>
+        <div class="rc-row" style="font-size:10px;"><span>№ <span id="rcptNum"></span></span><span id="receiptDate"></span></div>
         <p id="receiptCustomer"></p>
         <p id="receiptCar"></p>
         <div class="rc-dash"></div>
@@ -2034,7 +2036,7 @@
         </table>
         <div class="rc-dash"></div>
         <div id="rcptTotals" style="font-size:11px;"></div>
-        <p style="text-align:right; font-weight:bold; font-size:14px; margin:2px 0;" id="receiptTotal"></p>
+        <div class="rc-total"><span>НИЙТ</span><span id="receiptTotal"></span></div>
         <div id="rcptPayInfo" style="font-size:11px;"></div>
         <div class="rc-dash"></div>
         <p style="text-align:center; font-size:10px; font-weight:bold; margin-top:4px;" id="rcptFooter">Манайхаар үйлчлүүлсэн танд баярлалаа!</p>
@@ -2190,7 +2192,7 @@
 
         // ===== БАРИМТЫН БРЭНД, ДҮН =====
         // Moty's тосноос бусад бүх бараа (амортизатор, таваг, пүрш) RUNS логогоор явна
-        const LINE_LOGOS = { motys: "Moty's_logo.webp", shock: 'runs_logo.png' }, THERMAL_LOGOS = { 'runs_logo.png': 'runs_logo_bw.png' };
+        const LINE_LOGOS = { motys: "Moty's_logo.webp", shock: 'runs_logo.png' }, THERMAL_LOGOS = { 'runs_logo.png': 'runs_logo_bw.png', "Moty's_logo.webp": 'motys_logo_bw.png' };
         const money = v => Math.round(Number(v) || 0).toLocaleString('en-US');
         let printMeta = {}; // хэвлэж буй борлуулалтын нэмэлт мэдээлэл (төлбөр, НӨАТ, кассчин)
         function receiptBrand(items) {
@@ -4522,18 +4524,19 @@
             document.getElementById('rcptStoreText').innerText = b.store;
             document.getElementById('rcptContact').innerText = [b.company, b.phone ? 'Утас: ' + b.phone : '', b.address].filter(Boolean).join(' · ');
             document.getElementById('rcptNum').innerText = sale.invoiceNum || '';
-            document.getElementById('receiptDate').innerText = "Огноо: " + (sale.date || '');
+            document.getElementById('receiptDate').innerText = String(sale.date || '').slice(0, 16);
             const cust = sale.customer && sale.customer !== 'Энгийн үйлчлүүлэгч' ? sale.customer + (sale.phone ? ' (' + sale.phone + ')' : '') : (sale.phone || '');
             document.getElementById('receiptCustomer').innerText = cust ? "Харилцагч: " + cust : '';
             const car = [sale.carNo && sale.carNo !== 'Бүртгэлгүй' ? sale.carNo : '', sale.carModel || '', Number(sale.km) > 0 ? Number(sale.km).toLocaleString('en-US') + ' км' : ''].filter(Boolean).join(' · ');
             document.getElementById('receiptCar').innerText = car ? "Машин: " + car : '';
             document.getElementById('receiptItems').innerHTML = items.map(item => {
                 const d = Number(item.discountPercent) || 0;
-                return `<tr><td>${esc(item.name)}<br><small>${money(item.price)}₮${d ? ' −' + d + '%' : ''}</small>${wNote(item)}</td><td style="text-align:center;">${item.qty}${item.unit === 'л' ? 'л' : ''}</td><td style="text-align:right; white-space:nowrap;">${money(itemNet(item))}₮</td></tr>`;
+                const sub = (Number(item.qty) !== 1 || d) ? `<div class="rc-sub">${money(item.price)}₮${d ? ' −' + d + '%' : ''}</div>` : '';
+                return `<tr><td>${esc(item.name)}${sub}${wNote(item)}</td><td style="text-align:center;">${item.qty}${item.unit === 'л' ? 'л' : ''}</td><td style="text-align:right; white-space:nowrap;">${money(itemNet(item))}₮</td></tr>`;
             }).join('');
             const sub = Number(sale.subTotal) || 0, disc = Number(sale.discount) || 0, tot = Number(sale.total) || 0;
             document.getElementById('rcptTotals').innerHTML = disc > 0 ? `<div class="rc-row"><span>Дүн:</span><span>${money(sub)}₮</span></div><div class="rc-row"><span>Хөнгөлөлт:</span><span>−${money(disc)}₮</span></div>` : '';
-            document.getElementById('receiptTotal').innerText = `НИЙТ: ${money(tot)}₮`;
+            document.getElementById('receiptTotal').innerText = `${money(tot)}₮`;
             const p = [];
             if (sale.paymentMethod) p.push(`<div class="rc-row"><span>Төлбөр:</span><span>${esc(sale.paymentMethod)}</span></div>`);
             if (sale.isCredit && Number(sale.creditRemaining) > 0) p.push(`<div class="rc-row"><span>Төлөх үлдэгдэл:</span><b>${money(sale.creditRemaining)}₮</b></div>`);
