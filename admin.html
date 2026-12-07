@@ -3998,11 +3998,10 @@
                 ${rows.map((r, k) => `<tr><td>${k + 1}</td><td>${e(r.n)}${r.w ? '<span class="tag">баталгаат</span>' : ''}</td><td class="c">${e(r.q)} ${r.u !== 'ш' ? e(r.u) : ''}</td><td class="r">${fmt(r.p)}</td><td class="r">${fmt(r.t)}</td></tr>`).join('')}
                 <tr class="tot"><td></td><td>Нийт дүн</td><td></td><td></td><td class="r">${fmt(total)}₮</td></tr>
             </table>
-            <div class="terms"><b>Баталгааны нөхцөл</b><br>Final Konnexion / RUNS брэндийн амортизатор, пүршийг зориулалт, зааврын дагуу ашигласан боловч баталгаат хугацаанд ажиллагаанд эвдрэл, доголдол гарвал засах эсвэл шинээр сольж өгнө. Дараах тохиолдолд баталгаа хамаарахгүй:
-                <ul><li>Өндөрлөх</li><li>Пүршинд өндөрлөгөө резин суулгах</li><li>Гулзайлгах</li><li>Осол, эвдрэл гэмтэл</li></ul>
-                Баталгаа эдлэхдээ энэ хуудсыг авчирна уу.</div>
+            <div class="terms"><b>Баталгааны нөхцөл</b><br>RUNS брэндийн амортизатор, пүршийг зориулалт, зааврын дагуу ашигласан боловч баталгаат хугацаанд ажиллагаанд эвдрэл, доголдол гарвал засах эсвэл шинээр сольж өгнө. Дараах тохиолдолд баталгаа хамаарахгүй:
+                <ul><li>Өндөрлөх</li><li>Пүршинд өндөрлөгөө резин суулгах</li><li>Гулзайлгах</li><li>Осол, эвдрэл гэмтэл</li></ul></div>
             <div class="sig"><div>Инженер: ${e(engineers)}</div><div>Худалдан авагч: ${e(cust)}</div></div>
-            <div class="foot"><span>Холбоо барих: <b>${e(rc.phone || '7575 1595')}</b>${rc.address ? ' · ' + e(rc.address) : ''}</span><span class="stamp">ファイナル<br>コネク<br>ション印</span></div>
+            <div class="foot"><span>Холбоо барих: <b>${e(rc.phone || '7575 1595')}</b>${rc.address ? ' · ' + e(rc.address) : ''}</span></div>
             `, title: warrantyNo(sale) };
         }
         function printWarranty(sale) {
