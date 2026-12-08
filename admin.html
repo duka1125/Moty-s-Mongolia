@@ -527,6 +527,7 @@
         <button class="sb-item" data-nav="reports" onclick="showPage('reports')"><i class="fa-solid fa-chart-line"></i> Тайлан</button>
         <button class="sb-item admin-only" style="display:none;" data-nav="web" onclick="showPage('web')"><i class="fa-solid fa-globe"></i> Вэб сайт <span class="sb-count" id="sbWebCount" style="display:none;"></span></button>
         <button class="sb-item admin-only" style="display:none;" data-nav="edits" onclick="showPage('edits')"><i class="fa-solid fa-pen-to-square"></i> Засварууд <span class="sb-count" id="sbEditsNew" style="display:none;"></span></button>
+        <button class="sb-item admin-only" style="display:none;" data-nav="check" onclick="showPage('check')"><i class="fa-solid fa-clipboard-check"></i> Өгөгдлийн шалгалт <span class="sb-count" id="sbCheckCount" style="display:none;"></span></button>
         <button class="sb-item admin-only" style="display:none;" data-nav="mail" onclick="showPage('mail')"><i class="fa-solid fa-envelope"></i> И-мэйл <span class="sb-count" id="sbMailErr" style="display:none;"></span></button>
         <button class="sb-item admin-only" style="display:none;" data-nav="projects" onclick="showPage('projects')"><i class="fa-solid fa-briefcase"></i> Менежерийн төслүүд</button>
         <button class="sb-item admin-only" style="display:none;" data-nav="manage" onclick="showPage('manage')"><i class="fa-solid fa-screwdriver-wrench"></i> Удирдлага</button>
@@ -610,6 +611,15 @@
                 <thead><tr><th>Хэзээ / Хэн</th><th>Баримт</th><th>Юу өөрчилсөн</th><th>Дүн</th><th></th></tr></thead>
                 <tbody id="editsLogBody"><tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Ачаалж байна...</td></tr></tbody>
             </table></div>
+        </div>
+
+        <div class="card admin-only" data-page="check" style="display:none;">
+            <div class="card-header">
+                <h2><i class="fa-solid fa-clipboard-check"></i> Өгөгдлийн шалгалт</h2>
+                <button class="btn-sm btn-primary" id="dcRunBtn" onclick="runDataCheck()"><i class="fa-solid fa-play"></i> Шалгах</button>
+            </div>
+            <p style="color:var(--text-muted); font-size:0.85rem; margin:0 0 12px;">Үлдэгдэл, борлуулалт, зээл, орлого, тооллого, оношилгооны тоонуудыг хооронд нь тулгаж, нүдэнд харагдахгүй зөрүүг олно. Өгөгдлийг өөрчлөхгүй — зөвхөн уншина. 7 хоногт нэг удаа, мөн шинэ өөрчлөлт нэмэгдсэний дараа ажиллуулахыг зөвлөж байна.</p>
+            <div id="dcResult"><p style="color:var(--text-muted);">«Шалгах» дарна уу.</p></div>
         </div>
 
         <div class="card admin-only" data-page="mail" style="display:none;">
@@ -5149,7 +5159,7 @@
             if (productStatus(before) !== status) ch.push(`төлөв: ${productStatus(before)} → ${status}`);
             if (status === 'archived') await dropArchivedFromOpenStocktakes([id, ...inventory.filter(p => productStatus(p) === 'archived').map(p => p.id)]);
             if (ch.length) logAudit('product_edit', `Бараа засав: ${name} (${ch.join(', ')})`);
-            if (woQty > 0) logAudit('stock_writeoff', `Үлдэгдэл хасав: ${name} −${woQty} ш (${woReason}${woNote ? ': ' + woNote : ''}), ${editOpenStock} → ${editOpenStock - woQty}`);
+            if (woQty > 0) logAudit('stock_writeoff', `Үлдэгдэл хасав: ${name} −${woQty} ш (${woReason}${woNote ? ': ' + woNote : ''}), ${editOpenStock} → ${editOpenStock - woQty}`, { productId: id, qty: woQty, atISO: new Date().toISOString() });
             alert('Бараа амжилттай шинэчлэгдлээ.');
             closeEditProductModal();
         }
@@ -5775,10 +5785,10 @@
         }
 
         // ================= ӨӨРЧЛӨЛТИЙН ТҮҮХ =================
-        function logAudit(action, text) {
+        function logAudit(action, text, extra) {
             try {
                 db.collection("auditLog").add({
-                    action, text: String(text || '').slice(0, 500),
+                    ...(extra || {}), action, text: String(text || '').slice(0, 500),
                     by: currentUserEmail, byName: currentUserName || '',
                     at: firebase.firestore.FieldValue.serverTimestamp(), atLocal: new Date().toLocaleString('mn-MN')
                 }).catch(e => console.warn('Түүх бичиж чадсангүй:', e));
@@ -6263,13 +6273,9 @@
             XLSX.writeFile(wb, `Tootsoo_${String(sup.name || 'supplier').replace(/[^A-Za-z0-9]+/g, '_')}_${localISODate(new Date())}.xlsx`);
         }
 
-        // ===== БАРААНЫ ХӨДӨЛГӨӨН: орлого, борлуулалт, буцаалт, сав задлалт, тооллого — огноогоор =====
-        async function openProductHistory(pid) {
-            const p = inventory.find(x => x.id === pid); if (!p) return;
-            const L = isLoose(p), fq = q => L ? fmtL(q) + ' л' : String(q);
-            document.getElementById('phTitle').textContent = '🕘 ' + p.name;
-            document.getElementById('phBody').innerHTML = '<p style="color:var(--text-muted);">Ачаалж байна...</p>';
-            document.getElementById('phModal').style.display = 'flex';
+        // Барааны бүх хөдөлгөөн (борлуулалт, буцаалт, орлого, тооллого, сав задлалт, актлалт). drumOps/writeoffs-ийг дуудагч өгнө.
+        function productEvents(p, drumOps, writeoffs) {
+            const pid = p.id, L = isLoose(p), fq = q => L ? fmtL(q) + ' л' : String(q);
             const ev = [], add = (t, kind, qty, text, extra, sold) => ev.push({ t: t instanceof Date && !isNaN(t) ? t : new Date(0), kind, qty: Number(qty) || 0, text, extra: extra || '', sold: Number(sold) || 0 });
             const toD = v => v && v.toDate ? v.toDate() : v ? new Date(v) : null;
             // Борлуулалт, буцаалт
@@ -6297,22 +6303,51 @@
                 if (x.status === 'closed' && x.adjustments && Number(x.adjustments[pid])) add(toD(x.approvedAt), 'adj', x.adjustments[pid], 'Тооллогын засвар', `тоолсон ${fq((x.countedQty || {})[pid])}, систем ${fq((x.systemQty || {})[pid])}`);
             });
             // Сав задлалт (20л)
-            if (p.drumLiters > 0 || p.looseOf) {
-                try {
-                    const f = p.drumLiters > 0 ? 'drumId' : 'looseId';
-                    (await db.collection('drumOpenings').where(f, '==', pid).get()).docs.forEach(d => {
-                        const o = d.data();
-                        add(toD(o.at), 'open', f === 'drumId' ? -1 : o.liters, f === 'drumId' ? '🛢 Сав задалсан' : '🛢 Сав задалж задгайд нэмсэн', `${esc(staffLabel(o.by))}${f === 'drumId' ? ` · задгай +${o.liters} л` : ''}`);
-                    });
-                } catch (e) { console.warn('drumOpenings:', e); }
-            }
+            (drumOps || []).forEach(o => {
+                if (o.drumId === pid) add(toD(o.at), 'open', -1, '🛢 Сав задалсан', `${esc(staffLabel(o.by))} · задгай +${o.liters} л`);
+                else if (o.looseId === pid) add(toD(o.at), 'open', o.liters, '🛢 Сав задалж задгайд нэмсэн', esc(staffLabel(o.by)));
+            });
+            // Үлдэгдэл хасалт / актлалт (Удирдлага → бараа засах)
+            (writeoffs || []).forEach(w => {
+                const q = Number(w.qty) || 0;
+                if (w.productId ? w.productId !== pid : !woMatchesName(w, p)) return;
+                const qq = q || woQtyFromText(w); if (!qq) return;
+                add(w.at && w.at.toDate ? w.at.toDate() : w.atISO ? new Date(w.atISO) : new Date(0), 'wo', -qq, '🗑 Үлдэгдэл хассан / актласан', esc(String(w.text || '').replace(/^Үлдэгдэл хасав:\s*/, '')));
+            });
             ev.sort((a, b) => a.t - b.t);
             const cur = Number(p.stock) || 0, net = ev.reduce((a, e) => a + e.qty, 0), start = L ? roundL(cur - net) : Math.round(cur - net);
+            return { ev, cur, net, start };
+        }
+        // Хуучин актлалтын бичлэгт productId байхгүй — текстээс нэр, тоог таньна
+        function woMatchesName(w, p) { const m = String(w.text || '').match(/^Үлдэгдэл хасав:\s*(.+?)\s*−(\d+(?:\.\d+)?)\s*ш/); return !!(m && m[1] === p.name); }
+        function woQtyFromText(w) { const m = String(w.text || '').match(/−(\d+(?:\.\d+)?)\s*ш/); return m ? Number(m[1]) : 0; }
+        async function loadWriteoffs() {
+            if (currentUserRole !== 'admin') return [];
+            try { return (await db.collection('auditLog').where('action', '==', 'stock_writeoff').get()).docs.map(d => d.data()); }
+            catch (e) { console.warn('writeoffs:', e); return []; }
+        }
+        async function loadDrumOps(pid) {
+            try {
+                if (!pid) return (await db.collection('drumOpenings').get()).docs.map(d => d.data());
+                const [a, b] = await Promise.all([db.collection('drumOpenings').where('drumId', '==', pid).get(), db.collection('drumOpenings').where('looseId', '==', pid).get()]);
+                return [...a.docs, ...b.docs].map(d => d.data());
+            } catch (e) { console.warn('drumOpenings:', e); return []; }
+        }
+
+        // ===== БАРААНЫ ХӨДӨЛГӨӨН: орлого, борлуулалт, буцаалт, сав задлалт, тооллого — огноогоор =====
+        async function openProductHistory(pid) {
+            const p = inventory.find(x => x.id === pid); if (!p) return;
+            const L = isLoose(p), fq = q => L ? fmtL(q) + ' л' : String(q);
+            document.getElementById('phTitle').textContent = '🕘 ' + p.name;
+            document.getElementById('phBody').innerHTML = '<p style="color:var(--text-muted);">Ачаалж байна...</p>';
+            document.getElementById('phModal').style.display = 'flex';
+            const [drumOps, writeoffs] = await Promise.all([p.drumLiters > 0 || p.looseOf ? loadDrumOps(pid) : [], loadWriteoffs()]);
+            const { ev, cur, start } = productEvents(p, drumOps, writeoffs);
             const sum = k => ev.filter(e => e.kind === k).reduce((a, e) => a + e.qty, 0);
             const soldQty = L ? roundL(ev.reduce((a, e) => a + e.sold, 0)) : ev.reduce((a, e) => a + e.sold, 0); // буцаалтыг хассан цэвэр борлуулалт
             let bal = start;
             const rows = ev.map(e => { bal = L ? roundL(bal + e.qty) : bal + e.qty; return { ...e, bal }; }).reverse();
-            const C = { sale: 'var(--danger)', return: 'var(--success)', in: 'var(--success)', adj: 'var(--warning)', open: 'var(--accent-blue)' };
+            const C = { sale: 'var(--danger)', return: 'var(--success)', in: 'var(--success)', adj: 'var(--warning)', open: 'var(--accent-blue)', wo: 'var(--danger)' };
             const tile = (l, v, c) => `<div style="flex:1; min-width:110px; padding:10px; border:1px solid var(--border); border-radius:10px;"><small style="color:var(--text-muted);">${l}</small><div style="font-size:1.25rem; font-weight:700; ${c ? 'color:' + c : ''}">${v}</div></div>`;
             const lo = looseOfDrum(p);
             document.getElementById('phBody').innerHTML = `
@@ -6322,6 +6357,7 @@
                     ${tile('Зарсан', fq(soldQty), 'var(--danger)')}
                     ${sum('return') ? tile('Буцаалт (зарсанаас хассан)', fq(sum('return')), 'var(--success)') : ''}
                     ${sum('open') ? tile(p.drumLiters > 0 ? 'Задалсан сав' : 'Савнаас', (sum('open') > 0 ? '+' : '') + fq(sum('open')), 'var(--accent-blue)') : ''}
+                    ${sum('wo') ? tile('Хассан / актласан', fq(sum('wo')), 'var(--danger)') : ''}
                     ${sum('adj') ? tile('Тооллогын зөрүү', (sum('adj') > 0 ? '+' : '') + fq(sum('adj')), 'var(--warning)') : ''}
                     ${tile('Одоо байгаа', fq(cur) + (p.drumLiters > 0 ? ' сав' : ''))}
                 </div>
@@ -7529,14 +7565,210 @@
             btn.disabled = false;
         }
 
-        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', projects: 'Менежерийн хариуцсан төслүүд', orders: 'Бараа захиалах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд', diag: 'Автомашины оношилгоо' };
+        // ===== ӨГӨГДЛИЙН ШАЛГАЛТ: системийн тоонуудыг хооронд нь тулгаж, анзаарагдахгүй алдааг илрүүлнэ (зөвхөн менежер) =====
+        // Шалгалт өгөгдлийг өөрчлөхгүй — зөвхөн уншина. «Эхлэл» (baseline) л settings/dataCheck-д хадгалагдана.
+        let dcLast = null;
+        async function runDataCheck() {
+            if (currentUserRole !== 'admin') return;
+            const box = document.getElementById('dcResult'), btn = document.getElementById('dcRunBtn');
+            box.innerHTML = '<p style="color:var(--text-muted);">Шалгаж байна... (бүх бараа, борлуулалтыг тулгаж байна)</p>';
+            if (btn) btn.disabled = true;
+            try {
+                const [drumOps, writeoffs, cfgDoc, errSnap] = await Promise.all([
+                    loadDrumOps(), loadWriteoffs(), db.collection('settings').doc('dataCheck').get(),
+                    db.collection('auditLog').where('action', '==', 'client_error').get().catch(() => null)
+                ]);
+                const cfg = cfgDoc.exists ? cfgDoc.data() : {};
+                const R = dcCollect(drumOps, writeoffs, cfg.baseline || null, errSnap ? errSnap.docs.map(d => d.data()) : []);
+                dcLast = R;
+                // Анх удаа: одоогийн «тайлбаргүй үлдэгдэл»-ийг эхлэл болгон хадгална
+                if (!cfg.baseline) { await dcSaveBaseline(R.starts, true); R.firstRun = true; }
+                else { // шинээр нэмэгдсэн барааг эхлэлд нэмнэ (одоо байгаа утгыг өөрчлөхгүй)
+                    const add = {}; Object.keys(R.starts).forEach(id => { if (!(id in cfg.baseline)) add[id] = R.starts[id]; });
+                    if (Object.keys(add).length) await db.collection('settings').doc('dataCheck').set({ baseline: add }, { merge: true });
+                }
+                const n = { error: 0, warn: 0 }; R.groups.forEach(g => g.checks.forEach(c => { if (c.items.length && n[c.level] !== undefined) n[c.level] += c.items.length; }));
+                db.collection('settings').doc('dataCheck').set({ lastRunAt: firebase.firestore.FieldValue.serverTimestamp(), lastRunBy: currentUserEmail, lastErrors: n.error, lastWarns: n.warn }, { merge: true }).catch(() => { });
+                dcRender(R, n, cfg);
+            } catch (e) {
+                box.innerHTML = `<p style="color:var(--danger);">Шалгалт ажиллахад алдаа гарлаа: ${esc(e.message)}</p>`;
+            } finally { if (btn) btn.disabled = false; }
+        }
+
+        function dcCollect(drumOps, writeoffs, baseline, clientErrors) {
+            const groups = [], starts = {};
+            const G = (title, icon) => { const g = { title, icon, checks: [] }; groups.push(g); return (level, name, help) => { const c = { level, name, help, items: [] }; g.checks.push(c); return c; }; };
+            const invById = new Map(inventory.map(p => [p.id, p]));
+            const pName = p => `<a href="#" onclick="openProductHistory('${esc(p.id)}'); return false;">${esc(p.name || '(нэргүй)')}</a>`;
+            const sLink = sl => `<a href="#" onclick="dcOpenSale('${esc(sl.id)}'); return false;"><b>${esc(sl.invoiceNum || sl.id)}</b></a> · ${esc(String(sl.date || '').split(',')[0])} · ${esc(sl.customer || '')}`;
+            const near = (a, b, tol) => Math.abs((Number(a) || 0) - (Number(b) || 0)) <= (tol === undefined ? 1 : tol);
+
+            // ---------- 1. ҮЛДЭГДЭЛ ----------
+            const S = G('Барааны үлдэгдэл', 'fa-boxes-stacked');
+            const cUnexpl = S('error', 'Бүртгэлгүй өөрчлөгдсөн үлдэгдэл', 'Үлдэгдэл өөрчлөгдсөн ч түүнийг тайлбарлах борлуулалт, орлого, тооллого, сав задлалт, актлалт олдсонгүй. Алдаа эсвэл зөвшөөрөлгүй өөрчлөлт байж болзошгүй — барааны 🕘 хөдөлгөөнийг нээж шалгана.');
+            const cNeg = S('error', 'Хасах (сөрөг) үлдэгдэл', 'Агуулахад сөрөг тоо байж болохгүй. Орлого бүртгэгдээгүй, эсвэл давхар борлуулсан байж магадгүй.');
+            const cNegStart = S('warn', 'Бүртгэлээс илүү зарагдсан бараа', 'Хөдөлгөөнийг эхнээс нь тооцоход эхний үлдэгдэл сөрөг гарч байна — орлого (packing list) бүртгэгдээгүй байх магадлалтай.');
+            const cDrum = S('error', '20л сав / задгай тосны холбоос', 'Сав болон задгай бараа хоорондоо зөв холбогдсон, савны тоо бүхэл байх ёстой.');
+            const cStartInfo = S('info', 'Packing list-гүй анхны үлдэгдэл', 'Системд анх гараар/импортоор орсон үлдэгдэл. Алдаа биш — баримтыг нь «зөвхөн өртөг бүртгэх» packing list-ээр нөхөж болно.');
+            inventory.forEach(p => {
+                if (isServiceProduct(p)) return;
+                const { start, cur } = productEvents(p, drumOps, writeoffs);
+                starts[p.id] = start;
+                const L = isLoose(p), fq = q => L ? fmtL(q) + ' л' : q + ' ш';
+                if (cur < 0) cNeg.items.push(`${pName(p)} — одоо <b>${fq(cur)}</b>`);
+                if (baseline && p.id in baseline) {
+                    const d = L ? roundL(start - baseline[p.id]) : Math.round(start - baseline[p.id]);
+                    if (Math.abs(d) > (L ? 0.05 : 0)) cUnexpl.items.push(`${pName(p)} — тайлбаргүй <b style="color:var(--danger);">${d > 0 ? '+' : ''}${fq(d)}</b> (одоо ${fq(cur)})`);
+                }
+                if (start < 0 && productStatus(p) !== 'archived') cNegStart.items.push(`${pName(p)} — эхний үлдэгдэл ${fq(start)}`);
+                if (start > 0) cStartInfo.items.push(`${pName(p)} — ${fq(start)}`);
+                if (p.drumLiters > 0) {
+                    const lo = p.looseId ? invById.get(p.looseId) : null;
+                    if (!lo) cDrum.items.push(`${pName(p)} — задгай бараа нь олдсонгүй`);
+                    else if (lo.looseOf !== p.id) cDrum.items.push(`${pName(p)} ↔ ${pName(lo)} — холбоос нэг талдаа л байна`);
+                    if (!Number.isInteger(Number(p.stock) || 0)) cDrum.items.push(`${pName(p)} — савны тоо бутархай (${p.stock})`);
+                }
+                if (p.looseOf && !invById.get(p.looseOf)) cDrum.items.push(`${pName(p)} — эх сав нь олдсонгүй`);
+            });
+
+            // ---------- 2. БОРЛУУЛАЛТ ----------
+            const B = G('Борлуулалт, мөнгөн дүн', 'fa-receipt');
+            const cTot = B('error', 'Баримтын дүн бараануудын нийлбэртэй таарахгүй', 'Нийт дүн = Σ(үнэ × тоо) − хөнгөлөлт байх ёстой.');
+            const cDup = B('error', 'Давхардсан баримтын дугаар', 'INV дугаар давтагдах ёсгүй.');
+            const cQty = B('error', 'Буруу тоо / үнэ', 'Тоо 0-ээс их, үнэ сөрөг биш, хөнгөлөлт 0–100% байх ёстой.');
+            const cWr = B('error', 'Баталгаат солилт 0₮ биш', 'Баталгаат солилт үнэгүй (0₮) байх ёстой.');
+            const cCred = B('error', 'Зээлийн үлдэгдэл, төлөв зөрүүтэй', 'Төлсөн + үлдэгдэл = нийт дүн, үлдэгдэлтэй бол «зээл», 0 бол «төлөгдсөн» төлөвтэй байна.');
+            const cRet = B('error', 'Буцаалтын дүн', 'Буцааж өгсөн мөнгө анхны дүнгээс их байж болохгүй.');
+            const cVat = B('warn', 'НӨАТ-ын дүн', 'НӨАТ-тэй баримтын НӨАТ = нийт дүн / 11.');
+            const cGone = B('warn', 'Устгагдсан бараатай баримт', 'Баримтад байгаа бараа агуулахын жагсаалтаас устсан — хөдөлгөөн, тайланд тооцогдохгүй.');
+            const cFut = B('warn', 'Ирээдүйн огноотой баримт', 'Огноо буруу оруулсан байж магадгүй.');
+            const invSeen = new Map(), now = Date.now();
+            salesData.forEach(sl => {
+                if (sl.opening) return;
+                const items = sl.items || [], returned = sl.status === 'returned';
+                if (sl.invoiceNum) { if (invSeen.has(sl.invoiceNum)) cDup.items.push(`${sLink(sl)} ба ${sLink(invSeen.get(sl.invoiceNum))}`); else invSeen.set(sl.invoiceNum, sl); }
+                let sub = 0, disc = 0, bad = [];
+                items.forEach(i => {
+                    const q = Number(i.qty), pr = Number(i.price), d = Number(i.discountPercent) || 0;
+                    if (!(q > 0)) bad.push(`${esc(i.name || '')}: тоо ${esc(String(i.qty))}`);
+                    if (!(pr >= 0)) bad.push(`${esc(i.name || '')}: үнэ ${esc(String(i.price))}`);
+                    if (d < 0 || d > 100) bad.push(`${esc(i.name || '')}: хөнгөлөлт ${d}%`);
+                    const base = Math.round((pr || 0) * (q || 0)); sub += base; disc += base * d / 100;
+                    if (i.id && !i.service && !invSeen.has('_g' + i.id) && !invById.has(i.id)) { invSeen.set('_g' + i.id, 1); cGone.items.push(`${esc(i.name || i.id)} — жишээ: ${sLink(sl)}`); }
+                });
+                if (bad.length) cQty.items.push(`${sLink(sl)} — ${bad.join('; ')}`);
+                const t = saleDate(sl); if (t && t.getTime() > now + 864e5) cFut.items.push(`${sLink(sl)} — ${t.toLocaleString('mn-MN')}`);
+                if (returned) {
+                    const orig = Number(sl.originalTotal) || 0, ref = Number(sl.refundAmount) || 0;
+                    if (orig && ref > orig + 1) cRet.items.push(`${sLink(sl)} — буцаасан ${money(ref)}₮ > анхны ${money(orig)}₮`);
+                    return;
+                }
+                const total = Number(sl.total) || 0, exp = Math.round(sub - disc);
+                if (items.length && !near(total, exp)) cTot.items.push(`${sLink(sl)} — баримт ${money(total)}₮, бараагаар ${money(exp)}₮ (зөрүү ${money(total - exp)}₮)`);
+                if (sl.status === 'warranty' && total !== 0) cWr.items.push(`${sLink(sl)} — ${money(total)}₮`);
+                if (sl.isCredit) {
+                    const rem = Number(sl.creditRemaining) || 0, paid = Number(sl.advancePaid) || 0;
+                    if (rem < 0 || rem > total + 1) cCred.items.push(`${sLink(sl)} — үлдэгдэл ${money(rem)}₮, нийт ${money(total)}₮`);
+                    else if (!near(paid + rem, total)) cCred.items.push(`${sLink(sl)} — төлсөн ${money(paid)}₮ + үлдэгдэл ${money(rem)}₮ ≠ нийт ${money(total)}₮`);
+                    if (rem > 0 && sl.status === 'completed') cCred.items.push(`${sLink(sl)} — ${money(rem)}₮ үлдэгдэлтэй ч «төлөгдсөн» төлөвтэй`);
+                    if (rem <= 0 && sl.status === 'credit_unpaid') cCred.items.push(`${sLink(sl)} — үлдэгдэлгүй ч «зээл» төлөвтэй (зээлийн жагсаалтад үлдэнэ)`);
+                }
+                if (sl.vat && !near(Number(sl.vatAmount) || 0, Math.round(total / 11), 2)) cVat.items.push(`${sLink(sl)} — НӨАТ ${money(sl.vatAmount)}₮, байх ёстой ${money(Math.round(total / 11))}₮`);
+            });
+
+            // ---------- 3. ОРЛОГО, ТООЛЛОГО, ОНОШИЛГОО ----------
+            const O = G('Орлого, тооллого, оношилгоо', 'fa-truck-ramp-box');
+            const cPl = O('warn', 'Packing list-д устгагдсан бараа', 'Хүлээн авсан packing list-ийн бараа агуулахаас устсан.');
+            const cSt = O('warn', 'Тоолсон ч үлдэгдэлд тусгагдаагүй тооллого', 'Хаагдсан тооллогод батлагдаагүй тоо үлдсэн. «Бараа хүлээн авах» → тооллогыг нээгээд «үлдэгдэлд тусгах» дарна.');
+            const cDg = O('error', 'Оношилгоо ↔ борлуулалтын холбоос', '«Зарагдсан» оношилгоо бүр бодит борлуулалттай холбогдсон байх ёстой.');
+            packingLists.forEach(pl => {
+                if (pl.status !== 'received' || !pl.receivedQty) return;
+                const miss = Object.keys(pl.receivedQty).filter(pid => !invById.has(pid));
+                if (miss.length) cPl.items.push(`${esc(pl.code || pl.id)} — ${miss.length} бараа олдсонгүй`);
+            });
+            stocktakes.forEach(x => { if (x.status === 'closed') { const n = stPendingDrafts(x).length; if (n) cSt.items.push(`${esc(stLabel(x))} — ${n} бараа`); } });
+            const saleById = new Map(salesData.map(x => [x.id, x]));
+            diagnosticsList.forEach(d => {
+                if (d.status !== 'sold') return;
+                const sl = d.saleId ? saleById.get(d.saleId) : null;
+                const lab = `${esc(d.carNo || '')} (${esc(d.engineerName || '')})`;
+                if (!d.saleId) cDg.items.push(`${lab} — борлуулалттай холбогдоогүй`);
+                else if (!sl) cDg.items.push(`${lab} — холбосон борлуулалт (${esc(d.invoiceNum || d.saleId)}) олдсонгүй`);
+            });
+
+            // ---------- 4. ПРОГРАМЫН АЛДАА ----------
+            const E = G('Програмын алдаа (сүүлийн 30 хоног)', 'fa-bug');
+            const cErr = E('warn', 'Ажилтнуудын дэлгэц дээр гарсан алдаа', 'Касс ашиглах үед гарсан техникийн алдаа автоматаар бүртгэгдэнэ. Давтагдаж байвал Claude-д энэ жагсаалтыг үзүүлж засуулна.');
+            const since = now - 30 * 864e5, agg = new Map();
+            clientErrors.forEach(e => {
+                const t = e.at && e.at.toDate ? e.at.toDate().getTime() : 0; if (t && t < since) return;
+                const k = String(e.text || ''); const a = agg.get(k) || { n: 0, last: 0, who: new Set(), page: e.page || '' };
+                a.n++; a.last = Math.max(a.last, t); a.who.add(e.byName || e.by || ''); agg.set(k, a);
+            });
+            [...agg.entries()].sort((a, b) => b[1].last - a[1].last).forEach(([k, a]) => cErr.items.push(`<code style="white-space:pre-wrap;">${esc(k)}</code><br><small style="color:var(--text-muted);">${a.n} удаа · сүүлд ${a.last ? new Date(a.last).toLocaleString('mn-MN') : '—'} · ${esc([...a.who].filter(Boolean).join(', '))}${a.page ? ' · цэс: ' + esc(a.page) : ''}</small>`));
+            return { groups, starts };
+        }
+
+        function dcRender(R, n, cfg) {
+            const box = document.getElementById('dcResult');
+            const col = { error: 'var(--danger)', warn: 'var(--warning)', info: 'var(--text-muted)' }, ico = { error: '✗', warn: '⚠', info: 'ℹ' };
+            const ok = !n.error && !n.warn;
+            const head = `<div style="padding:14px 16px; border-radius:12px; margin-bottom:14px; border:1px solid ${ok ? 'var(--success)' : n.error ? 'var(--danger)' : 'var(--warning)'}; background:${ok ? 'rgba(34,197,94,0.08)' : n.error ? 'rgba(255,77,94,0.08)' : 'rgba(245,158,11,0.08)'};">
+                <div style="font-size:1.15rem; font-weight:700;">${ok ? '✓ Бүх шалгалт хэвийн' : `${n.error ? `<span style="color:var(--danger);">✗ ${n.error} алдаа</span>` : ''}${n.error && n.warn ? ' · ' : ''}${n.warn ? `<span style="color:var(--warning);">⚠ ${n.warn} анхааруулга</span>` : ''}`}</div>
+                <small style="color:var(--text-muted);">${new Date().toLocaleString('mn-MN')} · ${inventory.length} бараа, ${salesData.length} баримт шалгав${R.firstRun ? ' · <b>Анхны шалгалт:</b> одоогийн үлдэгдлийг эхлэл болгон хадгаллаа. Цаашид бүртгэлгүй өөрчлөлт гарвал энд улаанаар харагдана.' : cfg.baselineAt && cfg.baselineAt.toDate ? ' · эхлэл: ' + cfg.baselineAt.toDate().toLocaleString('mn-MN') : ''}</small></div>`;
+            const html = R.groups.map(g => `<h3 style="margin:18px 0 8px; font-size:1rem;"><i class="fa-solid ${g.icon}"></i> ${g.title}</h3>` + g.checks.map(c => {
+                const cnt = c.items.length, good = !cnt;
+                const st = good ? `<span style="color:var(--success); font-weight:700;">✓</span>` : `<span style="color:${col[c.level]}; font-weight:700;">${ico[c.level]} ${cnt}</span>`;
+                return `<details class="dc-row" ${!good && c.level === 'error' ? 'open' : ''} style="border:1px solid var(--border); border-radius:10px; padding:8px 12px; margin-bottom:6px;">
+                    <summary style="cursor:${good ? 'default' : 'pointer'}; display:flex; justify-content:space-between; gap:10px; list-style:none;"><span>${c.name}</span>${st}</summary>
+                    <p style="font-size:0.8rem; color:var(--text-muted); margin:6px 0;">${c.help}</p>
+                    ${cnt ? `<div class="scroll-box" style="max-height:260px;"><ul style="margin:0; padding-left:18px; font-size:0.85rem; line-height:1.6;">${c.items.slice(0, 300).map(x => `<li>${x}</li>`).join('')}${cnt > 300 ? `<li>... дахиад ${cnt - 300}</li>` : ''}</ul></div>` : ''}
+                    ${c.name === 'Бүртгэлгүй өөрчлөгдсөн үлдэгдэл' && cnt ? `<button class="btn-sm" style="margin-top:8px; background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="dcAcceptBaseline()">Шалгасан — одоогийн байдлыг эхлэл болгох</button>` : ''}
+                </details>`;
+            }).join('')).join('');
+            box.innerHTML = head + html;
+            const sc = document.getElementById('sbCheckCount'); if (sc) { sc.textContent = n.error; sc.style.display = n.error ? 'inline-block' : 'none'; }
+        }
+
+        async function dcSaveBaseline(starts, silent) {
+            await db.collection('settings').doc('dataCheck').set({ baseline: starts, baselineAt: firebase.firestore.FieldValue.serverTimestamp(), baselineBy: currentUserEmail }, { merge: true });
+            if (!silent) logAudit('datacheck_baseline', `Өгөгдлийн шалгалтын эхлэлийг шинэчлэв (${Object.keys(starts).length} бараа)`);
+        }
+        async function dcAcceptBaseline() {
+            if (!dcLast || currentUserRole !== 'admin') return;
+            if (!confirm('Бүртгэлгүй өөрчлөлтүүдийг шалгаж, тайлбарыг нь олсон уу?\n\nОдоогийн байдлыг шинэ эхлэл болгоход эдгээр зөрүү жагсаалтаас арилна (өгөгдөл өөрчлөгдөхгүй).')) return;
+            try { await dcSaveBaseline(dcLast.starts); runDataCheck(); } catch (e) { alert('Хадгалагдсангүй: ' + e.message); }
+        }
+        function dcOpenSale(id) {
+            const sl = salesData.find(x => x.id === id); if (!sl) return alert('Баримт олдсонгүй.');
+            if (sl.status !== 'returned') return openEditSale(id); // засах цонхонд бараа, дүн бүгд харагдана — хадгалахгүй хаавал юу ч өөрчлөгдөхгүй
+            alert(`${sl.invoiceNum || ''} (буцаагдсан)\n${sl.date || ''} · ${sl.customer || ''}\n${(sl.items || []).map(i => `${i.name} × ${i.qty} @ ${money(i.price)}₮`).join('\n')}\nАнхны дүн: ${money(sl.originalTotal)}₮ · буцаасан: ${money(sl.refundAmount)}₮`);
+        }
+
+        // ===== ПРОГРАМЫН АЛДААГ АВТОМАТААР БҮРТГЭХ (auditLog: client_error) — нэг сессэд давтагдахгүй, 10 хүртэл =====
+        (function () {
+            const seen = new Set(); let count = 0;
+            function report(msg, src) {
+                try {
+                    if (!currentUserEmail || typeof db === 'undefined' || count >= 10) return;
+                    const text = String(msg || 'Тодорхойгүй алдаа').slice(0, 300) + (src ? `\n@ ${String(src).slice(0, 160)}` : '');
+                    if (/ResizeObserver|Script error\.?$|chrome-extension:|moz-extension:/i.test(text) || seen.has(text)) return;
+                    seen.add(text); count++;
+                    logAudit('client_error', text, { page: typeof currentPage !== 'undefined' ? currentPage : '', ua: navigator.userAgent.slice(0, 120) });
+                } catch (e) { }
+            }
+            window.addEventListener('error', e => report(e.message, e.filename ? `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}` : ''));
+            window.addEventListener('unhandledrejection', e => { const r = e.reason || {}; report(r.message || String(r), (r.stack || '').split('\n')[1] || ''); });
+        })();
+
+        const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', projects: 'Менежерийн хариуцсан төслүүд', orders: 'Бараа захиалах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд', check: 'Өгөгдлийн шалгалт', diag: 'Автомашины оношилгоо' };
         let currentPage = 'dashboard';
         let chartRange = 30;
 
         function showPage(page) {
             // Кассчинд самбар (орлогын тойм), удирдлага, вэб сайт харагдахгүй — касс руу шилжүүлнэ
             if (!PAGE_TITLES[page]) page = currentUserRole === 'admin' ? 'dashboard' : 'pos';
-            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail' || page === 'edits' || page === 'projects')) page = 'pos';
+            if (currentUserRole !== 'admin' && (page === 'dashboard' || page === 'manage' || page === 'web' || page === 'mail' || page === 'edits' || page === 'projects' || page === 'check')) page = 'pos';
             currentPage = page;
             try { localStorage.setItem('lastPage', page); } catch (e) { }
             document.querySelectorAll('#mainSystemContainer [data-page]').forEach(el => el.classList.toggle('page-hidden', el.dataset.page !== page));
@@ -7544,6 +7776,7 @@
             document.getElementById('pageTitle').textContent = PAGE_TITLES[page];
             if (page === 'dashboard') renderDashboard();
             if (page === 'projects') renderProjects();
+            if (page === 'check' && !dcLast) runDataCheck();
             if (page === 'reports' && currentUserRole === 'admin' && !sfStats) loadSfStats();
             window.scrollTo(0, 0);
         }
