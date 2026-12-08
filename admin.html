@@ -5815,17 +5815,19 @@
         // ================= БҮРЭН НӨӨЦ ТАТАХ =================
         async function downloadFullBackup() {
             if (currentUserRole !== 'admin') return alert('Зөвхөн менежер.');
-            const cols = ['customers', 'sales', 'inventory', 'bookings', 'slotCounts', 'categories', 'paymentMethods', 'packingLists', 'packingListPrivate', 'stocktakes', 'webProducts', 'webBrands', 'webPosts', 'webOrders', 'webSettings', 'settings', 'oilsDb', 'carsDb', 'attachments', 'users'];
+            const cols = ['customers', 'sales', 'inventory', 'bookings', 'slotCounts', 'categories', 'paymentMethods', 'packingLists', 'packingListPrivate', 'stocktakes', 'webProducts', 'webBrands', 'webPosts', 'webOrders', 'webSettings', 'settings', 'oilsDb', 'carsDb', 'attachments', 'users', 'suppliers', 'purchaseOrders', 'diagnostics', 'drumOpenings', 'saleEdits', 'mailQueue', 'auditLog', 'documents', 'bookingSlots', 'sfSales', 'sfStats'];
             const out = { exportedAt: new Date().toISOString(), exportedBy: currentUserEmail, collections: {} };
+            const failed = [];
             try {
                 for (const c of cols) {
-                    const snap = await db.collection(c).get();
+                    let snap; try { snap = await db.collection(c).get(); } catch (e) { failed.push(c); continue; } // нэг цуглуулга уншигдахгүй бол бусдыг үргэлжлүүлнэ
                     out.collections[c] = {};
                     snap.forEach(d => {
                         out.collections[c][d.id] = JSON.parse(JSON.stringify(d.data(), (k, v) => (v && typeof v.toDate === 'function') ? v.toDate().toISOString() : v));
                     });
                 }
             } catch (err) { return alert('Нөөц татаж чадсангүй: ' + err.message); }
+            if (failed.length) out.failed = failed;
             const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
@@ -5835,6 +5837,7 @@
             try { localStorage.setItem('lastFullBackup', new Date().toISOString()); } catch (e) { }
             try { await db.collection("settings").doc("backupInfo").set({ lastFullBackup: new Date().toISOString(), by: currentUserEmail }); } catch (e) { }
             logAudit('backup_download', `Бүрэн нөөц татав (${Object.values(out.collections).reduce((x, c) => x + Object.keys(c).length, 0)} бичлэг)`);
+            if (failed.length) alert('Анхаар: дараах хэсэг уншигдсангүй — ' + failed.join(', '));
             alert('Нөөц файл татагдлаа. Үүнийг компьютер эсвэл Google Drive-даа хадгалаарай.\n(PDF файлууд Google-ийн хадгалах газарт тусдаа хадгалагдсан байгаа.)');
         }
         async function remindBackup() {
