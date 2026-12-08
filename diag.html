@@ -139,11 +139,11 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:600;margin:0 0 6
 #printArea{display:none}
 @media print{
   @page{size:A4;margin:10mm}
-  body{background:#fff;color:#000;padding:0}
+  html,body{background:#fff!important;color:#000;padding:0}
   #app,#login,.modal{display:none!important}
   #printArea{display:block!important;font-family:Arial,sans-serif;font-size:11px;color:#000}
   #printArea table{width:100%;border-collapse:collapse}
-  #printArea th,#printArea td{border:1px solid #999;padding:3px 5px;text-align:left}
+  #printArea th,#printArea td{border:1px solid #999;padding:1.5px 5px;text-align:left}
   .pr-ok{background:#d1fae5!important}.pr-warn{background:#fef3c7!important}.pr-bad{background:#fee2e2!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
