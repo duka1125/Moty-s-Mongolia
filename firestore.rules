@@ -254,7 +254,8 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /auditLog/{id} {
-      allow create: if isStaff() && request.resource.data.by == request.auth.token.email.lower();
+      allow create: if (isStaff() && request.resource.data.by == request.auth.token.email.lower())
+        || (isEngineer() && request.resource.data.by == request.auth.token.email.lower() && request.resource.data.action == 'client_error');
       allow read: if isAdmin();
       allow update, delete: if false;
     }

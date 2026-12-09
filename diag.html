@@ -430,11 +430,22 @@ function newDiag(pre) {
   dirty = false; showDiag(0);
 }
 async function openDiag(id) {
+  if (D && dirty) { backupLocal(); await saveNow(); } // өмнөх оношилгооны засварыг алдахгүй
+  clearTimeout(saveT);
   const s = await db.collection('diagnostics').doc(id).get();
   if (!s.exists) return alert('Олдсонгүй');
   D = { ...blankDiag(), ...s.data() }; D.measures = { tread: {}, pad: {}, press: {}, ...(D.measures || {}) };
-  dRef = s.ref; dirty = false;
+  dRef = s.ref; dirty = false; saveFails = 0;
   readOnly = !['draft', 'done'].includes(D.status);
+  // Хадгалагдаж амжаагүй засвар энэ iPad дээр нөөцлөгдсөн бол сэргээнэ
+  try {
+    const bk = JSON.parse(localStorage.getItem(bkKey(id)) || 'null');
+    const srvAt = s.data().updatedAt && s.data().updatedAt.toMillis ? s.data().updatedAt.toMillis() : 0;
+    if (bk && bk.d && !readOnly && bk.at > srvAt && JSON.stringify(bk.d) !== JSON.stringify(pickEdit(D))) {
+      Object.assign(D, bk.d); D.measures = { tread: {}, pad: {}, press: {}, ...(D.measures || {}) }; dirty = true; setTimeout(saveNow, 300);
+      setTimeout(() => alert('Өмнө хадгалагдаж амжаагүй засвар энэ iPad-аас сэргээгдлээ ✓'), 400);
+    } else if (bk && (readOnly || bk.at <= srvAt)) clearBackup(id);
+  } catch (e) { }
   watchPhotos();
   showDiag(D.status === 'draft' ? 1 : 3);
 }
@@ -471,21 +482,56 @@ async function nextStep() {
 async function createDoc() {
   const ref = db.collection('diagnostics').doc();
   const data = { ...D, engineer: me.email, engineerName: me.name, createdAt: TS(), updatedAt: TS(), updatedBy: me.email, dateStr: todayStr() };
-  try { await ref.set(data); dRef = ref; dirty = false; watchPhotos(); setSave('Хадгалсан ✓'); }
+  dirty = false;
+  try { await ref.set(data); dRef = ref; watchPhotos(); setSave('Хадгалсан ✓'); if (dirty) touch(); /* үүсгэх зуур оруулсан утгыг алдахгүй */ }
   catch (e) { alert('Хадгалж чадсангүй: ' + e.message); throw e; }
 }
 const EDIT_FIELDS = ['bookingId', 'signedAt', 'carNo', 'carModel', 'year', 'km', 'vin', 'customerName', 'phone', 'customerId', 'complaint', 'tags', 'checks', 'measures', 'recs', 'extras', 'summary', 'signature', 'photoCount'];
-function touch() { if (readOnly) return; dirty = true; setSave('Хадгалж байна…'); clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
-async function saveNow() {
+function touch() { if (readOnly) return; dirty = true; backupLocal(); setSave('Хадгалж байна…'); clearTimeout(saveT); saveT = setTimeout(saveNow, 800); }
+// Хадгалалт: нэг зэрэг нэг л хүсэлт; амжилтгүй бол алдааг тодорхой харуулж, автоматаар дахин оролдоно.
+// Хадгалагдаагүй өөрчлөлт iPad дээр (localStorage) нөөцлөгдөж, дахин нээхэд сэргээгдэнэ.
+let saving = null, saveFails = 0;
+const bkKey = id => 'diagBk_' + id;
+function backupLocal() { try { if (dRef && D) localStorage.setItem(bkKey(dRef.id), JSON.stringify({ at: Date.now(), by: me && me.email, d: pickEdit(D) })); } catch (e) { } }
+function clearBackup(id) { try { localStorage.removeItem(bkKey(id)); } catch (e) { } }
+function pickEdit(o) { const r = {}; EDIT_FIELDS.forEach(k => r[k] = o[k] === undefined ? null : o[k]); return r; }
+function saveNow() {
   clearTimeout(saveT);
-  if (!dRef || readOnly || !dirty) return;
-  const up = { updatedAt: TS(), updatedBy: me.email };
-  EDIT_FIELDS.forEach(k => up[k] = D[k] === undefined ? null : D[k]);
+  if (!dRef || readOnly || !dirty || !D) return saving || Promise.resolve();
+  // Утгыг яг одоо авна (Нүүр рүү буцаад D хоосорсон ч хадгалагдана); өмнөх хүсэлт дуусахыг хүлээнэ
+  const ref = dRef, up = { ...pickEdit(D), updatedAt: TS(), updatedBy: me.email };
   dirty = false;
-  try { await dRef.update(up); setSave('Хадгалсан ✓ ' + new Date().toLocaleTimeString('mn-MN').slice(0, 5)); }
-  catch (e) { dirty = true; setSave('⚠ Хадгалагдсангүй'); console.warn(e); if (e.code === 'permission-denied') { readOnly = true; alert('Энэ оношилгоог касс аль хэдийн хүлээн авсан тул засах боломжгүй.'); } }
+  const run = () => ref.update(up).then(() => {
+    saveFails = 0; if (!(dirty && ref === dRef)) clearBackup(ref.id);
+    setSave('Хадгалсан ✓ ' + new Date().toLocaleTimeString('mn-MN').slice(0, 5));
+  }).catch(async e => {
+    if (ref === dRef && D) dirty = true;
+    saveFails++;
+    reportErr('save ' + ref.id + ' ' + (e.code || '') + ' ' + (e.message || e));
+    if (e.code === 'permission-denied') {
+      let st = ''; try { st = ((await ref.get()).data() || {}).status; } catch (x) { }
+      if (st && !['draft', 'done'].includes(st)) { if (ref === dRef) { readOnly = true; dirty = false; if (D) renderStep(); } clearBackup(ref.id); setSave('🔒 Касс хүлээн авсан'); alert('Энэ оношилгоог касс аль хэдийн хүлээн авсан тул засах боломжгүй.'); return; }
+      setSave('⚠ ХАДГАЛАГДАХГҮЙ байна (эрх) — менежерт хэлнэ үү');
+      if (saveFails === 1) alert('⚠ Өөрчлөлт хадгалагдсангүй: эрхийн алдаа (permission-denied).\nТаны оруулсан утга энэ iPad дээр нөөцлөгдсөн — устахгүй.\nМенежерт хэлж Firestore rules-ийг шинэчлүүлнэ үү.');
+    } else setSave('⚠ Хадгалагдсангүй — дахин оролдож байна… (' + (e.code || 'алдаа') + ')');
+    if (ref === dRef && D) { clearTimeout(saveT); saveT = setTimeout(saveNow, Math.min(30000, 3000 * saveFails)); }
+  });
+  const p = (saving || Promise.resolve()).then(run, run);
+  saving = p; p.finally(() => { if (saving === p) saving = null; });
+  return p;
 }
-function setSave(t) { $('saveSt').textContent = t; }
+// Апп хаагдах, дэлгэц унтах, өөр апп руу шилжих үед хүлээгдэж буй өөрчлөлтийг шууд хадгална
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && D && dirty) { backupLocal(); saveNow(); } });
+addEventListener('pagehide', () => { if (D && dirty) { backupLocal(); saveNow(); } });
+// Хадгалалтын алдааг менежерт харагдуулах (auditLog, action: client_error, page: diag)
+const errSeen = new Set();
+function reportErr(msg) {
+  try { console.warn(msg); const t = String(msg).slice(0, 300); if (!me || errSeen.has(t) || errSeen.size > 10) return; errSeen.add(t);
+    db.collection('auditLog').add({ action: 'client_error', text: t, page: 'diag', by: me.email, byName: me.name || '', at: TS(), atLocal: new Date().toLocaleString('mn-MN'), ua: navigator.userAgent.slice(0, 120) }).catch(() => { }); } catch (e) { }
+}
+addEventListener('error', e => reportErr((e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno));
+addEventListener('unhandledrejection', e => { const r = e.reason || {}; reportErr(r.message || String(r)); });
+function setSave(t) { const el = $('saveSt'); el.textContent = t; el.style.color = /⚠/.test(t) ? 'var(--bad)' : ''; el.style.fontWeight = /⚠/.test(t) ? '700' : ''; }
 function renderStep() { [renderCar, renderChecks, renderRecs, renderFinish][curStep](); }
 
 // ---- 1. Машин ----
@@ -832,11 +878,12 @@ async function finish() {
   if (readOnly) return;
   const c = counts();
   if (!D.signature && !confirm('Үйлчлүүлэгч гарын үсэг зураагүй байна. Тэгсэн ч касс руу илгээх үү?')) return;
+  clearTimeout(saveT); if (saving) await saving.catch(() => { });
   D.status = 'done'; dirty = true;
   const up = { status: 'done', doneAt: TS(), updatedAt: TS(), updatedBy: me.email };
   EDIT_FIELDS.forEach(k => up[k] = D[k] === undefined ? null : D[k]);
-  try { await dRef.update(up); dirty = false; }
-  catch (e) { D.status = 'draft'; return alert('Илгээж чадсангүй: ' + e.message); }
+  try { await dRef.update(up); dirty = false; clearBackup(dRef.id); }
+  catch (e) { D.status = 'draft'; backupLocal(); reportErr('finish ' + dRef.id + ' ' + (e.code || '') + ' ' + e.message); return alert('Илгээж чадсангүй: ' + e.message + (e.code === 'permission-denied' ? '\n(эрхийн алдаа — менежерт хэлнэ үү; утга энэ iPad дээр нөөцлөгдсөн)' : '')); }
   alert(`Касс руу илгээлээ ✓\n${c.bad} солих, ${c.warn} анхаарах зүйлтэй. Касс «Оношилгоо» хэсгээс сагсанд хийнэ.`);
   goHome();
 }
