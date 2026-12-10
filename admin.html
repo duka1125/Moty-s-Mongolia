@@ -880,7 +880,7 @@
                         <a class="btn-sm" style="background:#0ea5e9; color:white; text-decoration:none;" href="diag.html" target="_blank"><i class="fa-solid fa-tablet-screen-button"></i> iPad хуудас</a>
                     </div>
                 </div>
-                <p class="rc-help" style="margin:0 0 8px;">Инженер iPad дээр <b>booking.everymotors.mn/diag.html</b>-ээр нэвтэрч оношилгоо хийгээд «Касс руу илгээх» дарахад энд ирнэ. «Сагсанд хийх» дарвал санал болгосон бараанууд сагсанд орж, төлбөр төлөхөд үйлчлүүлэгчийн мэдээлэл автоматаар бөглөгдөнө.</p>
+                <p class="rc-help" style="margin:0 0 8px;">Инженер iPad дээр <b>booking.everymotors.mn/diag.html</b>-ээр хийсэн ажлаа (тос солих / амортизатор) бүртгээд «Касс руу илгээх» дарахад энд ирнэ. Касс шалгаад <b>«Сагс»</b> дарахад инженерийн оруулсан бараа (задгай тосыг литрээр) сагсанд орно — тоог нь сагсан дээр засаж болно, <b>ижил барааг дахин гараар бүү нэм</b>. Төлбөр төлөгдөхөд л үлдэгдлээс хасагдана. Өдрийн төгсгөлд «Касс руу ирсэн» жагсаалт хоосон байх ёстой.</p>
                 <div class="scroll-box" style="max-height:560px;">
                     <table>
                         <thead><tr><th>Огноо</th><th>Машин</th><th>Үйлчлүүлэгч</th><th>Инженер</th><th>Илэрсэн</th><th>Санал</th><th>Төлөв</th><th>Үйлдэл</th></tr></thead>
@@ -7423,6 +7423,7 @@
         // ===== АВТОМАШИНЫ ОНОШИЛГОО (diag.html-ээс ирнэ) =====
         const DIAG_ST = { draft: ['Хийгдэж буй', 'var(--warning)'], done: ['Касс руу ирсэн', 'var(--accent-blue)'], sold: ['Худалдан авсан', 'var(--success)'], declined: ['Татгалзсан', 'var(--text-muted)'] };
         const DIAG_WN = { FL: 'Урд зүүн', FR: 'Урд баруун', RL: 'Хойд зүүн', RR: 'Хойд баруун' };
+        const DIAG_SVC = { oil: '🛢 Тос солих', shock: '🔧 Амортизатор' };
         // Илэрсэн асуудал бүрийн санал (diag.html-ийн findings()-тэй ижил дүрэм)
         function diagFindings(d) {
             const out = [];
@@ -7450,17 +7451,19 @@
             let list = diagnosticsList.filter(d => f === 'all' || d.status === f);
             if (q) list = list.filter(d => normKey(d.carNo).includes(q) || normKey(d.phone).includes(q) || normKey(d.customerName).includes(q));
             tb.innerHTML = list.map(d => {
+                const v2 = d.v === 2, sv = v2 && d.measures && Array.isArray(d.measures.svc) ? d.measures.svc : [];
                 const fs = diagFindings(d), nb = fs.filter(x => x.level === 'now').length, nw = fs.length - nb;
+                const fixed = v2 ? fs.filter(x => ((d.recs || {})[x.key] || {}).fix === 'yes').length : 0;
                 const ps = diagProducts(d), tot = ps.reduce((a, p) => a + p.price * p.qty, 0);
                 const st = DIAG_ST[d.status] || [d.status, 'var(--text-muted)'];
                 const when = d.createdAt && d.createdAt.toDate ? d.createdAt.toDate().toLocaleString('mn-MN').slice(0, 16) : '';
                 return `<tr${pendingDiag && pendingDiag.id === d.id ? ' style="background:rgba(56,189,248,0.08)"' : ''}>
                     <td style="font-size:0.8rem;">${esc(when)}</td>
-                    <td><b>${esc(d.carNo || '')}</b><br><small style="color:var(--text-muted)">${esc(d.carModel || '')}${d.km ? ' · ' + Number(d.km).toLocaleString() + 'км' : ''}</small></td>
+                    <td><b>${esc(d.carNo || '')}</b><br><small style="color:var(--text-muted)">${esc(d.carModel || '')}${d.km ? ' · ' + Number(d.km).toLocaleString() + 'км' : ''}</small>${v2 ? `<br><small style="font-weight:700;">${sv.map(k => DIAG_SVC[k] || k).join(' + ') || '—'}</small>` : '<br><small style="color:var(--text-muted)">Иж бүрэн оношилгоо</small>'}</td>
                     <td>${esc(d.customerName || '')}<br><small style="color:var(--text-muted)">${esc(d.phone || '')}</small></td>
                     <td>${esc(d.engineerName || '')}</td>
-                    <td>${nb ? `<b style="color:#ef4444">${nb} солих</b><br>` : ''}${nw ? `<span style="color:var(--warning)">${nw} анхаарах</span>` : ''}${!fs.length ? '—' : ''}</td>
-                    <td style="font-size:0.8rem;">${ps.length ? ps.map(p => esc(p.name) + ' ×' + p.qty).join('<br>') + `<br><b>${money(tot)}₮</b>` : '—'}</td>
+                    <td>${nb ? `<b style="color:#ef4444">${nb} солих</b><br>` : ''}${nw ? `<span style="color:var(--warning)">${nw} анхаарах</span>` : ''}${!fs.length ? '—' : ''}${v2 && fs.length ? `<br><small>${fixed} сольсон · ${fs.length - fixed} солиогүй</small>` : ''}</td>
+                    <td style="font-size:0.8rem;">${ps.length ? ps.map(p => esc(p.name) + ' ×' + p.qty + (p.unit === 'л' ? 'л' : '')).join('<br>') + `<br><b>${money(tot)}₮</b>` : '—'}</td>
                     <td><span style="color:${st[1]}; font-weight:700; font-size:0.8rem;">${st[0]}</span>${d.invoiceNum ? `<br><small>${esc(d.invoiceNum)}</small>` : ''}</td>
                     <td style="white-space:nowrap;">
                         <a class="btn-sm btn-ghost" href="diag.html#${d.id}" target="_blank" title="Харах / хэвлэх"><i class="fa-solid fa-eye"></i></a>
@@ -7475,26 +7478,36 @@
             try { await db.collection('diagnostics').doc(id).update({ status: st, statusBy: currentUserEmail, statusAt: firebase.firestore.FieldValue.serverTimestamp() }); }
             catch (e) { alert('Алдаа: ' + e.message); }
         }
-        function loadDiagToCart(id) {
+        async function loadDiagToCart(id) {
             const d = diagnosticsList.find(x => x.id === id); if (!d) return;
-            if (d.status === 'draft' && !confirm('Инженер энэ оношилгоог дуусгаж амжаагүй байна. Тэгсэн ч сагсанд хийх үү?')) return;
-            if (cart.length && !confirm('Сагсанд өөр бараа байна. Оношилгооны барааг нэмэх үү?')) return;
+            // Нэг оношилгоог хоёр удаа сагсанд хийвэл бараа давхар хасагдана — сэргийлнэ
+            if (pendingDiag && pendingDiag.id === id && diagProducts(d).some(dp => cart.some(c => c.id === dp.id))) { showPage('pos'); return alert('Энэ ажлын бараа аль хэдийн сагсанд орсон байна.\nДахин нэмэх шаардлагагүй — сагсан дээрээ засаад төлбөрөө авна уу.'); }
+            if (d.status === 'draft' && !confirm('Инженер энэ ажлыг дуусгаж амжаагүй байна. Тэгсэн ч сагсанд хийх үү?')) return;
+            if (cart.length && !confirm('Сагсанд өөр бараа байна. Энэ ажлын барааг нэмэх үү?')) return;
             const miss = [];
-            diagProducts(d).forEach(dp => {
+            for (const dp of diagProducts(d)) {
                 const p = inventory.find(i => i.id === dp.id);
-                if (!p || productStatus(p) !== 'active') { miss.push(dp.name + ' (бараа олдсонгүй)'); return; }
-                if (isLoose(p)) { miss.push(p.name + ' — задгай тосыг гараар нэмнэ үү'); return; }
+                if (!p || productStatus(p) !== 'active') { miss.push(dp.name + ' (бараа олдсонгүй)'); continue; }
+                if (isLoose(p)) { // задгай тос: литрээр; хүрэлцэхгүй бол касс сав задлахыг зөвшөөрнө
+                    const l = roundL(dp.qty);
+                    if (!(l > 0)) continue;
+                    if (!(await ensureLoose(p, l))) { miss.push(`${p.name}: ${fmtL(l)} л — сав задлаагүй тул нэмсэнгүй`); continue; }
+                    const it = cart.find(c => c.id === p.id);
+                    if (it) it.qty = roundL(it.qty + l);
+                    else cart.push({ id: p.id, name: p.name, price: p.price, qty: l, unit: 'л', discountPercent: 0, line: lineOfProduct(p), warrantyKm: 0, warrantyMonths: 0, service: false });
+                    continue;
+                }
                 const svc = isServiceProduct(p);
                 let item = cart.find(c => c.id === p.id);
                 const want = (item ? item.qty : 0) + dp.qty;
                 const qty = svc ? want : Math.min(want, Number(p.stock) || 0);
                 if (!svc && qty < want) miss.push(`${p.name}: үлдэгдэл ${p.stock}, хэрэгтэй ${want}`);
-                if (qty <= 0) return;
+                if (qty <= 0) continue;
                 if (item) item.qty = qty;
                 else cart.push({ id: p.id, name: p.name, price: p.price, qty, discountPercent: 0, line: lineOfProduct(p), warrantyKm: warrantyKmOf(p), warrantyMonths: warrantyMonthsOf(p), service: svc });
-            });
+            }
             pendingDiag = { id: d.id, carNo: d.carNo || '', customerName: d.customerName || '', phone: d.phone || '', km: d.km || '', carModel: d.carModel || '', customerId: d.customerId || null, engineerName: d.engineerName || '' };
-            renderCart(); renderCartDiagBanner(); renderDiagnostics();
+            renderCart(); renderCartDiagBanner(); renderDiagnostics(); if (typeof renderInventory === 'function') renderInventory();
             showPage('pos');
             if (miss.length) alert('Анхааруулга:\n' + miss.join('\n'));
         }

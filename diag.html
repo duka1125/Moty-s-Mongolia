@@ -135,6 +135,32 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:600;margin:0 0 6
 .modal img.full{max-width:100%;max-height:70vh;border-radius:12px;display:block;margin:0 auto}
 .pitem{display:flex;justify-content:space-between;gap:10px;padding:12px;border-bottom:1px solid var(--bd);font-size:15px}
 .pitem small{color:var(--mut)}
+/* ШИНЭ УРСГАЛ */
+.svcpick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.svcpick{grid-template-columns:1fr}}
+.svcbtn{display:flex;align-items:center;gap:16px;text-align:left;min-height:96px;padding:16px 20px;border-radius:18px;border:2px solid var(--bd);background:var(--card2);color:var(--txt)}
+.svcbtn>i:first-child{font-size:34px;color:var(--mut);width:40px;text-align:center}
+.svcbtn span{flex:1}.svcbtn b{display:block;font-size:21px}.svcbtn small{color:var(--mut);font-size:14px}
+.svcbtn .tick{font-size:26px;color:rgba(255,255,255,.18)}
+.svcbtn.on{border-color:var(--red);background:rgba(230,25,36,.14)}.svcbtn.on>i{color:#fff}.svcbtn.on .tick{color:var(--ok)}
+.tip{border-radius:14px;padding:12px 16px;margin-bottom:14px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.3);font-size:15px;line-height:1.5}
+.tip.warn{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.45)}.tip.ok{background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.45)}
+.tip a{color:var(--blue);font-weight:700;cursor:pointer;margin-left:6px}
+.grphead{margin:22px 4px 10px}.grphead h3{margin:0;font-size:19px}.grphead p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.subcard{background:var(--card2);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:8px 0}
+.subcard .ctab td{background:var(--card)}
+.fixrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.fixseg{width:360px;max-width:100%}.fixseg button{height:58px;font-size:16px}
+.qty.big button{width:54px;height:54px;font-size:24px;border-radius:12px}.qty.big span{min-width:64px;font-size:19px}
+.prodline{min-height:66px}
+.sumrow{display:grid;grid-template-columns:200px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--bd);font-size:15px;line-height:1.5}
+.sumrow>span{color:var(--mut);font-weight:700}
+@media(max-width:600px){.sumrow{grid-template-columns:1fr;gap:2px}}
+.step.past{color:var(--txt)}
+.bigicon{font-size:90px;text-align:center;color:var(--mut);padding:30px 0}
+.cetabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.cetabs button{border:1px solid var(--bd);background:none;color:var(--mut);border-radius:999px;padding:9px 14px;font-weight:700;font-size:14px}
+.cetabs button.on{background:rgba(230,25,36,.18);border-color:var(--red);color:var(--txt)}
 /* PRINT */
 #printArea{display:none}
 @media print{
@@ -144,6 +170,9 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:600;margin:0 0 6
   #printArea{display:block!important;font-family:Arial,sans-serif;font-size:11px;color:#000}
   #printArea table{width:100%;border-collapse:collapse}
   #printArea th,#printArea td{border:1px solid #999;padding:1.5px 5px;text-align:left}
+  #printArea .small{font-size:9.5px;margin:3px 0}
+  #printArea h3.ph{margin:8px 0 3px;font-size:13px;border-bottom:1px solid #000;padding-bottom:2px}
+  #printArea table{margin-bottom:4px}
   .pr-ok{background:#d1fae5!important}.pr-warn{background:#fef3c7!important}.pr-bad{background:#fee2e2!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -191,17 +220,17 @@ body.vk-open{padding-bottom:var(--vkh,320px)}
   <!-- НҮҮР -->
   <div id="vHome" class="wrap">
     <div class="grid g2">
-      <button class="btn red" style="min-height:92px;font-size:22px" onclick="newDiag()"><i class="fa-solid fa-plus"></i> Шинэ оношилгоо</button>
+      <button class="btn red" style="min-height:92px;font-size:22px" onclick="newDiag()"><i class="fa-solid fa-plus"></i> Шинэ үйлчлүүлэгч</button>
       <div style="position:relative">
         <input id="homeSearch" placeholder="🔍 Машины дугаар / утас / нэр" style="min-height:92px;font-size:20px" oninput="renderHome()">
       </div>
     </div>
     <div class="grid g2" style="margin-top:16px">
-      <div class="card"><h2><i class="fa-solid fa-wrench"></i> Миний хийж буй <small id="myCount"></small></h2><div id="myList"></div></div>
+      <div class="card"><h2><i class="fa-solid fa-wrench"></i> Хийгдэж буй ажил <small id="myCount"></small></h2><div id="myList"></div></div>
       <div class="card"><h2><i class="fa-solid fa-calendar-day" style="color:var(--blue)"></i> Өнөөдрийн цаг захиалга</h2><div id="bookList"></div></div>
     </div>
     <div id="cfgBar" class="hidden" style="margin-top:16px;text-align:right"><button class="btn" onclick="openChecklistEditor()"><i class="fa-solid fa-list-check"></i> Шалгах жагсаалт засах (менежер)</button></div>
-    <div class="card"><h2><i class="fa-solid fa-clock-rotate-left"></i> <span id="recentTitle">Сүүлийн оношилгоонууд</span></h2><div id="recentList"></div></div>
+    <div class="card"><h2><i class="fa-solid fa-clock-rotate-left"></i> <span id="recentTitle">Сүүлийн ажлууд</span></h2><div id="recentList"></div></div>
   </div>
 
   <!-- ОНОШИЛГОО -->
@@ -289,16 +318,54 @@ const DEFAULT_SECTIONS = [
     ['steervib', 'Жолоо чичрэх, хүнд эргэх'],
   ]},
 ];
+// ===== ҮЙЛЧИЛГЭЭГЭЭР ЯВАХ ШИНЭ УРСГАЛ (v2, 2026-12-10) =====
+// Үйлчлүүлэгчийн авах үйлчилгээнээс хамаарч инженер өөр замаар явна:
+//  • Тос солих  — үнэгүй оношилгоогүй: сольсон тос/шүүр + тоо ширхэг, анхаарах зүйл, тэмдэглэл
+//  • Амортизатор — Оношилсон → Зөвшөөрсөн → Хийсэн ажил (сольсон сэлбэг + зөвлөгөө)
+//    + «Манайд хийгддэггүй» явах эд ангийг заавал шалгаж зөвлөнө
+// Хадгалалт (Firestore rules өөрчлөхгүйн тулд одоо байгаа талбарыг ашиглана):
+//  v: 2 · measures.svc: ['oil','shock'] · checks (төлөв) · recs[finding].fix: 'yes'|'no' (зөвшөөрсөн/сольсон)
+//  extras: [{ svc, title, products:[{id,name,qty,unit,price}], note }] — хийсэн ажлын бараа · summary — ажлын дараах зөвлөгөө
+const SVC = {
+  oil: { name: 'Тос солих', icon: 'fa-oil-can', desc: 'Тос, шүүр солих · анхаарах зүйл', groups: ['oil'] },
+  shock: { name: 'Амортизатор', icon: 'fa-car-burst', desc: 'Оношилно → зөвшөөрөл → солино', groups: ['shock', 'ext'] },
+};
+const GRP = { oil: 'Тос солих — анхаарах зүйлс', shock: 'Амортизатор — үндсэн оношилгоо', ext: 'Манайд хийгддэггүй (заавал шалгаж зөвлөнө)', full: 'Иж бүрэн оношилгоо (одоогоор нуугдсан)' };
+const DEFAULT_SVC = {
+  oil: [{ id: 'g_oil', icon: 'fa-oil-can', title: 'Анхаарах зүйлс', wheel: false, items: [
+    ['o_air', 'Мотор агаар шүүгч'], ['o_cabin', 'Салоны агаар шүүгч'], ['o_brakefl', 'Тоормосны шингэн'], ['o_cool', 'Хөргөлтийн шингэн (антифриз)'],
+    ['o_batt', 'Аккумлятор'], ['o_wash', 'Шил арчигч шингэн'], ['o_leak', 'Тос гоожилт'] ] }],
+  shock: [{ id: 'g_shock', icon: 'fa-car-burst', title: 'Амортизатор — дугуй тус бүрээр', wheel: true, items: [
+    ['s_shock', 'Амортизатор', 'Тос гоожилт, дарж савлуулах тест'], ['s_spring', 'Пүрш', 'Хугарал, суулт, зэв'],
+    ['s_mount', 'Дээд дэр (mount, холхивч)', 'Эргэхэд чимээ, резин хагарал'], ['s_boot', 'Тоос хамгаалагч', 'Урагдсан, дутуу'],
+    ['s_bump', 'Отбойник', 'Элэгдсэн, дутуу'] ] }],
+  ext: [{ id: 'g_extw', icon: 'fa-gears', title: 'Явах эд анги — дугуй тус бүрээр', wheel: true, items: [
+    ['e_ball', 'Шаариг ба бүрхүүл', 'Сулрал, бүрхүүл урагдсан'], ['e_arm', 'Завин гар ба резин', 'Хагарал, сулрал'],
+    ['e_slink', 'Босоо тэнцүүлэгч', 'Тог тог чимээ, сулрал'], ['e_sbush', 'Хэвтээ тэнцүүлэгч ба резин', 'Элэгдэл, чимээ'],
+    ['e_hub', 'Дугуйн холхивч', 'Хангир чимээ, сулрал'], ['e_cv', 'ШРУС бүрхүүл', 'Урагдсан, тос цацсан'],
+    ['e_brake', 'Наклад ба диск', 'Элэгдэл, хусалт'], ['e_tire', 'Дугуй', 'Хээ, жигд бус элэгдэл'] ] },
+  { id: 'g_exts', icon: 'fa-dharmachakra', title: 'Жолооны систем', wheel: false, items: [
+    ['e_tierod', 'Рулийн тяг, наконечник'], ['e_rack', 'Жолооны механизм (рейк) — гоожилт, сулрал'], ['e_align', 'Тэнхлэгийн тохиргоо'] ] }],
+};
 // Менежер «Жагсаалт засах»-аар өөрчилнө → settings/diagChecklist. Хадгалаагүй бол анхны жагсаалт.
 let SECTIONS = JSON.parse(JSON.stringify(DEFAULT_SECTIONS));
+let SVC_SECS = JSON.parse(JSON.stringify(DEFAULT_SVC));
 let checklistArchive = {}; // устгагдсан мөрийн нэр — хуучин оношилгоонд харагдана
 const ITEM = {};
 function buildItems() {
   Object.keys(ITEM).forEach(k => delete ITEM[k]);
-  Object.entries(checklistArchive).forEach(([k, a]) => ITEM[k] = { key: k, name: a.n, hint: '', wheel: !!a.w, sec: '' });
-  DEFAULT_SECTIONS.forEach(s => s.items.forEach(([k, n, h]) => ITEM[k] = { key: k, name: n, hint: h || '', wheel: !!s.wheel, sec: s.id }));
-  SECTIONS.forEach(s => s.items.forEach(([k, n, h]) => ITEM[k] = { key: k, name: n, hint: h || '', wheel: !!s.wheel, sec: s.id }));
+  const put = (s, g) => s.items.forEach(([k, n, h]) => ITEM[k] = { key: k, name: n, hint: h || '', wheel: !!s.wheel, sec: s.id, grp: g });
+  Object.entries(checklistArchive).forEach(([k, a]) => ITEM[k] = { key: k, name: a.n, hint: '', wheel: !!a.w, sec: '', grp: '' });
+  DEFAULT_SECTIONS.forEach(s => put(s, 'full'));
+  Object.entries(DEFAULT_SVC).forEach(([g, ss]) => ss.forEach(s => put(s, g)));
+  SECTIONS.forEach(s => put(s, 'full'));
+  Object.entries(SVC_SECS).forEach(([g, ss]) => ss.forEach(s => put(s, g)));
 }
+function allSecs() { return [...SECTIONS, ...Object.values(SVC_SECS).flat()]; }
+const isV2 = (d = D) => !!(d && d.v === 2);
+function svcs(d = D) { return d && d.measures && Array.isArray(d.measures.svc) ? d.measures.svc.filter(s => SVC[s]) : []; }
+function hasSvc(s, d = D) { return svcs(d).includes(s); }
+function activeGroups() { return isV2() ? svcs().flatMap(s => SVC[s].groups) : null; }
 buildItems();
 const ST = { ok: 'Хэвийн', warn: 'Анхаарах', bad: 'Солих', na: 'Хамаарахгүй' };
 const ST_ICON = { ok: '✓', warn: '!', bad: '✕', na: 'N/A', '': '' };
@@ -383,11 +450,15 @@ function startData() {
 // ===== НҮҮР =====
 function stBadge(s) { const t = { draft: 'Хийгдэж буй', done: 'Касс руу илгээсэн', sold: 'Худалдан авсан', declined: 'Татгалзсан' }; return `<span class="badge b-${s}">${t[s] || s}</span>`; }
 function worstCounts(d) { let bad = 0, warn = 0; Object.values(d.checks || {}).forEach(c => { const vals = typeof c.s === 'object' ? Object.values(c.s || {}) : [c.s]; if (vals.includes('bad')) bad++; else if (vals.includes('warn')) warn++; }); return { bad, warn }; }
+function svcLabel(d) {
+  if (!isV2(d)) return '<span style="color:var(--blue)">Иж бүрэн оношилгоо</span> · ';
+  const s = svcs(d); return s.length ? s.map(k => `<b style="color:var(--txt)"><i class="fa-solid ${SVC[k].icon}"></i> ${SVC[k].name}</b>`).join(' + ') + ' · ' : '';
+}
 function diagRow(d) {
   const c = worstCounts(d);
   return `<div class="list-item" onclick="openDiag('${d.id}')">
     <div class="main"><div class="plate">${esc(d.carNo || '—')} <small style="font-weight:600;color:var(--mut);font-size:14px">${esc(d.carModel || '')}</small></div>
-    <div class="sub">${esc(d.customerName || '')} ${d.phone ? '· ' + esc(d.phone) : ''} · ${esc(d.engineerName || '')} · ${fmtTs(d.createdAt)}</div></div>
+    <div class="sub">${svcLabel(d)}${esc(d.customerName || '')} ${d.phone ? '· ' + esc(d.phone) : ''} · ${esc(d.engineerName || '')} · ${fmtTs(d.createdAt)}</div></div>
     <div style="text-align:right">${stBadge(d.status)}<div class="sub">${c.bad ? `<b style="color:var(--bad)">${c.bad} солих</b> ` : ''}${c.warn ? `<b style="color:var(--warn)">${c.warn} анхаарах</b>` : ''}${!c.bad && !c.warn ? '—' : ''}</div></div>
   </div>`;
 }
@@ -395,7 +466,7 @@ function renderHome() {
   if ($('vHome').classList.contains('hidden')) return;
   const mine = diagList.filter(d => d.status === 'draft' && (d.engineer === me.email || me.role !== 'engineer'));
   $('myCount').textContent = mine.length ? '(' + mine.length + ')' : '';
-  $('myList').innerHTML = mine.length ? mine.map(diagRow).join('') : '<div class="empty">Хийгдэж буй оношилгоо алга</div>';
+  $('myList').innerHTML = mine.length ? mine.map(diagRow).join('') : '<div class="empty">Хийгдэж буй ажил алга</div>';
   const bk = bookings.filter(b => b.status !== 'cancelled').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   $('bookList').innerHTML = bk.length ? bk.map(b => `<div class="list-item" onclick="fromBooking('${b.id}')">
       <div style="font-weight:800;font-size:20px;color:var(--blue)">${esc(b.time || '')}</div>
@@ -404,13 +475,16 @@ function renderHome() {
   const q = normKey($('homeSearch').value);
   let rec = diagList;
   if (q) rec = rec.filter(d => normKey(d.carNo).includes(q) || normKey(d.phone).includes(q) || normKey(d.customerName).includes(q));
-  $('recentTitle').textContent = q ? 'Хайлтын үр дүн' : 'Сүүлийн оношилгоонууд';
+  $('recentTitle').textContent = q ? 'Хайлтын үр дүн' : 'Сүүлийн ажлууд';
   $('recentList').innerHTML = rec.slice(0, 30).map(diagRow).join('') || '<div class="empty">Олдсонгүй</div>';
 }
 function fromBooking(id) {
   const b = bookings.find(x => x.id === id); if (!b) return;
   const carNo = cleanCarNo(b.car || ''), c = customers.find(x => normKey(x.phone) === normKey(b.phone) && b.phone) || customers.find(x => carNo && normKey(x.carNo) === normKey(carNo));
-  newDiag({ carNo: /^\d{4} [А-ЯӨҮЁ]{2,3}$/.test(carNo) ? carNo : (c ? cleanCarNo(c.carNo) : ''), carModel: c && c.carModel ? c.carModel : (/^\d{4} /.test(carNo) ? '' : (b.car || '')), customerName: b.name || '', phone: b.phone || '', customerId: c ? c.id : null, complaint: b.service || '', bookingId: b.id });
+  const sv = String(b.service || ''), guess = [];
+  if (/тос|масл|oil/i.test(sv)) guess.push('oil');
+  if (/амортиз|явах|пүрш|shock/i.test(sv)) guess.push('shock');
+  newDiag({ svcGuess: guess, carNo: /^\d{4} [А-ЯӨҮЁ]{2,3}$/.test(carNo) ? carNo : (c ? cleanCarNo(c.carNo) : ''), carModel: c && c.carModel ? c.carModel : (/^\d{4} /.test(carNo) ? '' : (b.car || '')), customerName: b.name || '', phone: b.phone || '', customerId: c ? c.id : null, complaint: b.service || '', bookingId: b.id });
 }
 function goHome() {
   if (D && dirty) saveNow();
@@ -425,7 +499,9 @@ function blankDiag(pre) {
     checks: {}, measures: { tread: {}, pad: {}, press: {} }, recs: {}, extras: [], summary: '', signature: null, photoCount: 0, bookingId: null, ...(pre || {}) };
 }
 function newDiag(pre) {
+  const guess = (pre && pre.svcGuess) || []; if (pre) delete pre.svcGuess;
   D = blankDiag(pre); if (D.carNo) D.carNo = cleanCarNo(D.carNo);
+  D.v = 2; D.measures.svc = guess.slice();
   dRef = null; readOnly = false; photos = []; if (photoUnsub) { photoUnsub(); photoUnsub = null; }
   dirty = false; showDiag(0);
 }
@@ -447,36 +523,49 @@ async function openDiag(id) {
     } else if (bk && (readOnly || bk.at <= srvAt)) clearBackup(id);
   } catch (e) { }
   watchPhotos();
-  showDiag(D.status === 'draft' ? 1 : 3);
+  showDiag(D.status === 'draft' ? (isV2() && !svcs().length ? 0 : 1) : 99);
 }
 function watchPhotos() {
   if (photoUnsub) photoUnsub();
-  photoUnsub = dRef.collection('photos').onSnapshot(s => { photos = s.docs.map(d => ({ id: d.id, ...d.data() })); if (curStep === 1) renderStep(); if (curStep === 3) renderPhotoStrip(); }, e => console.warn(e));
+  photoUnsub = dRef.collection('photos').onSnapshot(s => { photos = s.docs.map(d => ({ id: d.id, ...d.data() })); const id = stepId(); if (['checks', 'diag', 'work'].includes(id) && !document.activeElement.matches('textarea,input')) renderStep(); if (['finish', 'send'].includes(id)) renderPhotoStrip(); }, e => console.warn(e));
 }
 function showDiag(step) {
   $('vHome').classList.add('hidden'); $('vDiag').classList.remove('hidden');
   go(step);
 }
+// Алхмууд: хуучин (иж бүрэн) оношилгоо 4 алхамтай; шинэ урсгалд сонгосон үйлчилгээнээс хамаарна
+function stepDefs() {
+  if (!isV2()) return STEPS.map((s, i) => ({ id: ['car', 'checks', 'recs', 'finish'][i], t: s[0], b: s[1] }));
+  const st = [{ id: 'car', t: 'Машин', b: 'Үйлчлүүлэгч, үйлчилгээ' }];
+  if (hasSvc('shock')) st.push({ id: 'diag', t: 'Оношилсон', b: 'Амортизатор, явах эд анги' }, { id: 'approve', t: 'Зөвшөөрсөн', b: 'Юуг солиулах вэ' });
+  st.push({ id: 'work', t: 'Хийсэн ажил', b: 'Бараа, тоо, зөвлөгөө' }, { id: 'send', t: 'Илгээх', b: 'Шалгаад касс руу' });
+  return st;
+}
+const stepId = () => D ? (stepDefs()[curStep] || {}).id : '';
+function goId(id) { const i = stepDefs().findIndex(x => x.id === id); go(i < 0 ? curStep : i); }
 function go(n) {
   if (n < 0) return goHome();
   if (n > 0 && !D.carNo) { alert('Машины дугаарыг бичнэ үү.'); n = 0; }
+  if (n > 0 && isV2() && !svcs().length && !readOnly) { alert('Үйлчлүүлэгч ямар үйлчилгээ авахыг сонгоно уу (Тос солих / Амортизатор).'); n = 0; }
   if (n > 0 && !dRef && !readOnly) { D.carNo = cleanCarNo(D.carNo); createDoc().then(() => go(n)).catch(() => { }); return; }
-  curStep = Math.min(3, n);
-  $('topTitle').textContent = (D.carNo || 'Шинэ оношилгоо') + (readOnly ? ' (зөвхөн харах)' : '');
-  $('steps').innerHTML = STEPS.map((s, i) => `<button class="step ${i === curStep ? 'on' : ''}" onclick="go(${i})">${i + 1}. ${s[0]}<b>${s[1]}</b></button>`).join('');
-  $('btnNext').innerHTML = curStep === 3 ? '<i class="fa-solid fa-paper-plane"></i> Касс руу илгээх' : 'Дараах <i class="fa-solid fa-arrow-right"></i>';
-  $('btnNext').className = curStep === 3 ? 'btn green' : 'btn red';
-  $('btnNext').disabled = readOnly && curStep === 3;
+  const defs = stepDefs(), last = defs.length - 1;
+  curStep = Math.max(0, Math.min(last, n));
+  $('topTitle').textContent = (D.carNo || (isV2() ? 'Шинэ үйлчлүүлэгч' : 'Шинэ оношилгоо')) + (readOnly ? ' (зөвхөн харах)' : '');
+  $('steps').innerHTML = defs.map((s, i) => `<button class="step ${i === curStep ? 'on' : ''} ${i < curStep ? 'past' : ''}" onclick="go(${i})">${i + 1}. ${s.t}<b>${s.b}</b></button>`).join('');
+  $('btnNext').innerHTML = curStep === last ? '<i class="fa-solid fa-paper-plane"></i> Касс руу илгээх' : 'Дараах <i class="fa-solid fa-arrow-right"></i>';
+  $('btnNext').className = curStep === last ? 'btn green' : 'btn red';
+  $('btnNext').disabled = readOnly && curStep === last;
   renderStep(); scrollTo(0, 0);
 }
 async function nextStep() {
   if (curStep === 0) {
     D.carNo = cleanCarNo($('fCar').value);
     if (!D.carNo) return alert('Машины дугаарыг бичнэ үү.');
+    if (isV2() && !svcs().length && !readOnly) return alert('Үйлчлүүлэгч ямар үйлчилгээ авахыг сонгоно уу (Тос солих / Амортизатор).');
     if (!(Number(D.km) > 0)) { if (!confirm('КМ бичээгүй байна. Үргэлжлүүлэх үү?')) return; }
     if (!dRef && !readOnly) await createDoc();
   }
-  if (curStep === 3) return finish();
+  if (curStep === stepDefs().length - 1) return finish();
   go(curStep + 1);
 }
 async function createDoc() {
@@ -532,12 +621,17 @@ function reportErr(msg) {
 addEventListener('error', e => reportErr((e.message || '') + ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno));
 addEventListener('unhandledrejection', e => { const r = e.reason || {}; reportErr(r.message || String(r)); });
 function setSave(t) { const el = $('saveSt'); el.textContent = t; el.style.color = /⚠/.test(t) ? 'var(--bad)' : ''; el.style.fontWeight = /⚠/.test(t) ? '700' : ''; }
-function renderStep() { [renderCar, renderChecks, renderRecs, renderFinish][curStep](); }
+function renderStep() {
+  const f = { car: renderCar, checks: () => renderChecks(), recs: renderRecs, finish: renderFinish, diag: renderDiagV2, approve: renderApprove, work: renderWork, send: renderSend }[stepId()];
+  if (f) f();
+}
 
 // ---- 1. Машин ----
 function renderCar() {
   const models = [...new Set([...carsDb.map(c => c.name), ...customers.map(c => c.carModel)].filter(Boolean))].sort();
-  $('stepBody').innerHTML = `
+  const svcCard = !isV2() ? '' : `<div class="card"><h2><i class="fa-solid fa-screwdriver-wrench"></i> Үйлчлүүлэгч юу хийлгэх вэ? <small>Хоёуланг нь сонгож болно. Дараа нь ч нэмж болно.</small></h2>
+    <div class="svcpick">${Object.entries(SVC).map(([k, x]) => `<button class="svcbtn ${hasSvc(k) ? 'on' : ''}" onclick="toggleSvc('${k}')" ${readOnly ? 'disabled' : ''}><i class="fa-solid ${x.icon}"></i><span><b>${x.name}</b><small>${x.desc}</small></span><i class="fa-solid ${hasSvc(k) ? 'fa-circle-check' : 'fa-circle'} tick"></i></button>`).join('')}</div></div>`;
+  $('stepBody').innerHTML = svcCard + `
   <div class="card"><h2><i class="fa-solid fa-car"></i> Машин ба үйлчлүүлэгч</h2>
     <div class="grid g3">
       <div><label>Машины дугаар *</label><input id="fCar" data-vk="plate" inputmode="none" value="${esc(D.carNo)}" placeholder="1234 УБА" autocapitalize="characters" oninput="D.carNo=this.value;carLookup()" onblur="if(cleanCarNo(this.value)!==this.value){D.carNo=cleanCarNo(this.value);this.value=D.carNo;}touch()" ${readOnly ? 'disabled' : ''}></div>
@@ -556,6 +650,22 @@ function renderCar() {
   </div>
   <div class="card"><h2><i class="fa-solid fa-clock-rotate-left"></i> Энэ машины өмнөх оношилгоо</h2><div id="carHist"><div class="empty">Дугаар бичихэд гарч ирнэ</div></div></div>`;
   carLookup();
+}
+// Үйлчилгээ нэмэх / хасах (аль ч алхмаас)
+function toggleSvc(k, jump) {
+  if (readOnly) return;
+  const list = svcs().slice(), on = list.includes(k);
+  if (on) {
+    const blk = D.extras.find(x => x.svc === k);
+    const n = blk ? blk.products.length : 0;
+    if (!confirm(`«${SVC[k].name}» үйлчилгээг хасах уу?` + (n ? `\nТүүнд оруулсан ${n} бараа хасагдана.` : ''))) return;
+    if (blk) D.extras.splice(D.extras.indexOf(blk), 1);
+    list.splice(list.indexOf(k), 1);
+  } else list.push(k);
+  D.measures.svc = ['oil', 'shock'].filter(x => list.includes(x));
+  touch();
+  if (curStep === 0 && !jump) { go(0); return; }
+  goId(!on && k === 'shock' ? 'diag' : 'work');
 }
 function toggleTag(b, t) { const i = D.tags.indexOf(t); if (i >= 0) D.tags.splice(i, 1); else D.tags.push(t); b.classList.toggle('on'); touch(); }
 function carLookup() {
@@ -586,12 +696,16 @@ function tapCell(k, w, b) {
   if (nv) c.s[w] = nv; else delete c.s[w];
   b.className = 'cell ' + nv; b.textContent = ST_ICON[nv]; touch(); updateSecProgress();
 }
-function allOk(k) { const c = chk(k); WHEELS.forEach(([w]) => { if (!c.s[w]) c.s[w] = 'ok'; }); touch(); renderChecks(); }
-function setSingle(k, v) { const c = chk(k); c.s = c.s === v ? '' : v; touch(); document.querySelectorAll(`[data-seg="${k}"] button`).forEach(b => b.classList.toggle('on', b.dataset.v === c.s)); updateSecProgress(); }
+function allOk(k) { const c = chk(k); WHEELS.forEach(([w]) => { if (!c.s[w]) c.s[w] = 'ok'; }); touch(); renderStep(); }
+function setSingle(k, v) {
+  const c = chk(k); c.s = c.s === v ? '' : v; touch();
+  if (stepId() === 'work') return renderStep(); // тос солихын анхаарах зүйл → доор «сольсон / солиогүй» гарна
+  document.querySelectorAll(`[data-seg="${k}"] button`).forEach(b => b.classList.toggle('on', b.dataset.v === c.s)); updateSecProgress();
+}
 function secAllOk(id) {
-  const s = SECTIONS.find(x => x.id === id);
+  const s = allSecs().find(x => x.id === id); if (!s) return;
   s.items.forEach(([k]) => { const c = chk(k); if (s.wheel) WHEELS.forEach(([w]) => { if (!c.s[w]) c.s[w] = 'ok'; }); else if (!c.s) c.s = 'ok'; });
-  touch(); renderChecks();
+  touch(); renderStep();
 }
 function toolsHtml(k) {
   const c = D.checks[k] || {}; const np = photos.filter(p => p.item === k).length;
@@ -611,11 +725,12 @@ function secProgress(s) {
   s.items.forEach(([k]) => { const c = D.checks[k]; if (s.wheel) { total += 4; done += c ? Object.keys(c.s || {}).length : 0; } else { total++; if (c && c.s) done++; } });
   return [done, total];
 }
-function updateSecProgress() { SECTIONS.forEach(s => { const el = $('prog_' + s.id); if (el) { const [d, t] = secProgress(s); el.textContent = d + '/' + t; el.style.color = d === t ? 'var(--ok)' : 'var(--mut)'; } }); }
-function renderChecks() {
+function updateSecProgress() { allSecs().forEach(s => { const el = $('prog_' + s.id); if (el) { const [d, t] = secProgress(s); el.textContent = d + '/' + t; el.style.color = d === t ? 'var(--ok)' : 'var(--mut)'; } }); }
+function renderChecks(list, ret) {
+  const legacy = !list; list = list || SECTIONS;
   const legend = `<div class="legend"><span>Дарах бүрт солигдоно:</span><span><i class="dot" style="background:var(--ok)"></i>✓ Хэвийн</span><span><i class="dot" style="background:var(--warn)"></i>! Анхаарах</span><span><i class="dot" style="background:var(--bad)"></i>✕ Солих</span><span><i class="dot" style="background:var(--na)"></i>N/A Хамаарахгүй</span></div>`;
   let html = '';
-  SECTIONS.forEach(s => {
+  list.forEach(s => {
     const [d, t] = secProgress(s);
     html += `<div class="card"><div class="sechead"><h2><i class="fa-solid ${s.icon}"></i> ${s.title} <small id="prog_${s.id}" style="color:${d === t ? 'var(--ok)' : 'var(--mut)'}">${d}/${t}</small></h2>
       ${readOnly ? '' : `<button class="btn sm ghost" onclick="secAllOk('${s.id}')"><i class="fa-solid fa-check-double"></i> Үлдсэнийг хэвийн</button>`}</div>`;
@@ -638,7 +753,8 @@ function renderChecks() {
     }
     html += `</div>`;
   });
-  html += `<p style="color:var(--mut);font-size:13px;text-align:center">Жагсаалт: Toyota-гийн үйлчилгээний хуваарийн явах эд ангийн үзлэг (шаариг ба бүрхүүл, хөтлөх голын бүрхүүл, жолооны холбоос ба механизм, тоормосны шугам, наклад/диск, яндан, явах эд ангийн боолт, дифференциалын тос, дугуй) + амортизатор/пүршний шалгалт.</p>`;
+  if (ret) return html;
+  if (legacy) html += `<p style="color:var(--mut);font-size:13px;text-align:center">Жагсаалт: Toyota-гийн үйлчилгээний хуваарийн явах эд ангийн үзлэг (шаариг ба бүрхүүл, хөтлөх голын бүрхүүл, жолооны холбоос ба механизм, тоормосны шугам, наклад/диск, яндан, явах эд ангийн боолт, дифференциалын тос, дугуй) + амортизатор/пүршний шалгалт.</p>`;
   $('stepBody').innerHTML = html;
 }
 
@@ -688,79 +804,96 @@ function applyChecklist(cfg) {
   if (cfg && Array.isArray(cfg.sections) && cfg.sections.length) {
     SECTIONS = cfg.sections.map(x => ({ id: x.id, icon: x.icon || 'fa-list-check', title: x.title || '', wheel: !!x.wheel, items: (x.items || []).map(i => [i.k, i.n, i.h || '']) }));
   } else SECTIONS = JSON.parse(JSON.stringify(DEFAULT_SECTIONS));
+  const conv = arr => arr.map(x => ({ id: x.id, icon: x.icon || 'fa-list-check', title: x.title || '', wheel: !!x.wheel, items: (x.items || []).map(i => [i.k, i.n, i.h || '']) }));
+  SVC_SECS = JSON.parse(JSON.stringify(DEFAULT_SVC));
+  if (cfg && cfg.svc) Object.keys(DEFAULT_SVC).forEach(g => { if (Array.isArray(cfg.svc[g])) SVC_SECS[g] = conv(cfg.svc[g]); });
   COMPLAINTS = cfg && Array.isArray(cfg.complaints) ? cfg.complaints.slice() : [...DEFAULT_COMPLAINTS];
   checklistArchive = (cfg && cfg.archive) || {};
   buildItems();
-  if (D && curStep === 1 && !document.activeElement.matches('textarea,input')) renderChecks();
+  if (D && ['checks', 'diag', 'work'].includes(stepId()) && !document.activeElement.matches('textarea,input')) renderStep();
 }
 let CE = null;
 const ceId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 function openChecklistEditor() {
   if (!me || me.role !== 'admin') return;
-  CE = { sections: SECTIONS.map(x => ({ id: x.id, icon: x.icon, title: x.title, wheel: !!x.wheel, items: x.items.map(([k, n, h]) => ({ k, n, h: h || '' })) })), complaints: COMPLAINTS.slice() };
+  const cv = arr => arr.map(x => ({ id: x.id, icon: x.icon, title: x.title, wheel: !!x.wheel, items: x.items.map(([k, n, h]) => ({ k, n, h: h || '' })) }));
+  CE = { tab: CE && CE.tab || 'oil', sections: cv(SECTIONS), svc: { oil: cv(SVC_SECS.oil), shock: cv(SVC_SECS.shock), ext: cv(SVC_SECS.ext) }, complaints: COMPLAINTS.slice() };
   renderCE();
 }
 function ceMove(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; renderCE(); }
+const CE_TABS = [['oil', 'Тос солих'], ['shock', 'Амортизатор — үндсэн'], ['ext', 'Манайд хийгддэггүй'], ['full', 'Иж бүрэн оношилгоо'], ['complaints', 'Гомдлын товч']];
 function renderCE() {
   const st = $('modalBox') ? $('modalBox').scrollTop : 0;
   const ib = (fn, ic, t, extra = '') => `<button class="btn sm ib ${extra}" onclick="${fn}" title="${t}"><i class="fa-solid ${ic}"></i></button>`;
   let h = `<h2 style="margin-top:0"><i class="fa-solid fa-list-check"></i> Шалгах жагсаалт засах</h2>
-    <p style="color:var(--mut);margin-top:-6px;font-size:14px">Нэр өөрчлөх, нэмэх, устгах, байрыг солих. «Хадгалах» дарахад бүх инженерийн iPad дээр шууд шинэчлэгдэнэ. Хуучин оношилгоонуудын бичлэг хадгалагдана.</p>`;
-  CE.sections.forEach((x, si) => {
-    h += `<div class="ce-sec"><div class="ce-row"><input value="${esc(x.title)}" placeholder="Хэсгийн нэр" style="font-weight:700" oninput="CE.sections[${si}].title=this.value">
-      ${x.wheel ? '<span class="badge" style="white-space:nowrap">4 дугуй</span>' : ''}
-      ${ib(`ceMove(CE.sections,${si},-1)`, 'fa-arrow-up', 'Дээш')}${ib(`ceMove(CE.sections,${si},1)`, 'fa-arrow-down', 'Доош')}
-      ${ib(`if(confirm('«'+CE.sections[${si}].title+'» хэсгийг бүхэлд нь устгах уу?')){CE.sections.splice(${si},1);renderCE()}`, 'fa-trash', 'Хэсэг устгах', 'red')}</div>
-      <div style="padding-left:14px">`;
-    x.items.forEach((it, ii) => {
-      h += `<div class="ce-row"><input value="${esc(it.n)}" placeholder="Шалгах зүйлийн нэр" oninput="CE.sections[${si}].items[${ii}].n=this.value">
-        <input value="${esc(it.h)}" placeholder="Тайлбар (заавал биш)" style="color:var(--mut)" oninput="CE.sections[${si}].items[${ii}].h=this.value">
-        ${ib(`ceMove(CE.sections[${si}].items,${ii},-1)`, 'fa-arrow-up', 'Дээш')}${ib(`ceMove(CE.sections[${si}].items,${ii},1)`, 'fa-arrow-down', 'Доош')}${ib(`CE.sections[${si}].items.splice(${ii},1);renderCE()`, 'fa-xmark', 'Устгах')}</div>`;
+    <p style="color:var(--mut);margin-top:-6px;font-size:14px">Нэр өөрчлөх, нэмэх, устгах, байрыг солих. «Хадгалах» дарахад бүх инженерийн iPad дээр шууд шинэчлэгдэнэ. Хуучин бүртгэлүүд хадгалагдана.</p>
+    <div class="cetabs">${CE_TABS.map(([k, t]) => `<button class="${CE.tab === k ? 'on' : ''}" onclick="CE.tab='${k}';renderCE()">${t}</button>`).join('')}</div>`;
+  if (CE.tab === 'complaints') {
+    h += `<div class="ce-sec"><b>Гомдлын хурдан сонголтууд</b> <small style="color:var(--mut)">(1-р алхамд товч болж харагдана)</small><div style="margin-top:8px">`;
+    CE.complaints.forEach((t, i) => { h += `<div class="ce-row"><input value="${esc(t)}" oninput="CE.complaints[${i}]=this.value">${ib(`ceMove(CE.complaints,${i},-1)`, 'fa-arrow-up', 'Дээш')}${ib(`ceMove(CE.complaints,${i},1)`, 'fa-arrow-down', 'Доош')}${ib(`CE.complaints.splice(${i},1);renderCE()`, 'fa-xmark', 'Устгах')}</div>`; });
+    h += `<button class="btn sm ghost" onclick="CE.complaints.push('');renderCE()"><i class="fa-solid fa-plus"></i> Нэмэх</button></div></div>`;
+  } else {
+    const P = CE.tab === 'full' ? 'CE.sections' : 'CE.svc.' + CE.tab, arr = CE.tab === 'full' ? CE.sections : CE.svc[CE.tab];
+    h += `<p style="margin:0 0 10px;font-size:14px"><b>${GRP[CE.tab]}</b>${CE.tab === 'ext' ? ' — амортизаторын үйлчилгээнд заавал шалгаж, үйлчлүүлэгчид зөвлөнө.' : CE.tab === 'oil' ? ' — тос солиход «анхаарах зүйл» болж гарна (заавал биш).' : ''}</p>`;
+    arr.forEach((x, si) => {
+      h += `<div class="ce-sec"><div class="ce-row"><input value="${esc(x.title)}" placeholder="Хэсгийн нэр" style="font-weight:700" oninput="${P}[${si}].title=this.value">
+        ${x.wheel ? '<span class="badge" style="white-space:nowrap">4 дугуй</span>' : ''}
+        ${ib(`ceMove(${P},${si},-1)`, 'fa-arrow-up', 'Дээш')}${ib(`ceMove(${P},${si},1)`, 'fa-arrow-down', 'Доош')}
+        ${ib(`if(confirm('«'+${P}[${si}].title+'» хэсгийг бүхэлд нь устгах уу?')){${P}.splice(${si},1);renderCE()}`, 'fa-trash', 'Хэсэг устгах', 'red')}</div>
+        <div style="padding-left:14px">`;
+      x.items.forEach((it, ii) => {
+        h += `<div class="ce-row"><input value="${esc(it.n)}" placeholder="Шалгах зүйлийн нэр" oninput="${P}[${si}].items[${ii}].n=this.value">
+          <input value="${esc(it.h)}" placeholder="Тайлбар (заавал биш)" style="color:var(--mut)" oninput="${P}[${si}].items[${ii}].h=this.value">
+          ${ib(`ceMove(${P}[${si}].items,${ii},-1)`, 'fa-arrow-up', 'Дээш')}${ib(`ceMove(${P}[${si}].items,${ii},1)`, 'fa-arrow-down', 'Доош')}${ib(`${P}[${si}].items.splice(${ii},1);renderCE()`, 'fa-xmark', 'Устгах')}</div>`;
+      });
+      h += `<button class="btn sm ghost" onclick="${P}[${si}].items.push({k:ceId(),n:'',h:''});renderCE()"><i class="fa-solid fa-plus"></i> Мөр нэмэх</button></div></div>`;
     });
-    h += `<button class="btn sm ghost" onclick="CE.sections[${si}].items.push({k:ceId(),n:'',h:''});renderCE()"><i class="fa-solid fa-plus"></i> Мөр нэмэх</button></div></div>`;
-  });
-  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px">
-    <button class="btn sm" onclick="CE.sections.push({id:ceId(),icon:'fa-list-check',title:'',wheel:false,items:[]});renderCE()"><i class="fa-solid fa-plus"></i> Хэсэг нэмэх</button>
-    <button class="btn sm" onclick="CE.sections.push({id:ceId(),icon:'fa-car-burst',title:'',wheel:true,items:[]});renderCE()"><i class="fa-solid fa-plus"></i> Дугуй тус бүрээр шалгах хэсэг нэмэх</button></div>
-    <div class="ce-sec"><b>Гомдлын хурдан сонголтууд</b> <small style="color:var(--mut)">(1-р алхамд товч болж харагдана)</small><div style="margin-top:8px">`;
-  CE.complaints.forEach((t, i) => { h += `<div class="ce-row"><input value="${esc(t)}" oninput="CE.complaints[${i}]=this.value">${ib(`ceMove(CE.complaints,${i},-1)`, 'fa-arrow-up', 'Дээш')}${ib(`ceMove(CE.complaints,${i},1)`, 'fa-arrow-down', 'Доош')}${ib(`CE.complaints.splice(${i},1);renderCE()`, 'fa-xmark', 'Устгах')}</div>`; });
-  h += `<button class="btn sm ghost" onclick="CE.complaints.push('');renderCE()"><i class="fa-solid fa-plus"></i> Нэмэх</button></div></div>
-    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;position:sticky;bottom:-20px;background:var(--card);padding:12px 0">
-      <button class="btn sm ghost" onclick="ceReset()"><i class="fa-solid fa-rotate-left"></i> Анхны жагсаалт руу буцаах</button>
+    h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px">
+      <button class="btn sm" onclick="${P}.push({id:ceId(),icon:'fa-list-check',title:'',wheel:false,items:[]});renderCE()"><i class="fa-solid fa-plus"></i> Хэсэг нэмэх</button>
+      <button class="btn sm" onclick="${P}.push({id:ceId(),icon:'fa-car-burst',title:'',wheel:true,items:[]});renderCE()"><i class="fa-solid fa-plus"></i> Дугуй тус бүрээр шалгах хэсэг нэмэх</button></div>`;
+  }
+  h += `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;position:sticky;bottom:-20px;background:var(--card);padding:12px 0">
+      <button class="btn sm ghost" onclick="ceReset()"><i class="fa-solid fa-rotate-left"></i> Энэ табыг анхны байдалд</button>
       <div style="display:flex;gap:8px"><button class="btn" onclick="closeModal()">Болих</button><button class="btn green" id="ceSave" onclick="ceSave()"><i class="fa-solid fa-floppy-disk"></i> Хадгалах</button></div></div>`;
   openModal(h, true); $('modalBox').scrollTop = st;
 }
 function ceReset() {
-  if (!confirm('Анхны (Toyota-гийн) жагсаалт руу буцаах уу? Хадгалах дарсны дараа хэрэгжинэ.')) return;
-  CE = { sections: DEFAULT_SECTIONS.map(x => ({ id: x.id, icon: x.icon, title: x.title, wheel: !!x.wheel, items: x.items.map(([k, n, h]) => ({ k, n, h: h || '' })) })), complaints: [...DEFAULT_COMPLAINTS] };
+  if (!confirm('Энэ табын жагсаалтыг анхны байдалд буцаах уу? «Хадгалах» дарсны дараа хэрэгжинэ.')) return;
+  const cv = arr => arr.map(x => ({ id: x.id, icon: x.icon, title: x.title, wheel: !!x.wheel, items: x.items.map(([k, n, h]) => ({ k, n, h: h || '' })) }));
+  if (CE.tab === 'complaints') CE.complaints = [...DEFAULT_COMPLAINTS];
+  else if (CE.tab === 'full') CE.sections = cv(DEFAULT_SECTIONS);
+  else CE.svc[CE.tab] = cv(DEFAULT_SVC[CE.tab]);
   renderCE();
 }
 async function ceSave() {
-  const sections = CE.sections.map(x => ({ id: x.id, icon: x.icon || 'fa-list-check', title: x.title.trim() || 'Нэргүй хэсэг', wheel: !!x.wheel, items: x.items.filter(i => i.n.trim()).map(i => ({ k: i.k, n: i.n.trim(), h: (i.h || '').trim() })) }));
-  if (!sections.some(x => x.items.length)) return alert('Дор хаяж нэг шалгах зүйл байх ёстой.');
+  const clean = arr => arr.map(x => ({ id: x.id, icon: x.icon || 'fa-list-check', title: x.title.trim() || 'Нэргүй хэсэг', wheel: !!x.wheel, items: x.items.filter(i => i.n.trim()).map(i => ({ k: i.k, n: i.n.trim(), h: (i.h || '').trim() })) }));
+  const sections = clean(CE.sections), svc = { oil: clean(CE.svc.oil), shock: clean(CE.svc.shock), ext: clean(CE.svc.ext) };
+  if (!sections.some(x => x.items.length)) return alert('Иж бүрэн оношилгоонд дор хаяж нэг шалгах зүйл байх ёстой.');
+  if (!svc.shock.some(x => x.items.length)) return alert('Амортизаторын үндсэн оношилгоонд дор хаяж нэг шалгах зүйл байх ёстой.');
   const archive = { ...checklistArchive };
   Object.values(ITEM).forEach(i => { archive[i.key] = { n: i.name, w: i.wheel }; });
-  sections.forEach(x => x.items.forEach(i => { archive[i.k] = { n: i.n, w: x.wheel }; }));
+  [...sections, ...svc.oil, ...svc.shock, ...svc.ext].forEach(x => x.items.forEach(i => { archive[i.k] = { n: i.n, w: x.wheel }; }));
   const complaints = CE.complaints.map(t => t.replace(/['"\\`]/g, '').trim()).filter(Boolean);
   $('ceSave').disabled = true;
   try {
-    await db.collection('settings').doc('diagChecklist').set({ sections, complaints, archive, updatedAt: TS(), updatedBy: me.email });
+    await db.collection('settings').doc('diagChecklist').set({ sections, svc, complaints, archive, updatedAt: TS(), updatedBy: me.email });
     closeModal(); alert('Шалгах жагсаалт хадгалагдлаа ✓');
   } catch (e) { $('ceSave').disabled = false; alert('Хадгалж чадсангүй: ' + e.message); }
 }
 
 // ---- 3. Санал ----
 function findings() {
-  const out = [];
+  const out = [], ag = activeGroups();
   Object.entries(D.checks).forEach(([k, c]) => {
     if (!ITEM[k]) return;
+    if (ag && !ag.includes(ITEM[k].grp)) return; // шинэ урсгалд зөвхөн сонгосон үйлчилгээний мөрүүд
     if (ITEM[k].wheel) {
       const bad = WHEELS.map(w => w[0]).filter(w => c.s && c.s[w] === 'bad'), warn = WHEELS.map(w => w[0]).filter(w => c.s && c.s[w] === 'warn');
       if (bad.length) out.push({ key: k, level: 'now', wheels: bad });
       if (warn.length) out.push({ key: k + '~w', item: k, level: 'soon', wheels: warn });
     } else if (c.s === 'bad' || c.s === 'warn') out.push({ key: k, level: c.s === 'bad' ? 'now' : 'soon', wheels: [] });
   });
-  return out.map(f => ({ ...f, item: f.item || f.key }));
+  return out.map(f => ({ ...f, item: f.item || f.key, grp: ITEM[f.item || f.key].grp }));
 }
 function recOf(key) { if (!D.recs[key]) D.recs[key] = { products: [], skip: false }; return D.recs[key]; }
 function recTitle(f) { return ITEM[f.item].name + (f.wheels.length ? ' — ' + f.wheels.map(w => WNAME[w]).join(', ') : ''); }
@@ -769,8 +902,8 @@ function prodLines(list, path) {
     <div class="qty">${readOnly ? '' : `<button onclick="pQty('${path}',${i},-1)">−</button>`}<span>${p.qty}</span>${readOnly ? '' : `<button onclick="pQty('${path}',${i},1)">+</button>`}</div>
     <b style="min-width:90px;text-align:right">${money(p.price * p.qty)}₮</b></div>`).join('');
 }
-function pathList(path) { if (path.startsWith('x:')) return D.extras[+path.slice(2)].products; return recOf(path).products; }
-function pQty(path, i, d) { const l = pathList(path); l[i].qty = Math.max(0, l[i].qty + d); if (!l[i].qty) l.splice(i, 1); touch(); renderRecs(); }
+function pathList(path) { if (path.startsWith('v:')) return svcBlock(path.slice(2)).products; if (path.startsWith('x:')) return D.extras[+path.slice(2)].products; return recOf(path).products; }
+function pQty(path, i, d) { const l = pathList(path); l[i].qty = Math.max(0, Math.round((l[i].qty + d) * 10) / 10); if (!l[i].qty) l.splice(i, 1); touch(); renderStep(); }
 function recsTotal() {
   let t = 0;
   findings().forEach(f => { const r = D.recs[f.key]; if (r && !r.skip) r.products.forEach(p => t += p.price * p.qty); });
@@ -824,6 +957,205 @@ function addProd(id) {
   touch(); closeModal(); renderRecs();
 }
 
+// ===== ШИНЭ УРСГАЛ (v2): Оношилсон → Зөвшөөрсөн → Хийсэн ажил → Илгээх =====
+function svcBlock(k) { let x = D.extras.find(e => e.svc === k); if (!x) { x = { svc: k, title: SVC[k].name, products: [], note: '' }; D.extras.push(x); } return x; }
+function svcBlockRO(k) { return D.extras.find(e => e.svc === k) || { products: [], note: '' }; }
+function fixOf(key) { return (D.recs[key] && D.recs[key].fix) || ''; }
+function setFix(key, v) { if (readOnly) return; const r = recOf(key); r.fix = r.fix === v ? '' : v; touch(); renderStep(); }
+function setFixAll(grp, v) { if (readOnly) return; findings().filter(f => f.grp === grp).forEach(f => recOf(f.key).fix = v); touch(); renderStep(); }
+const lvColor = lv => lv === 'now' ? 'var(--bad)' : 'var(--warn)';
+const lvText = lv => lv === 'now' ? 'Солих' : 'Анхаарах';
+function grpHead(g, sub) { return `<div class="grphead"><h3>${GRP[g]}</h3>${sub ? `<p>${sub}</p>` : ''}</div>`; }
+function splitFind(k, fs) {
+  const my = fs.filter(f => SVC[k].groups.includes(f.grp));
+  return { done: my.filter(f => f.grp !== 'ext' && fixOf(f.key) === 'yes'), notDone: my.filter(f => f.grp !== 'ext' && fixOf(f.key) !== 'yes'), ext: my.filter(f => f.grp === 'ext') };
+}
+
+// ---- Оношилсон (амортизатор) ----
+function renderDiagV2() {
+  $('stepBody').innerHTML = `<div class="tip"><i class="fa-solid fa-circle-info"></i> Шалгаад нүд бүрийг дарж төлөвийг тэмдэглэнэ: <b style="color:var(--ok)">✓ хэвийн</b> → <b style="color:var(--warn)">! анхаарах</b> → <b style="color:var(--bad)">✕ солих</b>. Дараагийн алхамд үйлчлүүлэгч юуг солиулахыг сонгоно.</div>`
+    + grpHead('shock') + renderChecks(SVC_SECS.shock, true)
+    + grpHead('ext', 'Эдгээрийг манайд засдаггүй ч заавал шалгаж, үйлчлүүлэгчид хэлж өгнө.') + renderChecks(SVC_SECS.ext, true);
+}
+
+// ---- Зөвшөөрсөн ----
+function fixCard(f, yes, no) {
+  const fx = fixOf(f.key), note = (D.checks[f.item] || {}).note;
+  return `<div class="rec ${f.level}"><div class="fixrow"><div style="flex:1;min-width:200px"><div class="rt">${esc(recTitle(f))}</div>
+     <div class="ihint"><b style="color:${lvColor(f.level)}">${lvText(f.level)}</b>${note ? ' · ' + esc(note) : ''}</div></div>
+     <div class="seg fixseg"><button class="ok ${fx === 'yes' ? 'on' : ''}" onclick="setFix('${f.key}','yes')" ${readOnly ? 'disabled' : ''}>✓ ${yes}</button><button class="na ${fx === 'no' ? 'on' : ''}" onclick="setFix('${f.key}','no')" ${readOnly ? 'disabled' : ''}>✕ ${no}</button></div></div></div>`;
+}
+function renderApprove() {
+  const fs = findings(), main = fs.filter(f => f.grp === 'shock'), ext = fs.filter(f => f.grp === 'ext');
+  let h = `<div class="card"><div class="sechead"><h2><i class="fa-solid fa-handshake"></i> Үйлчлүүлэгч юуг солиулах вэ?</h2>${main.length && !readOnly ? `<button class="btn sm ghost" onclick="setFixAll('shock','yes')"><i class="fa-solid fa-check-double"></i> Бүгдийг солиулна</button>` : ''}</div>`;
+  h += main.length ? main.map(f => fixCard(f, 'Солиулна', 'Солиулахгүй')).join('') : `<div class="empty">Амортизаторт солих / анхаарах зүйл илрээгүй.<br>Оношилгоонд ✕ эсвэл ! тэмдэглэсэн зүйл энд гарна.</div>`;
+  h += `</div><div class="card"><h2><i class="fa-solid fa-gears"></i> Манайд хийгддэггүй — үйлчлүүлэгчид зөвлөнө</h2>`;
+  h += ext.length ? ext.map(f => `<div class="rec ${f.level}"><div class="rt">${esc(recTitle(f))}</div><div class="ihint"><b style="color:${lvColor(f.level)}">${lvText(f.level)}</b>${(D.checks[f.item] || {}).note ? ' · ' + esc(D.checks[f.item].note) : ''}</div></div>`).join('') : `<div class="empty">Асуудал илрээгүй</div>`;
+  $('stepBody').innerHTML = h + `</div>`;
+}
+
+// ---- Хийсэн ажил ----
+function prodLinesV2(k) {
+  const l = svcBlockRO(k).products;
+  if (!l.length) return `<div class="empty" style="padding:14px">Бараа оруулаагүй байна</div>`;
+  return l.map((p, i) => { const st = p.unit === 'л' ? 0.5 : 1; return `<div class="prodline"><span class="pn"><b>${esc(p.name)}</b></span>
+    <div class="qty big">${readOnly ? '' : `<button onclick="pQty('v:${k}',${i},-${st})">−</button>`}<span>${p.qty}${p.unit === 'л' ? ' л' : ''}</span>${readOnly ? '' : `<button onclick="pQty('v:${k}',${i},${st})">+</button>`}</div></div>`; }).join('');
+}
+function addSvcBtns() {
+  if (readOnly) return '';
+  const miss = Object.keys(SVC).filter(k => !hasSvc(k));
+  return miss.length ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">${miss.map(k => `<button class="btn" style="border-style:dashed" onclick="toggleSvc('${k}',1)"><i class="fa-solid fa-plus"></i> ${SVC[k].name} нэмэх</button>`).join('')}</div>` : '';
+}
+function renderWork() {
+  let h = addSvcBtns();
+  if (hasSvc('oil')) {
+    const b = svcBlockRO('oil'), of = findings().filter(f => f.grp === 'oil');
+    h += `<div class="card svccard"><h2><i class="fa-solid fa-oil-can"></i> Тос солих</h2>
+      <div class="sechead"><h3 style="margin:0">Сольсон тос, шүүр</h3>${readOnly ? '' : `<button class="btn blue" onclick="pickV2('oil')"><i class="fa-solid fa-plus"></i> Бараа нэмэх</button>`}</div>
+      ${prodLinesV2('oil')}
+      <h3 style="margin:22px 0 4px">Анхаарах зүйл байвал тэмдэглэнэ <small style="color:var(--mut);font-weight:500">(заавал биш)</small></h3>
+      ${renderChecks(SVC_SECS.oil, true).replace(/<div class="card">/g, '<div class="subcard">')}
+      ${of.length ? `<h3 style="margin:10px 0 6px">Илэрсэн зүйлийг сольсон уу?</h3>` + of.map(f => fixCard(f, 'Сольсон', 'Солиогүй')).join('') : ''}
+      <label style="margin-top:14px">Тэмдэглэл</label><textarea placeholder="Нэмэлт анхаарах зүйл, дараагийн солих км…" oninput="svcBlock('oil').note=this.value;touch()" ${readOnly ? 'disabled' : ''}>${esc(b.note || '')}</textarea>
+    </div>`;
+  }
+  if (hasSvc('shock')) {
+    const fs = findings().filter(f => f.grp === 'shock'), yes = fs.filter(f => fixOf(f.key) === 'yes'), und = fs.filter(f => !fixOf(f.key));
+    h += `<div class="card svccard"><h2><i class="fa-solid fa-car-burst"></i> Амортизатор</h2>
+      ${und.length ? `<div class="tip warn">⚠ ${und.length} зүйлд үйлчлүүлэгчийн зөвшөөрөл тэмдэглээгүй байна. <a onclick="goId('approve')">Зөвшөөрөл рүү буцах ›</a></div>` : ''}
+      ${yes.length ? `<div class="hist" style="border-color:var(--ok);background:rgba(16,185,129,.08)"><b>Солиулахаар тохирсон:</b> ${yes.map(f => esc(recTitle(f))).join(' · ')}</div>` : ''}
+      <div class="sechead" style="margin-top:10px"><h3 style="margin:0">Сольсон сэлбэг</h3>${readOnly ? '' : `<button class="btn blue" onclick="pickV2('shock')"><i class="fa-solid fa-plus"></i> Бараа нэмэх</button>`}</div>
+      ${prodLinesV2('shock')}
+      <label style="margin-top:16px">Ажлын дараах нэмэлт оношилгоо, зөвлөгөө</label>
+      <textarea style="min-height:100px" placeholder="Үйлчлүүлэгчид тайлбарлаж хэлсэн зүйл…" oninput="D.summary=this.value;touch()" ${readOnly ? 'disabled' : ''}>${esc(D.summary)}</textarea>
+    </div>`;
+  }
+  $('stepBody').innerHTML = h;
+}
+// Бараа сонгох: инженерт үнэ харагдахгүй. Түгээмэл бараа эхэнд.
+let pickSvc = null;
+const OIL_RX = /тос|масл|шүүр|шүүгч|filter|oil|\d+w-?\d+/i;
+function popularIds(k) {
+  const cnt = {};
+  diagList.forEach(d => (d.extras || []).forEach(x => { if (x.svc === k) (x.products || []).forEach(p => cnt[p.id] = (cnt[p.id] || 0) + 1); }));
+  return Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+}
+function pickV2(k) {
+  pickSvc = k;
+  openModal(`<h2 style="margin-top:0">${SVC[k].name} — бараа сонгох</h2><input id="pq" placeholder="${k === 'oil' ? 'Жишээ: 5W30, шүүр 90915' : 'Жишээ: Harrier FRT, mount'}" oninput="renderPickV2()"><div id="pres" style="margin-top:10px"></div><div style="text-align:right;margin-top:12px"><button class="btn sm" onclick="closeModal()">Хаах</button></div>`);
+  renderPickV2();
+}
+function renderPickV2() {
+  const k = pickSvc, words = $('pq').value.toLowerCase().split(/\s+/).filter(Boolean);
+  let list, head = '';
+  if (words.length) list = inventory.filter(p => { const n = (p.name + ' ' + (p.category || '') + ' ' + (p.code || '')).toLowerCase(); return words.every(w => n.includes(w)); });
+  else {
+    const pop = popularIds(k).map(id => inventory.find(p => p.id === id)).filter(Boolean);
+    const fit = inventory.filter(p => (k === 'oil') === OIL_RX.test(p.name + ' ' + (p.category || '')) && !pop.includes(p));
+    if (k === 'shock' && D.carModel) { const m = D.carModel.split(/[\s(]/)[0].toLowerCase(); if (m) fit.sort((a, b) => b.name.toLowerCase().includes(m) - a.name.toLowerCase().includes(m)); }
+    list = [...pop, ...fit];
+    if (pop.length) head = `<div class="ihint" style="margin:4px 0 6px">Түгээмэл хэрэглэдэг бараа эхэнд</div>`;
+  }
+  $('pres').innerHTML = head + (list.slice(0, 40).map(p => `<div class="pitem" onclick="addProdV2('${p.id}')"><span><b>${esc(p.name)}</b><br><small>${esc(p.category || '')}${p.looseOf ? ' · литрээр' : ''}</small></span><span style="text-align:right;white-space:nowrap"><small style="color:${p.stock > 0 ? 'var(--ok)' : 'var(--bad)'}">үлд: ${p.stock ?? '—'}${p.looseOf ? ' л' : ''}</small></span></div>`).join('') || '<div class="empty">Олдсонгүй</div>');
+}
+function addProdV2(id) {
+  const p = inventory.find(x => x.id === id); if (!p) return;
+  const l = svcBlock(pickSvc).products, ex = l.find(x => x.id === id), loose = !!p.looseOf;
+  if (ex) ex.qty = Math.round((ex.qty + 1) * 10) / 10;
+  else l.push({ id: p.id, name: p.name, price: Number(p.price) || 0, qty: loose ? 4 : 1, unit: loose ? 'л' : '' });
+  touch(); closeModal(); renderStep();
+}
+
+// ---- Илгээх ----
+function sendWarnings() {
+  const w = [];
+  if (hasSvc('oil') && !svcBlockRO('oil').products.length) w.push('Тос солих: сольсон тос, шүүрээ оруулаагүй байна.');
+  if (hasSvc('shock')) {
+    const fs = findings().filter(f => f.grp === 'shock'), und = fs.filter(f => !fixOf(f.key)).length, yes = fs.filter(f => fixOf(f.key) === 'yes').length;
+    let un = 0; [...SVC_SECS.shock, ...SVC_SECS.ext].forEach(s => { const [d, t] = secProgress(s); un += t - d; });
+    if (un) w.push(`Амортизатор: оношилгоонд ${un} нүд шалгагдаагүй.`);
+    if (und) w.push(`Амортизатор: ${und} зүйлд үйлчлүүлэгчийн зөвшөөрөл тэмдэглээгүй.`);
+    if (yes && !svcBlockRO('shock').products.length) w.push('Амортизатор: солиулахаар тохирсон ч сольсон сэлбэг оруулаагүй.');
+  }
+  return w;
+}
+function renderSend() {
+  const fs = findings(), warns = sendWarnings();
+  let h = addSvcBtns() + `<div class="card"><div class="sumgrid"><div>${hasSvc('shock') ? carSvg() : `<div class="bigicon"><i class="fa-solid fa-oil-can"></i></div>`}</div><div>
+    <div style="font-size:17px;line-height:1.6"><b style="font-size:24px">${esc(D.carNo)}</b> ${esc(D.carModel)} ${D.km ? '· ' + money(D.km) + ' км' : ''}<br>${esc(D.customerName)} ${esc(D.phone)}<br><span style="color:var(--mut)">Инженер: ${esc(D.engineerName || me.name)}</span></div>
+    ${readOnly ? '' : warns.length ? warns.map(w => `<div class="tip warn">⚠ ${w}</div>`).join('') : `<div class="tip ok">✓ Бүгд бөглөгдсөн. Касс руу илгээхэд бэлэн.</div>`}
+    <div id="photoStrip" class="thumbs"></div></div></div></div>`;
+  svcs().forEach(k => {
+    const b = svcBlockRO(k), { done, notDone, ext } = splitFind(k, fs);
+    h += `<div class="card"><h2><i class="fa-solid ${SVC[k].icon}"></i> ${SVC[k].name}</h2>
+      <div class="sumrow"><span>Хийсэн ажил, бараа</span><div>${b.products.length ? b.products.map(p => `<div><b>${esc(p.name)}</b> × ${p.qty}${p.unit === 'л' ? ' л' : ''}</div>`).join('') : '<span style="color:var(--mut)">—</span>'}</div></div>
+      ${done.length ? `<div class="sumrow"><span style="color:var(--ok)">Сольсон</span><div>${done.map(f => esc(recTitle(f))).join('<br>')}</div></div>` : ''}
+      ${notDone.length ? `<div class="sumrow"><span style="color:var(--warn)">Санал болгосон, солиогүй</span><div>${notDone.map(f => esc(recTitle(f))).join('<br>')}</div></div>` : ''}
+      ${ext.length ? `<div class="sumrow"><span style="color:var(--blue)">Манайд хийгддэггүй — зөвлөмж</span><div>${ext.map(f => esc(recTitle(f)) + ' — ' + lvText(f.level).toLowerCase()).join('<br>')}</div></div>` : ''}
+      ${k === 'oil' && b.note ? `<div class="sumrow"><span>Тэмдэглэл</span><div>${esc(b.note)}</div></div>` : ''}
+      ${k === 'shock' && D.summary ? `<div class="sumrow"><span>Зөвлөгөө</span><div>${esc(D.summary)}</div></div>` : ''}
+    </div>`;
+  });
+  h += `<div class="card"><div class="sechead"><h2><i class="fa-solid fa-signature"></i> Үйлчлүүлэгчийн гарын үсэг <small>Заавал биш</small></h2>${readOnly ? '' : '<button class="btn sm ghost" onclick="clearSig()"><i class="fa-solid fa-eraser"></i> Арилгах</button>'}</div>
+    ${readOnly ? (D.signature ? `<img src="${D.signature}" style="width:100%;max-width:520px;background:#fff;border-radius:14px">` : '<div class="empty">Гарын үсэг зураагүй</div>') : '<canvas id="sigPad"></canvas>'}</div>
+  <div class="grid g2">
+    <button class="btn" style="min-height:64px" onclick="printReport()"><i class="fa-solid fa-print"></i> Хэвлэх / PDF хадгалах</button>
+    ${D.status === 'done' && !readOnly ? `<button class="btn" style="min-height:64px" onclick="reopen()"><i class="fa-solid fa-rotate-left"></i> Дахин засах (касс руу илгээснийг буцаах)</button>` : dRef && D.status === 'draft' && (D.engineer === me.email || me.role === 'admin') ? `<button class="btn ghost" style="min-height:64px;color:#fca5a5" onclick="discard()"><i class="fa-solid fa-trash"></i> Устгах</button>` : '<span></span>'}
+  </div>`;
+  $('stepBody').innerHTML = h;
+  renderPhotoStrip();
+  if ($('sigPad')) initSig();
+}
+async function finishV2() {
+  if (readOnly) return;
+  const w = sendWarnings();
+  if (w.length && !confirm('Анхааруулга:\n• ' + w.join('\n• ') + '\n\nТэгсэн ч касс руу илгээх үү?')) return;
+  clearTimeout(saveT); if (saving) await saving.catch(() => { });
+  D.status = 'done'; dirty = true;
+  const up = { status: 'done', doneAt: TS(), updatedAt: TS(), updatedBy: me.email };
+  EDIT_FIELDS.forEach(k => up[k] = D[k] === undefined ? null : D[k]);
+  try { await dRef.update(up); dirty = false; clearBackup(dRef.id); }
+  catch (e) { D.status = 'draft'; backupLocal(); reportErr('finish ' + dRef.id + ' ' + (e.code || '') + ' ' + e.message); return alert('Илгээж чадсангүй: ' + e.message + (e.code === 'permission-denied' ? '\n(эрхийн алдаа — менежерт хэлнэ үү; утга энэ iPad дээр нөөцлөгдсөн)' : '')); }
+  alert('Касс руу илгээлээ ✓\nКасс шалгаж баталсны дараа төлбөр авна.');
+  goHome();
+}
+// ---- Хэвлэх (шинэ урсгал): хийсэн ажил + жижиг үсгээр зөвлөмж ----
+function printV2() {
+  if (dirty) saveNow();
+  const fs = findings();
+  let body = '';
+  svcs().forEach(k => {
+    const b = svcBlockRO(k), { done, notDone, ext } = splitFind(k, fs);
+    body += `<h3 class="ph">${SVC[k].name}</h3><table><tr><th>Хийсэн ажил / сольсон бараа</th><th style="width:70px">Тоо</th></tr>${b.products.map(p => `<tr><td>${esc(p.name)}</td><td>${p.qty} ${p.unit === 'л' ? 'л' : 'ш'}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>'}</table>`;
+    SVC[k].groups.forEach(g => SVC_SECS[g].forEach(s => {
+      const rows = s.items.map(([key, n]) => {
+        const c = D.checks[key]; if (!c || !c.s || (typeof c.s === 'object' && !Object.keys(c.s).length)) return '';
+        if (s.wheel) return typeof c.s === 'object' ? `<tr><td>${esc(n)}</td>${WHEELS.map(([w]) => `<td class="${c.s[w] ? 'pr-' + c.s[w] : ''}">${c.s[w] ? ST[c.s[w]] : '—'}</td>`).join('')}<td>${esc(c.note || '')}</td></tr>` : '';
+        return typeof c.s === 'string' ? `<tr><td>${esc(n)}</td><td colspan="4" class="pr-${c.s}">${ST[c.s]}</td><td>${esc(c.note || '')}</td></tr>` : '';
+      }).join('');
+      if (rows) body += `<table class="chk"><tr><th>${esc(s.title)}${g === 'ext' ? ' (манайд хийгддэггүй)' : ''}</th>${s.wheel ? WHEELS.map(w => `<th>${w[1]} ${w[2]}</th>`).join('') : '<th colspan="4">Төлөв</th>'}<th>Тэмдэглэл</th></tr>${rows}</table>`;
+    }));
+    if (done.length) body += `<p class="small"><b>Сольсон:</b> ${done.map(f => esc(recTitle(f))).join('; ')}</p>`;
+    if (notDone.length) body += `<p class="small"><b>Санал болгосон, солиогүй:</b> ${notDone.map(f => esc(recTitle(f)) + ' (' + lvText(f.level).toLowerCase() + ')').join('; ')}</p>`;
+    if (ext.length) body += `<p class="small"><b>Манайд хийгддэггүй — засуулахыг зөвлөж байна:</b> ${ext.map(f => esc(recTitle(f)) + ' (' + lvText(f.level).toLowerCase() + ')').join('; ')}</p>`;
+    if (k === 'oil' && b.note) body += `<p class="small"><b>Тэмдэглэл:</b> ${esc(b.note)}</p>`;
+  });
+  if (D.summary && hasSvc('shock')) body += `<p class="small"><b>Инженерийн зөвлөгөө:</b> ${esc(D.summary)}</p>`;
+  $('printArea').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px">
+      <div><img src="runs_logo_bw.png" style="height:34px" onerror="this.style.display='none'"><div style="font-size:10px">${esc(company.companyName || 'Эвримоторс ХХК')} · ${esc(company.phone || '')} · ${esc(company.address || '')}</div></div>
+      <div style="text-align:right"><div style="font-size:17px;font-weight:bold">ҮЙЛЧИЛГЭЭНИЙ ХУУДАС</div><div>${fmtTs(D.createdAt) || new Date().toLocaleString('mn-MN')}</div></div>
+    </div>
+    <table style="margin-bottom:6px"><tr><td><b>Машины №:</b> ${esc(D.carNo)}</td><td><b>Загвар:</b> ${esc(D.carModel)} ${esc(D.year)}</td><td><b>КМ:</b> ${D.km ? money(D.km) : ''}</td></tr>
+      <tr><td><b>Үйлчлүүлэгч:</b> ${esc(D.customerName)}</td><td><b>Утас:</b> ${esc(D.phone)}</td><td><b>Инженер:</b> ${esc(D.engineerName || me.name)}</td></tr></table>
+    ${body}
+    <div style="display:flex;justify-content:space-between;margin-top:14px;gap:30px">
+      <div style="flex:1">Инженер: <b>${esc(D.engineerName || me.name)}</b><div style="border-bottom:1px solid #000;height:34px"></div></div>
+      <div style="flex:1">Үйлчлүүлэгч:<div style="height:34px;border-bottom:1px solid #000">${D.signature ? `<img src="${D.signature}" style="height:34px">` : ''}</div></div>
+    </div>`;
+  setTimeout(() => window.print(), 300);
+}
+
 // ---- 4. Дуусгах ----
 function wheelColor(w) {
   let worst = '';
@@ -873,8 +1205,9 @@ function initSig() {
   cv.onpointerup = cv.onpointercancel = () => { if (!drawing) return; drawing = false; D.signature = sigData(cv); D.signedAt = new Date().toISOString(); touch(); };
 }
 function sigData(cv) { const o = document.createElement('canvas'); o.width = 600; o.height = Math.round(600 * cv.height / cv.width); const x = o.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.drawImage(cv, 0, 0, o.width, o.height); return o.toDataURL('image/png'); }
-function clearSig() { D.signature = null; touch(); renderFinish(); }
+function clearSig() { D.signature = null; touch(); renderStep(); }
 async function finish() {
+  if (isV2()) return finishV2();
   if (readOnly) return;
   const c = counts();
   if (!D.signature && !confirm('Үйлчлүүлэгч гарын үсэг зураагүй байна. Тэгсэн ч касс руу илгээх үү?')) return;
@@ -887,7 +1220,7 @@ async function finish() {
   alert(`Касс руу илгээлээ ✓\n${c.bad} солих, ${c.warn} анхаарах зүйлтэй. Касс «Оношилгоо» хэсгээс сагсанд хийнэ.`);
   goHome();
 }
-async function reopen() { D.status = 'draft'; try { await dRef.update({ status: 'draft', updatedAt: TS(), updatedBy: me.email }); go(1); } catch (e) { alert(e.message); } }
+async function reopen() { D.status = 'draft'; try { await dRef.update({ status: 'draft', updatedAt: TS(), updatedBy: me.email }); go(isV2() ? stepDefs().findIndex(x => x.id === 'work') : 1); } catch (e) { alert(e.message); } }
 async function discard() {
   if (!confirm('Энэ оношилгоог бүрмөсөн устгах уу?')) return;
   try { for (const p of photos) await dRef.collection('photos').doc(p.id).delete(); await dRef.delete(); D = null; dirty = false; goHome(); } catch (e) { alert('Устгаж чадсангүй: ' + e.message); }
@@ -895,6 +1228,7 @@ async function discard() {
 
 // ---- Хэвлэх ----
 function printReport() {
+  if (isV2()) return printV2();
   if (dirty) saveNow();
   const cls = v => v ? 'pr-' + v : '';
   const lbl = v => v ? ST[v] : '—';
