@@ -179,6 +179,11 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:600;margin:0 0 6
 details.more{margin-top:18px;border:1px solid var(--bd);border-radius:16px;padding:12px 16px}
 details.more summary{font-weight:700;font-size:17px;cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px}
 details.more summary small{color:var(--mut);font-weight:500}
+.tqrow{display:flex;gap:8px}.tqrow input{flex:1;min-height:56px;font-size:18px}
+.oilcar{display:flex;gap:14px;align-items:center;padding:12px 16px;margin-bottom:14px;border-radius:16px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.4);font-size:15px;line-height:1.5}
+.oilcar>i{font-size:24px;color:var(--ok)}.oilcar.ask{background:var(--card2);border-color:var(--bd)}
+.ocitem{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;margin-top:8px;border-radius:12px;background:var(--card);border:1px solid var(--bd);cursor:pointer;min-height:52px;align-items:center}
+.ocitem small{color:var(--mut)}
 /* PRINT */
 #printArea{display:none}
 @media print{
@@ -1087,6 +1092,7 @@ function renderWork() {
   if (hasSvc('oil')) {
     const b = svcBlockRO('oil'), of = findings().filter(f => f.grp === 'oil');
     h += `<div class="card svccard"><h2><i class="fa-solid fa-oil-can"></i> Тос солих</h2>
+      ${oilCarHtml()}
       ${sameAsBefore('oil')}
       <h3 style="margin:4px 0 8px">Сольсон тос, шүүр</h3>
       ${prodLinesV2('oil')}
@@ -1137,31 +1143,101 @@ function applySame(k) {
   touch(); renderStep();
   if (miss.length) alert('Дараах бараа одоо жагсаалтад алга тул нэмсэнгүй:\n' + miss.join('\n'));
 }
+// ---- Хялбар хайлт: том/жижиг үсэг, зай, зураас ялгахгүй; кирилл↔латин (харриер = harrier); урд=FRT, хойд=RR, зүүн=LH, баруун=RH
+const TRL = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', ө: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ү: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
+const trl = x => x.replace(/[а-яёөү]/g, c => TRL[c] ?? c);
+const sNorm = x => String(x || '').toLowerCase().replace(/[\s\-\.\(\)\/_,+]/g, '');
+const hayCache = new WeakMap();
+function prodHay(p) {
+  if (hayCache.has(p)) return hayCache.get(p);
+  let n = String(p.name + ' ' + (p.category || '') + ' ' + (p.code || '')).toLowerCase();
+  if (/\b(frt|front)\b/.test(n)) n += ' урд'; if (/\b(rr|rear)\b/.test(n)) n += ' хойд';
+  if (/\blh\b/.test(n)) n += ' зүүн'; if (/\brh\b/.test(n)) n += ' баруун';
+  if (p.looseOf) n += ' задгай литр';
+  const k = sNorm(n), h = k + '|' + trl(k); hayCache.set(p, h); return h;
+}
+function matchQ(hay, q) { return String(q || '').toLowerCase().split(/\s+/).filter(Boolean).every(w => { const k = sNorm(w); return hay.includes(k) || hay.includes(trl(k)); }); }
 // Түгээмэл бараа: сүүлийн ажлуудад хамгийн их сольсон нь эхэнд (автоматаар эрэмбэлнэ)
 const tileQ = {};
 let moreOpen = false;
 function tileList(k) {
-  const words = (tileQ[k] || '').toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length) return inventory.filter(p => { const n = (p.name + ' ' + (p.category || '') + ' ' + (p.code || '')).toLowerCase(); return words.every(w => n.includes(w)); }).slice(0, 24);
-  const pop = popularIds(k).map(id => inventory.find(p => p.id === id)).filter(Boolean);
-  const fit = inventory.filter(p => (k === 'oil') === OIL_RX.test(p.name + ' ' + (p.category || '')) && !pop.includes(p) && (Number(p.stock) > 0 || p.looseOf));
-  if (k === 'shock' && D.carModel) { const m = D.carModel.split(/[\s(]/)[0].toLowerCase(); if (m) fit.sort((a, b) => b.name.toLowerCase().includes(m) - a.name.toLowerCase().includes(m)); }
-  return [...pop, ...fit].slice(0, 12);
+  const q = (tileQ[k] || '').trim();
+  const pop = popularIds(k), rank = id => { const i = pop.indexOf(id); return i < 0 ? 1e6 : i; };
+  // Машины тосны зөвлөмжтэй зуурамтгай (жишээ 0W20) бараа эхэнд
+  const vis = k === 'oil' && svcBlockRO('oil').car ? visOf(svcBlockRO('oil').car.oil) : '';
+  const boost = p => (vis && visOf(p.name) === vis ? 0 : 1);
+  if (q) return inventory.filter(p => matchQ(prodHay(p), q)).sort((a, b) => boost(a) - boost(b) || rank(a.id) - rank(b.id) || (Number(b.stock) > 0) - (Number(a.stock) > 0)).slice(0, 30);
+  const popP = pop.map(id => inventory.find(p => p.id === id)).filter(Boolean);
+  const fit = inventory.filter(p => (k === 'oil') === OIL_RX.test(p.name + ' ' + (p.category || '')) && !popP.includes(p) && (Number(p.stock) > 0 || p.looseOf));
+  if (k === 'shock' && D.carModel) { const m = sNorm(D.carModel.split(/[\s(]/)[0]); if (m) fit.sort((a, b) => prodHay(b).includes(m) - prodHay(a).includes(m)); }
+  return [...popP, ...fit].sort((a, b) => boost(a) - boost(b)).slice(0, 12);
 }
 function tilesInner(k) {
   const cur = svcBlockRO(k).products;
   return tileList(k).map(p => { const c = cur.find(x => x.id === p.id); return `<button class="tile ${c ? 'on' : ''}" onclick="addTile('${k}','${p.id}')"><b>${esc(p.name)}</b><small>${p.looseOf ? 'литрээр' : esc(p.category || '')}</small>${c ? `<span class="tq">${c.qty}${c.unit === 'л' ? 'л' : ''}</span>` : ''}</button>`; }).join('') || '<div class="empty" style="grid-column:1/-1">Олдсонгүй</div>';
 }
+const visOf = x => { const m = String(x || '').toUpperCase().match(/(\d{1,2})\s*W\s*-?\s*(\d{2})/); return m ? m[1] + 'W' + m[2] : ''; };
+// Хурдан шүүлтүүр товч: дарахад хайлтад нэмэгдэнэ, дахин дарахад хасагдана
+function tileChips(k) {
+  if (k === 'oil') {
+    const v = new Set(); inventory.forEach(p => { const x = visOf(p.name); if (x && OIL_RX.test(p.name + ' ' + (p.category || ''))) v.add(x); });
+    return [...[...v].sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b)), 'Шүүр', 'Задгай'];
+  }
+  const m = (D.carModel || '').split(/[\s(]/)[0];
+  return [m, 'Урд', 'Хойд', 'Зүүн', 'Баруун', 'Mount', 'Пүрш'].filter(Boolean);
+}
+function chipsInner(k) {
+  const ws = (tileQ[k] || '').toLowerCase().split(/\s+/);
+  return tileChips(k).map(c => `<button class="chip ${ws.includes(c.toLowerCase()) ? 'on' : ''}" onclick="toggleChip('${k}','${esc(c)}')">${esc(c)}</button>`).join('');
+}
+function setTileQ(k, v) { tileQ[k] = v; if ($('tq_' + k) && $('tq_' + k).value !== v) $('tq_' + k).value = v; $('tiles_' + k).innerHTML = tilesInner(k); $('chips_' + k).innerHTML = chipsInner(k); }
+function toggleChip(k, c) {
+  const ws = (tileQ[k] || '').split(/\s+/).filter(Boolean), i = ws.findIndex(w => w.toLowerCase() === c.toLowerCase());
+  if (i >= 0) ws.splice(i, 1); else ws.push(c);
+  setTileQ(k, ws.join(' '));
+}
 function tilesHtml(k) {
   if (readOnly) return '';
-  return `<div class="tilesbox"><input id="tq_${k}" value="${esc(tileQ[k] || '')}" placeholder="🔍 Өөр бараа хайх (${k === 'oil' ? '5W30, 90915…' : 'Harrier FRT, mount…'})" oninput="tileQ['${k}']=this.value;$('tiles_${k}').innerHTML=tilesInner('${k}')">
+  return `<div class="tilesbox"><div class="tqrow"><input id="tq_${k}" value="${esc(tileQ[k] || '')}" autocomplete="off" placeholder="🔍 Бараа хайх: ${k === 'oil' ? '5w30, шүүр 90915, задгай…' : 'харриер урд, mount…'}" oninput="setTileQ('${k}',this.value)">${'<button class="btn sm ghost" onclick="setTileQ(\'' + k + '\',\'\')">Цэвэрлэх</button>'}</div>
+    <div class="chips" id="chips_${k}" style="margin-top:10px">${chipsInner(k)}</div>
     <div class="tiles" id="tiles_${k}">${tilesInner(k)}</div></div>`;
 }
+// ---- Тосны тооцоолуурын машины сан (carsDb): машины нэрээр тосны хэмжээ, зөвлөсөн тос ----
+let oilCarQ = null;
+function carMatches(q) {
+  if (!String(q || '').trim()) return [];
+  return carsDb.filter(c => { const h = sNorm(c.name + ' ' + (c.engine || '')); return matchQ(h + '|' + trl(h), q); }).slice(0, 8);
+}
+const recL = cap => Math.ceil((Number(cap) || 0) * 2) / 2;
+function oilCarHtml() {
+  const car = svcBlockRO('oil').car;
+  if (car) return `<div class="oilcar"><i class="fa-solid fa-car"></i><div style="flex:1"><b>${esc(car.name)}</b>${car.engine ? ' · ' + esc(car.engine) : ''}<br>
+      Тосны хэмжээ <b>${car.capacity} л</b> → <b style="color:var(--ok)">${recL(car.capacity)} л</b>${car.oil ? ' · Зөвлөсөн тос: <b>' + esc(car.oil) + '</b>' : ''}</div>
+      ${readOnly ? '' : `<button class="btn sm ghost" onclick="clearOilCar()">Солих</button>`}</div>`;
+  if (readOnly) return '';
+  if (oilCarQ === null) oilCarQ = (D.carModel || '').split(/[\s(]/)[0];
+  return `<div class="oilcar ask"><div style="flex:1"><label style="margin-top:0">Машины нэрээр тосны хэмжээ хайх (тосны тооцоолуур)</label>
+      <input id="ocq" value="${esc(oilCarQ)}" autocomplete="off" placeholder="prius 30, alphard, LC300…" oninput="oilCarQ=this.value;$('ocres').innerHTML=oilCarRes()">
+      <div id="ocres">${oilCarRes()}</div></div></div>`;
+}
+function oilCarRes() {
+  const l = carMatches(oilCarQ);
+  if (!String(oilCarQ || '').trim()) return '';
+  return l.length ? l.map((c, i) => `<div class="ocitem" onclick="pickOilCar(${carsDb.indexOf(c)})"><span><b>${esc(c.name)}</b> <small>${esc(c.engine || '')}</small></span><span><b>${c.capacity} л</b>${c.oil ? ' · ' + esc(c.oil) : ''}</span></div>`).join('')
+    : '<div class="ihint" style="margin-top:8px">Тооцоолуурт энэ машин алга</div>';
+}
+function pickOilCar(i) {
+  const c = carsDb[i]; if (!c) return;
+  const b = svcBlock('oil'); b.car = { name: c.name || '', engine: c.engine || '', capacity: Number(c.capacity) || 0, oil: c.oil || '' };
+  b.products.forEach(p => { if (p.unit === 'л') p.qty = recL(c.capacity); }); // задгай тосны литрийг тохируулна
+  touch(); renderStep();
+}
+function clearOilCar() { delete svcBlock('oil').car; oilCarQ = ''; touch(); renderStep(); }
 function addTile(k, id) {
   const p = inventory.find(x => x.id === id); if (!p) return;
   const l = svcBlock(k).products, ex = l.find(x => x.id === id), loose = !!p.looseOf;
   if (ex) ex.qty = Math.round((ex.qty + (loose ? 0.5 : 1)) * 10) / 10;
-  else l.push({ id: p.id, name: p.name, price: Number(p.price) || 0, qty: loose ? 4 : 1, unit: loose ? 'л' : '' });
+  else { const car = k === 'oil' && svcBlockRO('oil').car; l.push({ id: p.id, name: p.name, price: Number(p.price) || 0, qty: loose ? (car && car.capacity ? recL(car.capacity) : 4) : 1, unit: loose ? 'л' : '' }); }
   tileQ[k] = ''; touch(); renderStep();
 }
 // Бараа сонгох: инженерт үнэ харагдахгүй. Түгээмэл бараа эхэнд.
@@ -1180,7 +1256,7 @@ function pickV2(k) {
 function renderPickV2() {
   const k = pickSvc, words = $('pq').value.toLowerCase().split(/\s+/).filter(Boolean);
   let list, head = '';
-  if (words.length) list = inventory.filter(p => { const n = (p.name + ' ' + (p.category || '') + ' ' + (p.code || '')).toLowerCase(); return words.every(w => n.includes(w)); });
+  if (words.length) list = inventory.filter(p => matchQ(prodHay(p), words.join(' ')));
   else {
     const pop = popularIds(k).map(id => inventory.find(p => p.id === id)).filter(Boolean);
     const fit = inventory.filter(p => (k === 'oil') === OIL_RX.test(p.name + ' ' + (p.category || '')) && !pop.includes(p));
@@ -1270,6 +1346,7 @@ function printV2() {
     if (done.length) body += `<p class="small"><b>Сольсон:</b> ${done.map(f => esc(recTitle(f))).join('; ')}</p>`;
     if (notDone.length) body += `<p class="small"><b>Санал болгосон, солиогүй:</b> ${notDone.map(f => esc(recTitle(f)) + ' (' + lvText(f.level).toLowerCase() + ')').join('; ')}</p>`;
     if (ext.length) body += `<p class="small"><b>Манайд хийгддэггүй — засуулахыг зөвлөж байна:</b> ${ext.map(f => esc(recTitle(f)) + ' (' + lvText(f.level).toLowerCase() + ')').join('; ')}</p>`;
+    if (k === 'oil' && b.car) body += `<p class="small"><b>Машин:</b> ${esc(b.car.name)} — тосны хэмжээ ${b.car.capacity} л${b.car.oil ? ', зөвлөсөн тос ' + esc(b.car.oil) : ''}</p>`;
     if (k === 'oil' && b.note) body += `<p class="small"><b>Тэмдэглэл:</b> ${esc(b.note)}</p>`;
   });
   if (D.summary && hasSvc('shock')) body += `<p class="small"><b>Инженерийн зөвлөгөө:</b> ${esc(D.summary)}</p>`;
