@@ -161,6 +161,24 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:600;margin:0 0 6
 .cetabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .cetabs button{border:1px solid var(--bd);background:none;color:var(--mut);border-radius:999px;padding:9px 14px;font-weight:700;font-size:14px}
 .cetabs button.on{background:rgba(230,25,36,.18);border-color:var(--red);color:var(--txt)}
+.homesearch{display:grid;grid-template-columns:1fr 220px;gap:14px}
+@media(max-width:700px){.homesearch{grid-template-columns:1fr}}
+.carcard{background:var(--card);border:2px solid var(--bd);border-radius:20px;padding:18px 20px;margin-top:14px}
+.cc-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.cc-btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.startbtn{min-height:78px;font-size:21px}
+.workhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.samebtn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 18px;margin-bottom:14px;border-radius:16px;border:2px dashed var(--blue);background:rgba(56,189,248,.08);color:var(--txt);min-height:76px}
+.samebtn>i{font-size:26px;color:var(--blue)}.samebtn b{display:block;font-size:19px}.samebtn small{color:var(--mut);font-size:14px}
+.tilesbox{margin-top:12px}.tilesbox input{min-height:52px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px}
+.tile{position:relative;text-align:left;min-height:84px;padding:12px 14px;border-radius:14px;border:1px solid var(--bd);background:var(--card2);color:var(--txt)}
+.tile b{display:block;font-size:15px;line-height:1.3}.tile small{color:var(--mut);font-size:12px}
+.tile.on{border:2px solid var(--ok);background:rgba(16,185,129,.1)}
+.tile .tq{position:absolute;top:-8px;right:-8px;background:var(--ok);color:#fff;font-weight:800;border-radius:999px;padding:3px 9px;font-size:14px}
+details.more{margin-top:18px;border:1px solid var(--bd);border-radius:16px;padding:12px 16px}
+details.more summary{font-weight:700;font-size:17px;cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px}
+details.more summary small{color:var(--mut);font-weight:500}
 /* PRINT */
 #printArea{display:none}
 @media print{
@@ -219,12 +237,11 @@ body.vk-open{padding-bottom:var(--vkh,320px)}
 
   <!-- НҮҮР -->
   <div id="vHome" class="wrap">
-    <div class="grid g2">
-      <button class="btn red" style="min-height:92px;font-size:22px" onclick="newDiag()"><i class="fa-solid fa-plus"></i> Шинэ үйлчлүүлэгч</button>
-      <div style="position:relative">
-        <input id="homeSearch" placeholder="🔍 Машины дугаар / утас / нэр" style="min-height:92px;font-size:20px" oninput="renderHome()">
-      </div>
+    <div class="homesearch">
+      <input id="homeSearch" placeholder="🔍 Машины дугаар эсвэл утас бичээд ажлаа эхлүүлнэ" autocomplete="off" style="min-height:92px;font-size:22px" oninput="renderHome()">
+      <button class="btn" style="min-height:92px" onclick="newDiag()"><i class="fa-solid fa-plus"></i> Шинэ машин</button>
     </div>
+    <div id="carResults"></div>
     <div class="grid g2" style="margin-top:16px">
       <div class="card"><h2><i class="fa-solid fa-wrench"></i> Хийгдэж буй ажил <small id="myCount"></small></h2><div id="myList"></div></div>
       <div class="card"><h2><i class="fa-solid fa-calendar-day" style="color:var(--blue)"></i> Өнөөдрийн цаг захиалга</h2><div id="bookList"></div></div>
@@ -472,11 +489,65 @@ function renderHome() {
       <div style="font-weight:800;font-size:20px;color:var(--blue)">${esc(b.time || '')}</div>
       <div class="main"><div style="font-weight:700">${esc(b.name || '')} · ${esc(b.car || '')}</div><div class="sub">${esc(b.service || '')}</div></div>
       <i class="fa-solid fa-stethoscope" style="color:var(--mut)"></i></div>`).join('') : '<div class="empty">Өнөөдөр захиалга алга</div>';
-  const q = normKey($('homeSearch').value);
+  const raw = $('homeSearch').value, q = normKey(raw);
+  renderCarResults(raw);
   let rec = diagList;
   if (q) rec = rec.filter(d => normKey(d.carNo).includes(q) || normKey(d.phone).includes(q) || normKey(d.customerName).includes(q));
-  $('recentTitle').textContent = q ? 'Хайлтын үр дүн' : 'Сүүлийн ажлууд';
+  $('recentTitle').textContent = q ? 'Энэ машины өмнөх ажлууд' : 'Сүүлийн ажлууд';
   $('recentList').innerHTML = rec.slice(0, 30).map(diagRow).join('') || '<div class="empty">Олдсонгүй</div>';
+}
+// ---- Машинаар хайгаад нэг товшилтоор ажил эхлүүлэх ----
+let homeCards = new Map();
+function jobSummary(d) {
+  if (!isV2(d)) return 'Иж бүрэн оношилгоо';
+  const ps = (d.extras || []).flatMap(x => x.products || []);
+  return svcs(d).map(k => SVC[k].name).join(' + ') + (ps.length ? ': ' + ps.slice(0, 4).map(p => p.name + ' ×' + p.qty + (p.unit === 'л' ? 'л' : '')).join(', ') : '');
+}
+function renderCarResults(raw) {
+  const q = normKey(raw), box = $('carResults');
+  homeCards = new Map();
+  if (q.length < 3) { box.innerHTML = ''; return; }
+  const hit = (car, ph, nm) => normKey(car).includes(q) || (q.length >= 4 && normKey(ph).includes(q)) || normKey(nm).includes(q);
+  const add = (carNo, o, job) => {
+    const k = normKey(cleanCarNo(carNo)); if (!k) return;
+    const x = homeCards.get(k) || { key: k, carNo: cleanCarNo(carNo), jobs: [] };
+    Object.keys(o).forEach(f => { if (o[f] && !x[f]) x[f] = o[f]; });
+    if (job) x.jobs.push(job);
+    homeCards.set(k, x);
+  };
+  diagList.forEach(d => { if (d.carNo && hit(d.carNo, d.phone, d.customerName)) add(d.carNo, { carModel: d.carModel, name: d.customerName, phone: d.phone, customerId: d.customerId, year: d.year, vin: d.vin }, d); });
+  customers.forEach(c => { if (c.carNo && hit(c.carNo, c.phone, c.name)) add(c.carNo, { carModel: c.carModel, name: c.name, phone: c.phone, customerId: c.id }); });
+  const cards = [...homeCards.values()].sort((a, b) => (b.key === q) - (a.key === q) || b.jobs.length - a.jobs.length).slice(0, 6);
+  const plate = cleanCarNo(raw), pk = normKey(plate);
+  let h = cards.map(carCard).join('');
+  if (/^\d{4} [А-ЯӨҮЁ]{2,3}$/.test(plate) && !homeCards.has(pk)) {
+    homeCards.set(pk, { key: pk, carNo: plate, jobs: [] });
+    h = carCard(homeCards.get(pk), true) + h;
+  }
+  box.innerHTML = h || `<div class="carcard"><div class="empty" style="padding:8px">Олдсонгүй. Дугаараа бүтэн бичвэл (жишээ: 1234 УБА) шинэ машинаар эхэлнэ.</div></div>`;
+}
+function carCard(x, isNew) {
+  const last = x.jobs.find(d => d.status !== 'draft'), draft = x.jobs.find(d => d.status === 'draft');
+  const btns = Object.entries(SVC).map(([k, v]) => `<button class="btn ${k === 'oil' ? 'red' : 'blue'} startbtn" onclick="startJob('${x.key}','${k}')"><i class="fa-solid ${v.icon}"></i> ${v.name}</button>`).join('');
+  return `<div class="carcard">
+    <div class="cc-top"><div><div class="plate" style="font-size:26px">${esc(x.carNo)} <small style="font-weight:600;color:var(--mut);font-size:16px">${esc(x.carModel || '')}</small></div>
+      <div class="sub">${isNew ? '<b style="color:var(--blue)">Шинэ машин</b>' : esc([x.name, x.phone].filter(Boolean).join(' · '))}</div>
+      ${last ? `<div class="sub" style="margin-top:4px">Сүүлд ${fmtTs(last.createdAt).split(' ')[0]}${last.km ? ' · ' + money(last.km) + ' км' : ''} — ${esc(jobSummary(last))}</div>` : ''}</div>
+      ${draft ? `<button class="btn" style="border-color:var(--warn)" onclick="openDiag('${draft.id}')"><i class="fa-solid fa-play"></i> Хийгдэж буй ажлыг үргэлжлүүлэх</button>` : ''}</div>
+    <div class="cc-btns">${btns}</div></div>`;
+}
+async function startJob(key, svc) {
+  const x = homeCards.get(key); if (!x) return;
+  if (x.jobs.some(d => d.status === 'draft') && !confirm(`${x.carNo} машинд дуусаагүй ажил байна.\nТүүнийг үргэлжлүүлэхгүйгээр ШИНЭ ажил эхлүүлэх үү?`)) return;
+  $('homeSearch').value = '';
+  newDiag({ svcGuess: [svc], carNo: x.carNo, carModel: x.carModel || '', year: x.year || '', vin: x.vin || '', customerName: x.name || '', phone: x.phone || '', customerId: x.customerId || null });
+  await jumpStart();
+}
+// Машин тодорхой, үйлчилгээ сонгогдсон бол «Машин» алхмыг алгасаж шууд ажил руу орно
+async function jumpStart() {
+  if (!D.carNo || !svcs().length) return;
+  try { await createDoc(); } catch (e) { return; }
+  goId(hasSvc('shock') ? 'diag' : 'work');
 }
 function fromBooking(id) {
   const b = bookings.find(x => x.id === id); if (!b) return;
@@ -485,6 +556,7 @@ function fromBooking(id) {
   if (/тос|масл|oil/i.test(sv)) guess.push('oil');
   if (/амортиз|явах|пүрш|shock/i.test(sv)) guess.push('shock');
   newDiag({ svcGuess: guess, carNo: /^\d{4} [А-ЯӨҮЁ]{2,3}$/.test(carNo) ? carNo : (c ? cleanCarNo(c.carNo) : ''), carModel: c && c.carModel ? c.carModel : (/^\d{4} /.test(carNo) ? '' : (b.car || '')), customerName: b.name || '', phone: b.phone || '', customerId: c ? c.id : null, complaint: b.service || '', bookingId: b.id });
+  jumpStart();
 }
 function goHome() {
   if (D && dirty) saveNow();
@@ -1007,15 +1079,22 @@ function addSvcBtns() {
   return miss.length ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">${miss.map(k => `<button class="btn" style="border-style:dashed" onclick="toggleSvc('${k}',1)"><i class="fa-solid fa-plus"></i> ${SVC[k].name} нэмэх</button>`).join('')}</div>` : '';
 }
 function renderWork() {
+  const kmIn = document.activeElement && document.activeElement.id === 'wKm';
   let h = addSvcBtns();
+  h += `<div class="card" style="padding:14px 20px"><div class="workhead">
+      <div><div class="plate" style="font-size:24px">${esc(D.carNo)}</div><div class="sub">${esc([D.carModel, D.customerName, D.phone].filter(Boolean).join(' · '))} <a style="color:var(--blue);cursor:pointer;margin-left:6px" onclick="go(0)">засах ›</a></div></div>
+      <div style="width:240px"><label>Одоогийн КМ</label><input id="wKm" data-vk="num" inputmode="none" value="${esc(D.km)}" placeholder="152000" oninput="D.km=this.value.replace(/\\D/g,'');touch()" ${readOnly ? 'disabled' : ''}></div></div></div>`;
   if (hasSvc('oil')) {
     const b = svcBlockRO('oil'), of = findings().filter(f => f.grp === 'oil');
     h += `<div class="card svccard"><h2><i class="fa-solid fa-oil-can"></i> Тос солих</h2>
-      <div class="sechead"><h3 style="margin:0">Сольсон тос, шүүр</h3>${readOnly ? '' : `<button class="btn blue" onclick="pickV2('oil')"><i class="fa-solid fa-plus"></i> Бараа нэмэх</button>`}</div>
+      ${sameAsBefore('oil')}
+      <h3 style="margin:4px 0 8px">Сольсон тос, шүүр</h3>
       ${prodLinesV2('oil')}
-      <h3 style="margin:22px 0 4px">Анхаарах зүйл байвал тэмдэглэнэ <small style="color:var(--mut);font-weight:500">(заавал биш)</small></h3>
-      ${renderChecks(SVC_SECS.oil, true).replace(/<div class="card">/g, '<div class="subcard">')}
-      ${of.length ? `<h3 style="margin:10px 0 6px">Илэрсэн зүйлийг сольсон уу?</h3>` + of.map(f => fixCard(f, 'Сольсон', 'Солиогүй')).join('') : ''}
+      ${tilesHtml('oil')}
+      <details class="more" ${of.length || moreOpen ? 'open' : ''} ontoggle="moreOpen=this.open"><summary>Анхаарах зүйл тэмдэглэх <small>(заавал биш)</small>${of.length ? ` · <b style="color:var(--warn)">${of.length} илэрсэн</b>` : ''}</summary>
+        ${renderChecks(SVC_SECS.oil, true).replace(/<div class="card">/g, '<div class="subcard">')}
+        ${of.length ? `<h3 style="margin:10px 0 6px">Илэрсэн зүйлийг сольсон уу?</h3>` + of.map(f => fixCard(f, 'Сольсон', 'Солиогүй')).join('') : ''}
+      </details>
       <label style="margin-top:14px">Тэмдэглэл</label><textarea placeholder="Нэмэлт анхаарах зүйл, дараагийн солих км…" oninput="svcBlock('oil').note=this.value;touch()" ${readOnly ? 'disabled' : ''}>${esc(b.note || '')}</textarea>
     </div>`;
   }
@@ -1024,13 +1103,66 @@ function renderWork() {
     h += `<div class="card svccard"><h2><i class="fa-solid fa-car-burst"></i> Амортизатор</h2>
       ${und.length ? `<div class="tip warn">⚠ ${und.length} зүйлд үйлчлүүлэгчийн зөвшөөрөл тэмдэглээгүй байна. <a onclick="goId('approve')">Зөвшөөрөл рүү буцах ›</a></div>` : ''}
       ${yes.length ? `<div class="hist" style="border-color:var(--ok);background:rgba(16,185,129,.08)"><b>Солиулахаар тохирсон:</b> ${yes.map(f => esc(recTitle(f))).join(' · ')}</div>` : ''}
-      <div class="sechead" style="margin-top:10px"><h3 style="margin:0">Сольсон сэлбэг</h3>${readOnly ? '' : `<button class="btn blue" onclick="pickV2('shock')"><i class="fa-solid fa-plus"></i> Бараа нэмэх</button>`}</div>
+      ${sameAsBefore('shock')}
+      <h3 style="margin:10px 0 8px">Сольсон сэлбэг</h3>
       ${prodLinesV2('shock')}
+      ${tilesHtml('shock')}
       <label style="margin-top:16px">Ажлын дараах нэмэлт оношилгоо, зөвлөгөө</label>
       <textarea style="min-height:100px" placeholder="Үйлчлүүлэгчид тайлбарлаж хэлсэн зүйл…" oninput="D.summary=this.value;touch()" ${readOnly ? 'disabled' : ''}>${esc(D.summary)}</textarea>
     </div>`;
   }
   $('stepBody').innerHTML = h;
+  if (kmIn && $('wKm')) $('wKm').focus();
+}
+// «Өмнөхтэй адил»: энэ машины өмнөх ажлын барааг нэг товшилтоор оруулна
+function prevProducts(k) {
+  const car = normKey(D.carNo); if (!car) return null;
+  const prev = diagList.find(d => d.carNo && normKey(d.carNo) === car && (!dRef || d.id !== dRef.id) && d.status !== 'draft' && isV2(d) && (d.extras || []).some(x => x.svc === k && (x.products || []).length));
+  if (!prev) return null;
+  return { d: prev, products: prev.extras.find(x => x.svc === k).products };
+}
+function sameAsBefore(k) {
+  if (readOnly) return '';
+  const pv = prevProducts(k); if (!pv) return '';
+  const cur = svcBlockRO(k).products, same = cur.length && JSON.stringify(cur.map(p => [p.id, p.qty])) === JSON.stringify(pv.products.map(p => [p.id, p.qty]));
+  if (same) return '';
+  return `<button class="samebtn" onclick="applySame('${k}')"><i class="fa-solid fa-rotate-right"></i><span><b>Өмнөхтэй адил</b><small>${fmtTs(pv.d.createdAt).split(' ')[0]}${pv.d.km ? ' · ' + money(pv.d.km) + ' км' : ''}: ${esc(pv.products.map(p => p.name + ' ×' + p.qty + (p.unit === 'л' ? 'л' : '')).join(', '))}</small></span></button>`;
+}
+function applySame(k) {
+  const pv = prevProducts(k); if (!pv) return;
+  const blk = svcBlock(k);
+  if (blk.products.length && !confirm('Одоо оруулсан барааг өмнөхөөр солих уу?')) return;
+  const miss = [];
+  blk.products = pv.products.map(p => { const inv = inventory.find(x => x.id === p.id); if (!inv) { miss.push(p.name); return null; } return { id: p.id, name: inv.name, price: Number(inv.price) || 0, qty: p.qty, unit: p.unit || '' }; }).filter(Boolean);
+  touch(); renderStep();
+  if (miss.length) alert('Дараах бараа одоо жагсаалтад алга тул нэмсэнгүй:\n' + miss.join('\n'));
+}
+// Түгээмэл бараа: сүүлийн ажлуудад хамгийн их сольсон нь эхэнд (автоматаар эрэмбэлнэ)
+const tileQ = {};
+let moreOpen = false;
+function tileList(k) {
+  const words = (tileQ[k] || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length) return inventory.filter(p => { const n = (p.name + ' ' + (p.category || '') + ' ' + (p.code || '')).toLowerCase(); return words.every(w => n.includes(w)); }).slice(0, 24);
+  const pop = popularIds(k).map(id => inventory.find(p => p.id === id)).filter(Boolean);
+  const fit = inventory.filter(p => (k === 'oil') === OIL_RX.test(p.name + ' ' + (p.category || '')) && !pop.includes(p) && (Number(p.stock) > 0 || p.looseOf));
+  if (k === 'shock' && D.carModel) { const m = D.carModel.split(/[\s(]/)[0].toLowerCase(); if (m) fit.sort((a, b) => b.name.toLowerCase().includes(m) - a.name.toLowerCase().includes(m)); }
+  return [...pop, ...fit].slice(0, 12);
+}
+function tilesInner(k) {
+  const cur = svcBlockRO(k).products;
+  return tileList(k).map(p => { const c = cur.find(x => x.id === p.id); return `<button class="tile ${c ? 'on' : ''}" onclick="addTile('${k}','${p.id}')"><b>${esc(p.name)}</b><small>${p.looseOf ? 'литрээр' : esc(p.category || '')}</small>${c ? `<span class="tq">${c.qty}${c.unit === 'л' ? 'л' : ''}</span>` : ''}</button>`; }).join('') || '<div class="empty" style="grid-column:1/-1">Олдсонгүй</div>';
+}
+function tilesHtml(k) {
+  if (readOnly) return '';
+  return `<div class="tilesbox"><input id="tq_${k}" value="${esc(tileQ[k] || '')}" placeholder="🔍 Өөр бараа хайх (${k === 'oil' ? '5W30, 90915…' : 'Harrier FRT, mount…'})" oninput="tileQ['${k}']=this.value;$('tiles_${k}').innerHTML=tilesInner('${k}')">
+    <div class="tiles" id="tiles_${k}">${tilesInner(k)}</div></div>`;
+}
+function addTile(k, id) {
+  const p = inventory.find(x => x.id === id); if (!p) return;
+  const l = svcBlock(k).products, ex = l.find(x => x.id === id), loose = !!p.looseOf;
+  if (ex) ex.qty = Math.round((ex.qty + (loose ? 0.5 : 1)) * 10) / 10;
+  else l.push({ id: p.id, name: p.name, price: Number(p.price) || 0, qty: loose ? 4 : 1, unit: loose ? 'л' : '' });
+  tileQ[k] = ''; touch(); renderStep();
 }
 // Бараа сонгох: инженерт үнэ харагдахгүй. Түгээмэл бараа эхэнд.
 let pickSvc = null;
