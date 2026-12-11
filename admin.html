@@ -1646,7 +1646,18 @@
                 <input type="checkbox" id="plHistorical" style="margin-top:3px;">
                 <span><b>Бараа аль хэдийн үлдэгдэлд орсон — зөвхөн өртөг бүртгэх</b><br><small style="color:var(--text-muted);">Үлдэгдэл өөрчлөгдөхгүй, кассчин тоолохгүй. Зөвхөн байгаа бараанд хэрэглэнэ.</small></span>
             </label>
-            <div class="rc-h3">Бараанууд</div>
+            <div class="rc-h3" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">Бараанууд
+                <span style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn-sm" style="background:#10b981; color:white;" onclick="document.getElementById('plImpFile').click()"><i class="fa-solid fa-file-excel"></i> Excel-ээс оруулах</button>
+                    <button type="button" class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="plTogglePaste()"><i class="fa-solid fa-paste"></i> Хүснэгт хуулж буулгах</button>
+                    <button type="button" class="btn-sm" style="background:none; color:var(--accent-blue);" onclick="plTemplate()">⬇ Загвар файл</button>
+                    <input type="file" id="plImpFile" accept=".xlsx,.xls,.csv" style="display:none;" onchange="plImportFile(this)">
+                </span></div>
+            <div id="plPasteBox" style="display:none; margin-bottom:8px;">
+                <textarea id="plPasteText" rows="5" placeholder="Excel-ээс гарчигтай нь хуулж энд буулгана (Ctrl+V). Багана: Бараа · Код · Тоо · Зарах үнэ · Өртөг · Ангилал" style="width:100%; font-family:monospace; font-size:0.8rem;"></textarea>
+                <button type="button" class="btn-sm btn-brand" onclick="plImportPaste()">Оруулах</button>
+            </div>
+            <div id="plImpInfo" style="display:none; font-size:0.82rem; padding:8px 10px; border-radius:8px; margin-bottom:8px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.4);"></div>
             <div class="scroll-box" style="max-height:40vh;">
                 <table>
                     <thead><tr><th>Бараа</th><th>Тоо (ш)</th><th>Нэгж өртөг (₮)</th><th>Дүн</th><th></th></tr></thead>
@@ -6530,6 +6541,7 @@
             document.getElementById('plHistorical').checked = false;
             document.getElementById('plDate').value = localISODate(new Date());
             document.getElementById('plErr').textContent = '';
+            document.getElementById('plImpInfo').style.display = 'none'; document.getElementById('plPasteBox').style.display = 'none';
             const sup = [...new Set(packingLists.map(p => p.supplier).filter(Boolean))];
             document.getElementById('plSupplierList').innerHTML = sup.map(x => `<option value="${esc(x)}">`).join('');
             renderPlLines();
@@ -6553,7 +6565,7 @@
                        <select id="plPack_${i}" title="Савлагаа (литр)" onchange="plSet(${i},'packingType',this.value)" style="flex:1; min-width:110px;">${PL_PACKS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
                        <input type="number" min="1" step="1" title="Хайрцаг дахь тоо" placeholder="Хайрцагт (ш)" value="${esc(l.boxSize ?? 1)}" oninput="plSet(${i},'boxSize',this.value)" style="width:110px;"></div>`
                     : `<div style="display:flex; gap:6px; flex-wrap:wrap;"><select title="Ангиллаар шүүх" onchange="plDraft[${i}].fcat=this.value; renderPlLines()" style="flex:1; min-width:120px;">${fcatOpts(l.fcat || '')}</select>
-                       <select id="plProd_${i}" onchange="plSet(${i},'productId',this.value)" style="flex:2; min-width:200px;"><option value="">-- Бараа сонгох --</option>${prodOptsFor(l.fcat || '', l.productId)}</select></div>`}</td>
+                       <select id="plProd_${i}" onchange="plSet(${i},'productId',this.value)" style="flex:2; min-width:200px; ${l.src && !l.productId ? 'border-color:var(--warning);' : ''}"><option value="">-- Бараа сонгох --</option>${prodOptsFor(l.fcat || '', l.productId)}</select></div>`}${l.src ? `<div style="font-size:0.72rem; color:${l.kind === 'new' ? 'var(--accent-blue)' : l.productId ? 'var(--success)' : 'var(--warning)'}; margin-top:3px;">${l.kind === 'new' ? '🆕 Шинэ бараа' : l.productId ? '✓ Таарсан' : '⚠ Олдсонгүй — сонгоно уу эсвэл шинэ бараа болгоно уу'} · файлаас: ${esc(l.src)}${l.kind === 'existing' ? ` <a style="cursor:pointer; color:var(--accent-blue);" onclick="plToNew(${i})">шинэ бараа болгох</a>` : ''}</div>` : ''}</td>
                 <td><input type="number" min="1" step="1" value="${esc(l.qty)}" oninput="plSet(${i},'qty',this.value)" style="width:80px;"></td>
                 <td><input type="number" min="0" value="${esc(l.cost)}" oninput="plSet(${i},'cost',this.value)" style="width:120px;"></td>
                 <td id="plSum_${i}" style="white-space:nowrap; text-align:right;"></td>
@@ -6599,8 +6611,10 @@
                     if (!(rcInt(l.boxSize) >= 1)) return err(row + 'хайрцаг дахь тоог (1-ээс их бүхэл тоо) оруулна уу.');
                 }
                 if (!(rcInt(l.qty) > 0)) return err(row + 'тоо ширхэг 1-ээс их бүхэл тоо байна.');
-                if (l.cost === '' || !(Number(l.cost) >= 0)) return err(row + 'нэгж өртгийг оруулна уу.');
+                if (l.cost !== '' && !(Number(l.cost) >= 0)) return err(row + 'нэгж өртөг буруу байна.');
             }
+            const noCost = plDraft.filter(l => l.cost === '' || !(Number(l.cost) > 0)).length;
+            if (noCost && !confirm(`${noCost} бараанд өртөг ороогүй (0₮ гэж бүртгэнэ).\nӨртөг ирэхээр «Бараа аль хэдийн үлдэгдэлд орсон — зөвхөн өртөг бүртгэх» packing list-ээр нөхнө.\n\nҮргэлжлүүлэх үү?`)) return;
             err('');
             const btn = document.getElementById('plSaveBtn'); btn.disabled = true; btn.textContent = 'Хадгалж байна...';
             const plRef = db.collection('packingLists').doc();
@@ -6632,6 +6646,102 @@
                 if (scanPath) storage.ref(scanPath).delete().catch(() => {});
                 err('Хадгалагдсангүй: ' + e.message);
             } finally { btn.disabled = false; btn.textContent = 'Packing list хадгалах'; }
+        }
+
+        // ---------- 1а. Packing list-ийг Excel / хуулсан хүснэгтээс оруулах ----------
+        // Багана (гарчгийн нэрээр таньна): Бараа · Код (OEM / Runs код, зайгаар хэд хэдийг) · Тоо · Зарах үнэ · Өртөг · Ангилал
+        // Барааг эхлээд кодоор, дараа нь нэрээр кассын бараатай тулгана. Таараагүйг менежер сонгоно эсвэл «шинэ бараа» болгоно.
+        const plNorm = v => String(v || '').toLowerCase().replace(/[^0-9a-zа-яёөү]/g, '');
+        const plNum = v => { const n = Number(String(v ?? '').replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; };
+        function plTogglePaste() { const b = document.getElementById('plPasteBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; }
+        function plTemplate() {
+            const ws = XLSX.utils.aoa_to_sheet([['Бараа', 'Код', 'Тоо', 'Зарах үнэ', 'Өртөг', 'Ангилал'], ['Prius ZVW30 урд зүүн амортизатор', 'ZVW30-MG-FL 48520-47181', 65, 200000, '', 'Амортизатор']]);
+            ws['!cols'] = [{ wch: 40 }, { wch: 28 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 16 }];
+            const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Packing list'); XLSX.writeFile(wb, 'packing_list_zagvar.xlsx');
+        }
+        function plImportFile(inp) {
+            const f = inp.files[0]; if (!f) return;
+            const rd = new FileReader();
+            rd.onload = e => {
+                try { const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' }); plImportRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' })); }
+                catch (err) { alert('Файлыг уншиж чадсангүй: ' + err.message); }
+                inp.value = '';
+            };
+            rd.readAsArrayBuffer(f);
+        }
+        function plImportPaste() {
+            const t = document.getElementById('plPasteText').value.trim(); if (!t) return;
+            plImportRows(t.split(/\r?\n/).map(l => l.split('\t')));
+            document.getElementById('plPasteText').value = ''; plTogglePaste();
+        }
+        // Тулгалт: 1) код (OEM / Runs) 2) нэр бүтэн 3) үгээр оноо (урд/хойд/зүүн/баруун = FRT/RR/LH/RH, FL/FR/R кодоос).
+        // Эргэлзээтэй бол автоматаар сонгохгүй (буруу бараанд үлдэгдэл орохоос сэргийлнэ). Ижил загвартай бараа байвал «шинэ» үүсгэхгүй — менежер сонгоно.
+        const PL_SYN = [[/\b(frt|front|fl|fr|ft)\b/, ' урд'], [/\b(rr|rear|re)\b/, ' хойд'], [/\b(lh|fl|rl)\b/, ' зүүн'], [/\b(rh|fr|rr2)\b/, ' баруун']];
+        function plTokens(t) {
+            let x = ' ' + String(t || '').toLowerCase().replace(/[-_\/(),.]/g, ' ') + ' ';
+            PL_SYN.forEach(([re, w]) => { if (re.test(x)) x += w; });
+            return [...new Set(x.split(/\s+/).map(plNorm).filter(w => w.length >= 2 && !['mg', 'mnt', 'амортизатор', 'амортизаторын', 'shock'].includes(w)))];
+        }
+        function plMatchProduct(name, codeStr) {
+            const live = inventory.filter(p => productStatus(p) !== 'archived' && !isLoose(p) && !isServiceProduct(p));
+            const raw = p => p.name + ' ' + (p.code || '') + ' ' + (p.oem || '') + ' ' + (p.barcode || '');
+            const codes = String(codeStr || '').split(/[\s,;]+/).map(plNorm).filter(c => c.length >= 6);
+            for (const c of codes) { const m = live.filter(p => plNorm(raw(p)).includes(c)); if (m.length === 1) return { p: m[0] }; }
+            const n = plNorm(name);
+            if (n) { const ex = live.filter(p => plNorm(p.name) === n); if (ex.length === 1) return { p: ex[0] }; }
+            // Оноонд: үсэгтэй үгс (тоон код, FL/RH зэрэг талын товчлолыг монгол үгээр нь тооцно)
+            const SIDE = ['fl', 'fr', 'rl', 'rr', 'lh', 'rh', 'frt', 'ft', 're', 'front', 'rear', 'mnt'];
+            const toks = plTokens(name + ' ' + codeStr).filter(t => /[a-zа-яёөү]/.test(t) && !SIDE.includes(t));
+            const models = toks.filter(t => /\d/.test(t) && /[a-zа-я]/.test(t) && t.length >= 3); // zvw30, nhw20, 60harrier
+            if (!toks.length) return { p: null, similar: false };
+            const scored = live.map(p => { const pt = new Set(plTokens(raw(p))); const ph = [...pt].join('|');
+                    const hit = toks.filter(t => pt.has(t) || ph.includes(t)).length; const mOk = !models.length || models.some(m => ph.includes(m));
+                    return { p, sc: mOk ? hit / toks.length : 0, mOk }; })
+                .filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc);
+            const similar = models.length ? live.some(p => models.some(m => plNorm(raw(p)).includes(m))) : false;
+            if (scored.length && scored[0].sc >= 0.6 && (!scored[1] || scored[1].sc < scored[0].sc)) return { p: scored[0].p, guess: true };
+            return { p: null, similar };
+        }
+        function plImportRows(rows) {
+            rows = rows.filter(r => r.some(c => String(c).trim() !== ''));
+            if (!rows.length) return alert('Хоосон байна.');
+            const hdr = rows[0].map(h => String(h).toLowerCase());
+            const col = (...keys) => hdr.findIndex(h => keys.some(k => h.includes(k)));
+            let ci = { name: col('бараа', 'нэр', 'name', 'item'), code: col('код', 'code', 'oem'), qty: col('тоо', 'qty', 'үлдэгдэл', 'ширхэг'), price: col('зарах', 'үнэ', 'price'), cost: col('өртөг', 'cost'), cat: col('ангилал', 'category') };
+            let body = rows.slice(1);
+            if (ci.name < 0 || ci.qty < 0) { ci = { name: 0, code: 1, qty: 2, price: 3, cost: 4, cat: 5 }; body = rows; } // гарчиггүй бол загварын дарааллаар
+            if (ci.cost === ci.price) ci.cost = -1;
+            const get = (r, k) => ci[k] >= 0 ? String(r[ci[k]] ?? '').trim() : '';
+            // Хоосон эхний мөрийг (Бараа гэсэн гарчигтай) өмнөх мөрүүдээс хасна
+            plDraft = plDraft.filter(l => l.kind === 'new' ? String(l.name).trim() : l.productId);
+            let nMatch = 0, nNew = 0, nMiss = 0, skipped = 0;
+            const catNames = categories.map(c => c.name);
+            body.forEach(r => {
+                const name = get(r, 'name'), code = get(r, 'code'), qty = Math.round(plNum(get(r, 'qty')));
+                if (!name && !code) return;
+                if (!(qty > 0)) { skipped++; return; }
+                const costRaw = get(r, 'cost'), cost = costRaw === '' ? '' : plNum(costRaw), price = plNum(get(r, 'price'));
+                const src = [name, code].filter(Boolean).join(' · ');
+                const mm = plMatchProduct(name, code), p = mm.p;
+                if (p) {
+                    const dup = plDraft.find(l => l.kind === 'existing' && l.productId === p.id);
+                    if (dup) { dup.qty = (Number(dup.qty) || 0) + qty; nMatch++; return; }
+                    plDraft.push({ kind: 'existing', productId: p.id, qty, cost, src, fcat: '' }); nMatch++;
+                } else if (price > 0 && !mm.similar) {
+                    const cat = get(r, 'cat'), catOk = catNames.find(c => plNorm(c) === plNorm(cat)) || catNames.find(c => /амортиз/i.test(c) && /амортиз|shock|mg-|frt|rr/i.test(name + ' ' + code)) || (categories[0] || {}).name || '';
+                    plDraft.push({ kind: 'new', name: name || code, category: catOk, price, packingType: 'Standard', boxSize: 1, qty, cost, src }); nNew++;
+                } else { const cat = catNames.find(c => plNorm(c) === plNorm(get(r, 'cat'))) || ''; plDraft.push({ kind: 'existing', productId: '', qty, cost, src, fcat: cat, newPrice: price, newCat: cat }); nMiss++; }
+            });
+            if (!plDraft.length) plDraft = [{ kind: 'existing', productId: '', qty: '', cost: '' }];
+            renderPlLines();
+            const info = document.getElementById('plImpInfo');
+            info.style.display = 'block';
+            info.innerHTML = `📥 Файлаас ${nMatch + nNew + nMiss} мөр орлоо: <b style="color:var(--success);">${nMatch} таарсан</b> · <b style="color:var(--accent-blue);">${nNew} шинэ бараа</b>${nMiss ? ` · <b style="color:var(--warning);">${nMiss} олдсонгүй — доор сонгоно уу</b>` : ''}${skipped ? ` · ${skipped} мөр тоогүй тул алгассан` : ''}. Хадгалахаас өмнө мөр бүрийг шалгана уу.`;
+        }
+        function plToNew(i) {
+            const l = plDraft[i]; const nm = String(l.src || '').split(' · ')[0];
+            plDraft[i] = { kind: 'new', name: nm, category: l.newCat || (categories.find(c => /амортиз/i.test(c.name)) || categories[0] || {}).name || '', price: l.newPrice || '', packingType: 'Standard', boxSize: 1, qty: l.qty, cost: l.cost, src: l.src };
+            renderPlLines();
         }
 
         // ---------- 1б. Менежер: бараа захиалах (нийлүүлэгч бүрээр) ----------
