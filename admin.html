@@ -860,12 +860,19 @@
                     </div>
                 </div>
                 <div id="bookingTodayInfo" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;"></div>
-                <div style="max-height: 220px; overflow-y: auto;">
-                    <table>
-                        <thead><tr><th>Огноо / Цаг</th><th>Үйлчлүүлэгч</th><th>Үйлчилгээ</th><th>Үйлдэл</th></tr></thead>
+                <div style="max-height: 640px; overflow-y: auto;">
+                    <table class="bk-table">
+                        <thead><tr><th style="width:90px;">Цаг</th><th>Үйлчлүүлэгч</th><th>Үйлчилгээ</th><th style="width:110px;">Үйлдэл</th></tr></thead>
                         <tbody id="bookingsList"></tbody>
                     </table>
                 </div>
+                <style>
+                    .bk-table tr.bk-day td{background:var(--input-bg);font-weight:800;font-size:0.95rem;padding:10px 12px;border-top:2px solid var(--border);position:sticky;top:0;z-index:1;}
+                    .bk-table tr.bk-day.today td{background:rgba(230,25,36,0.1);color:#e61924;}
+                    .bk-table tr.bk-day.late td{background:rgba(245,158,11,0.12);color:var(--warning);}
+                    .bk-table tr.bk-day small{font-weight:600;color:var(--text-muted);margin-left:8px;}
+                    .bk-table td.bk-time{font-size:1.15rem;font-weight:800;}
+                </style>
             </div>
 
             <!-- ОНОШИЛГОО (инженерүүд iPad дээр diag.html-ээр хийнэ) -->
@@ -2942,17 +2949,33 @@
                 list.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">Захиалга алга.</td></tr>';
                 return;
             }
-            list.innerHTML = bookingsList.slice(0, 100).map(b => `
-                <tr class="${b.status === 'new' ? 'booking-new' : ''}" style="${b.status === 'done' ? 'opacity:0.45;' : ''}">
-                    <td>${esc(b.date)}<br><small style="color:var(--text-muted);">${esc(b.time || '')}</small></td>
-                    <td><strong>${esc(b.name)}</strong><br><small>${esc(b.phone)}</small><br><small style="color:var(--text-muted);">${esc(b.car)}</small></td>
-                    <td style="font-size:0.8rem;">${esc(b.service)}</td>
+            // Өдөр өдрөөр бүлэглэнэ: хоцорсон (өнгөрсөн өдөр, үйлчлээгүй) → өнөөдөр → ирэх өдрүүд → үйлчилсэн/өнгөрсөн (нуусан)
+            const WD = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба'];
+            const tmr = localISODate(new Date(Date.now() + 864e5));
+            const dayLabel = d => { const dt = new Date(d + 'T00:00:00'); const md = `${dt.getMonth() + 1}/${dt.getDate()} ${WD[dt.getDay()]}`; return d === today ? 'Өнөөдөр · ' + md : d === tmr ? 'Маргааш · ' + md : md + (d.slice(0, 4) !== today.slice(0, 4) ? ' · ' + d.slice(0, 4) : ''); };
+            const byTime = (a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.time || '').localeCompare(String(b.time || ''));
+            const late = bookingsList.filter(b => b.status !== 'done' && b.date && b.date < today).sort(byTime);
+            const upcoming = bookingsList.filter(b => b.status !== 'done' && (!b.date || b.date >= today)).sort(byTime);
+            const doneOld = bookingsList.filter(b => b.status === 'done' || false).sort((a, b) => byTime(b, a)).slice(0, 40);
+            document.getElementById('bookingCountBadge').innerText = (upcoming.length ? upcoming.length + ' хүлээгдэж буй' : '') + (late.length ? ' · ' + late.length + ' хоцорсон' : '');
+            const row = b => `
+                <tr class="${b.status === 'new' ? 'booking-new' : ''}" style="${b.status === 'done' ? 'opacity:0.5;' : ''}">
+                    <td class="bk-time">${esc(b.time || '—')}</td>
+                    <td><strong>${esc(b.name)}</strong> <small>${esc(b.phone)}</small><br><small style="color:var(--text-muted);">${esc(b.car)}</small></td>
+                    <td style="font-size:0.85rem;">${esc(b.service)}</td>
                     <td>
-                        ${b.status !== 'done' ? `<button class="btn-sm btn-excel" onclick="markBookingDone('${b.id}')" title="Үйлчилсэн"><i class="fa-solid fa-check"></i></button>` : ''}
+                        ${b.status !== 'done' ? `<button class="btn-sm btn-excel" onclick="markBookingDone('${b.id}')" title="Үйлчилсэн"><i class="fa-solid fa-check"></i></button>` : '<small style="color:var(--text-muted);">✓ Үйлчилсэн</small>'}
                         ${currentUserRole === 'admin' ? `<button class="btn-sm btn-danger" onclick="deleteBooking('${b.id}')"><i class="fa-solid fa-trash"></i></button>` : ''}
                     </td>
-                </tr>`).join('');
+                </tr>`;
+            const groups = (arr, cls) => { let h = '', cur = null; arr.forEach(b => { if (b.date !== cur) { cur = b.date; const n = arr.filter(x => x.date === cur).length; h += `<tr class="bk-day ${cur === today ? 'today' : ''} ${cls || ''}"><td colspan="4">${cur ? dayLabel(cur) : 'Огноогүй'}<small>${n} машин</small></td></tr>`; } h += row(b); }); return h; };
+            let html = '';
+            if (late.length) html += `<tr class="bk-day late"><td colspan="4">⚠ Өнгөрсөн өдрүүдэд үйлчилсэн эсэхийг тэмдэглээгүй<small>${late.length} — ✓ дарж хаана уу</small></td></tr>` + groups(late, 'late');
+            html += upcoming.length ? groups(upcoming) : '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:16px;">Ирэх захиалга алга.</td></tr>';
+            if (doneOld.length) html += `<tr><td colspan="4" style="text-align:center;padding:10px;"><button class="btn-sm" style="background:var(--input-bg);color:var(--text-main);border:1px solid var(--border);" onclick="bkShowDone=!bkShowDone;renderBookingsList()">${bkShowDone ? 'Үйлчилсэн захиалгыг нуух' : 'Үйлчилсэн захиалгыг харах (' + doneOld.length + ')'}</button></td></tr>` + (bkShowDone ? groups(doneOld) : '');
+            list.innerHTML = html;
         }
+        let bkShowDone = false;
         async function markBookingDone(id) { await db.collection("bookings").doc(id).update({ status: 'done', handledBy: currentUserEmail }); }
         async function deleteBooking(id) {
             if (!confirm('Захиалгыг устгах уу? (Тухайн цаг дахин чөлөөлөгдөнө)')) return;
