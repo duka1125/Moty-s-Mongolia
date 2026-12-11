@@ -489,7 +489,7 @@ function renderHome() {
   const mine = diagList.filter(d => d.status === 'draft' && (d.engineer === me.email || me.role !== 'engineer'));
   $('myCount').textContent = mine.length ? '(' + mine.length + ')' : '';
   $('myList').innerHTML = mine.length ? mine.map(diagRow).join('') : '<div class="empty">Хийгдэж буй ажил алга</div>';
-  const bk = bookings.filter(b => b.status !== 'cancelled').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const bk = bookings.filter(b => !['cancelled', 'noshow', 'done'].includes(b.status)).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   $('bookList').innerHTML = bk.length ? bk.map(b => `<div class="list-item" onclick="fromBooking('${b.id}')">
       <div style="font-weight:800;font-size:20px;color:var(--blue)">${esc(b.time || '')}</div>
       <div class="main"><div style="font-weight:700">${esc(b.name || '')} · ${esc(b.car || '')}</div><div class="sub">${esc(b.service || '')}</div></div>

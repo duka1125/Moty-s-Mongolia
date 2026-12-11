@@ -862,7 +862,7 @@
                 <div id="bookingTodayInfo" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;"></div>
                 <div style="max-height: 640px; overflow-y: auto;">
                     <table class="bk-table">
-                        <thead><tr><th style="width:90px;">Цаг</th><th>Үйлчлүүлэгч</th><th>Үйлчилгээ</th><th style="width:110px;">Үйлдэл</th></tr></thead>
+                        <thead><tr><th style="width:90px;">Цаг</th><th>Үйлчлүүлэгч</th><th>Үйлчилгээ</th><th style="width:190px;">Үр дүн</th></tr></thead>
                         <tbody id="bookingsList"></tbody>
                     </table>
                 </div>
@@ -2938,13 +2938,16 @@
         function renderBookingsList() {
             const list = document.getElementById('bookingsList');
             if (!list) return;
-            const pending = bookingsList.filter(b => b.status !== 'done');
+            const pending = bookingsList.filter(b => !bkClosed(b));
             document.getElementById('bookingCountBadge').innerText = pending.length ? pending.length + ' шинэ' : '';
             const today = localISODate(new Date());
-            const todayList = bookingsList.filter(b => b.date === today && b.status !== 'done').sort((a, b) => String(a.time).localeCompare(String(b.time)));
+            const todayList = bookingsList.filter(b => b.date === today && !bkClosed(b)).sort((a, b) => String(a.time).localeCompare(String(b.time)));
             const closedToday = closedDayInfo(today);
+            const mStart = today.slice(0, 8) + '01', mList = bookingsList.filter(b => b.date >= mStart && b.date <= today);
+            const mDone = mList.filter(b => b.status === 'done').length, mNo = mList.filter(b => b.status === 'noshow').length;
+            const statLine = mList.length ? `<div style="margin-top:4px;">📊 Энэ сар: <b>${mList.length}</b> захиалга · <b style="color:var(--success);">${mDone} ирсэн</b> · <b style="color:#ef4444;">${mNo} ирээгүй</b>${mDone + mNo ? ` (${Math.round(mNo * 100 / (mDone + mNo))}%)` : ''} · ${mList.length - mDone - mNo} тэмдэглээгүй</div>` : '';
             document.getElementById('bookingTodayInfo').innerHTML = (closedToday ? `🔒 Өнөөдөр захиалга хаалттай: ${esc(closedToday.reason || '')} · ` : '')
-                + (todayList.length ? `📅 Өнөөдөр ${todayList.length} машин: ` + todayList.map(b => `${esc(b.time)} ${esc(b.car)}`).join(', ') : '📅 Өнөөдөр хүлээгдэж буй захиалга алга.');
+                + (todayList.length ? `📅 Өнөөдөр ${todayList.length} машин: ` + todayList.map(b => `${esc(b.time)} ${esc(b.car)}`).join(', ') : '📅 Өнөөдөр хүлээгдэж буй захиалга алга.') + statLine;
             if (bookingsList.length === 0) {
                 list.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">Захиалга алга.</td></tr>';
                 return;
@@ -2954,29 +2957,48 @@
             const tmr = localISODate(new Date(Date.now() + 864e5));
             const dayLabel = d => { const dt = new Date(d + 'T00:00:00'); const md = `${dt.getMonth() + 1}/${dt.getDate()} ${WD[dt.getDay()]}`; return d === today ? 'Өнөөдөр · ' + md : d === tmr ? 'Маргааш · ' + md : md + (d.slice(0, 4) !== today.slice(0, 4) ? ' · ' + d.slice(0, 4) : ''); };
             const byTime = (a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.time || '').localeCompare(String(b.time || ''));
-            const late = bookingsList.filter(b => b.status !== 'done' && b.date && b.date < today).sort(byTime);
-            const upcoming = bookingsList.filter(b => b.status !== 'done' && (!b.date || b.date >= today)).sort(byTime);
-            const doneOld = bookingsList.filter(b => b.status === 'done' || false).sort((a, b) => byTime(b, a)).slice(0, 40);
+            const late = bookingsList.filter(b => !bkClosed(b) && b.date && b.date < today).sort(byTime);
+            const upcoming = bookingsList.filter(b => !bkClosed(b) && (!b.date || b.date >= today)).sort(byTime);
+            const doneOld = bookingsList.filter(bkClosed).sort((a, b) => byTime(b, a)).slice(0, 60);
             document.getElementById('bookingCountBadge').innerText = (upcoming.length ? upcoming.length + ' хүлээгдэж буй' : '') + (late.length ? ' · ' + late.length + ' хоцорсон' : '');
             const row = b => `
-                <tr class="${b.status === 'new' ? 'booking-new' : ''}" style="${b.status === 'done' ? 'opacity:0.5;' : ''}">
+                <tr class="${b.status === 'new' ? 'booking-new' : ''}" style="${bkClosed(b) ? 'opacity:0.6;' : ''}">
                     <td class="bk-time">${esc(b.time || '—')}</td>
                     <td><strong>${esc(b.name)}</strong> <small>${esc(b.phone)}</small><br><small style="color:var(--text-muted);">${esc(b.car)}</small></td>
                     <td style="font-size:0.85rem;">${esc(b.service)}</td>
                     <td>
-                        ${b.status !== 'done' ? `<button class="btn-sm btn-excel" onclick="markBookingDone('${b.id}')" title="Үйлчилсэн"><i class="fa-solid fa-check"></i></button>` : '<small style="color:var(--text-muted);">✓ Үйлчилсэн</small>'}
+                        ${!bkClosed(b) ? `<button class="btn-sm btn-excel" onclick="markBookingDone('${b.id}')" title="Ирж үйлчлүүлсэн"><i class="fa-solid fa-check"></i> Ирсэн</button> <button class="btn-sm" style="background:var(--input-bg); color:#ef4444; border:1px solid var(--border);" onclick="markBookingNoShow('${b.id}')" title="Ирээгүй"><i class="fa-solid fa-xmark"></i> Ирээгүй</button>`
+                            : b.status === 'noshow' ? `<small style="color:#ef4444; font-weight:700;">✕ Ирээгүй</small> <button class="btn-sm" style="background:none; color:var(--text-muted);" onclick="reopenBooking('${b.id}')" title="Буцаах">↺</button>`
+                            : `<small style="color:var(--success); font-weight:700;">✓ Үйлчилсэн</small>${b.invoiceNum ? `<br><small style="color:var(--text-muted);">${esc(b.invoiceNum)}</small>` : ''} <button class="btn-sm" style="background:none; color:var(--text-muted);" onclick="reopenBooking('${b.id}')" title="Буцаах">↺</button>`}
                         ${currentUserRole === 'admin' ? `<button class="btn-sm btn-danger" onclick="deleteBooking('${b.id}')"><i class="fa-solid fa-trash"></i></button>` : ''}
                     </td>
                 </tr>`;
             const groups = (arr, cls) => { let h = '', cur = null; arr.forEach(b => { if (b.date !== cur) { cur = b.date; const n = arr.filter(x => x.date === cur).length; h += `<tr class="bk-day ${cur === today ? 'today' : ''} ${cls || ''}"><td colspan="4">${cur ? dayLabel(cur) : 'Огноогүй'}<small>${n} машин</small></td></tr>`; } h += row(b); }); return h; };
             let html = '';
-            if (late.length) html += `<tr class="bk-day late"><td colspan="4">⚠ Өнгөрсөн өдрүүдэд үйлчилсэн эсэхийг тэмдэглээгүй<small>${late.length} — ✓ дарж хаана уу</small></td></tr>` + groups(late, 'late');
+            if (late.length) html += `<tr class="bk-day late"><td colspan="4">⚠ Өнгөрсөн өдрүүдэд үйлчилсэн эсэхийг тэмдэглээгүй<small>${late.length} — «Ирсэн» эсвэл «Ирээгүй» дарж хаана уу</small></td></tr>` + groups(late, 'late');
             html += upcoming.length ? groups(upcoming) : '<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:16px;">Ирэх захиалга алга.</td></tr>';
-            if (doneOld.length) html += `<tr><td colspan="4" style="text-align:center;padding:10px;"><button class="btn-sm" style="background:var(--input-bg);color:var(--text-main);border:1px solid var(--border);" onclick="bkShowDone=!bkShowDone;renderBookingsList()">${bkShowDone ? 'Үйлчилсэн захиалгыг нуух' : 'Үйлчилсэн захиалгыг харах (' + doneOld.length + ')'}</button></td></tr>` + (bkShowDone ? groups(doneOld) : '');
+            if (doneOld.length) html += `<tr><td colspan="4" style="text-align:center;padding:10px;"><button class="btn-sm" style="background:var(--input-bg);color:var(--text-main);border:1px solid var(--border);" onclick="bkShowDone=!bkShowDone;renderBookingsList()">${bkShowDone ? 'Түүхийг нуух' : 'Түүх: үйлчилсэн / ирээгүй (' + doneOld.length + ')'}</button></td></tr>` + (bkShowDone ? groups(doneOld) : '');
             list.innerHTML = html;
         }
         let bkShowDone = false;
-        async function markBookingDone(id) { await db.collection("bookings").doc(id).update({ status: 'done', handledBy: currentUserEmail }); }
+        // Захиалгын үр дүн: done = ирж үйлчлүүлсэн, noshow = ирээгүй. Мэдээлэл устахгүй — харилцагчийн түүхэнд хуримтлагдана.
+        const bkClosed = b => b.status === 'done' || b.status === 'noshow';
+        async function markBookingDone(id) { await db.collection("bookings").doc(id).update({ status: 'done', handledBy: currentUserEmail, closedAt: firebase.firestore.FieldValue.serverTimestamp() }); }
+        async function markBookingNoShow(id) { await db.collection("bookings").doc(id).update({ status: 'noshow', handledBy: currentUserEmail, closedAt: firebase.firestore.FieldValue.serverTimestamp() }); }
+        async function reopenBooking(id) { if (!confirm('Энэ захиалгын үр дүнг буцааж «хүлээгдэж буй» болгох уу?')) return; await db.collection("bookings").doc(id).update({ status: 'seen', handledBy: currentUserEmail }); }
+        // Үйлчлүүлэгчийн цаг захиалгууд (утас эсвэл машины дугаараар)
+        function bookingsFor(c) {
+            const p = normKey(c.phone), car = normKey(c.carNo);
+            return bookingsList.filter(b => (p && p.length >= 6 && normKey(b.phone) === p) || (car && car.length >= 5 && normKey(b.car).includes(car)))
+                .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.time || '').localeCompare(String(a.time || '')));
+        }
+        // Борлуулалт хийгдэхэд тухайн үйлчлүүлэгчийн өнөөдөр болон өмнөх 3 хоногийн хаагдаагүй захиалгыг «Ирсэн»-ээр автоматаар хаана
+        function matchOpenBookings(phone, carNo, bookingId) {
+            const today = localISODate(new Date()), from = localISODate(new Date(Date.now() - 3 * 864e5));
+            const p = normKey(phone), car = normKey(carNo);
+            return bookingsList.filter(b => !bkClosed(b) && (b.id === bookingId || (b.date >= from && b.date <= today
+                && ((p && p.length >= 6 && normKey(b.phone) === p) || (car && car.length >= 5 && normKey(b.car).includes(car))))));
+        }
         async function deleteBooking(id) {
             if (!confirm('Захиалгыг устгах уу? (Тухайн цаг дахин чөлөөлөгдөнө)')) return;
             const b = bookingsList.find(x => x.id === id);
@@ -3841,7 +3863,14 @@
             const lastKm = (st.list.find(s => s.km && s.km !== 'Бичигдээгүй') || {}).km;
             document.getElementById('cpStats').innerHTML = tile('Ирсэн удаа', st.count) + tile('Нийт худалдан авалт', fmtMoney(st.total), 'var(--success)')
                 + tile('Сүүлд ирсэн', esc(String(st.last || '—').split(' ')[0])) + tile('Сүүлийн КМ', esc(lastKm || '—'))
-                + (st.debt ? tile('Төлөгдөөгүй зээл', fmtMoney(st.debt), 'var(--warning)') : '');
+                + (st.debt ? tile('Төлөгдөөгүй зээл', fmtMoney(st.debt), 'var(--warning)') : '')
+                + (() => {
+                    const bl = bookingsFor(c); if (!bl.length) return '';
+                    const nd = bl.filter(b => b.status === 'done').length, nn = bl.filter(b => b.status === 'noshow').length;
+                    return tile('Цаг захиалга', `${bl.length} <small style="font-size:0.75rem; font-weight:600;"><span style="color:var(--success);">${nd} ирсэн</span>${nn ? ` · <span style="color:#ef4444;">${nn} ирээгүй</span>` : ''}</small>`)
+                        + `<div style="grid-column:1/-1; font-size:0.8rem; background:var(--input-bg); border:1px solid var(--border); border-radius:10px; padding:8px 10px;"><b>📅 Цаг захиалгын түүх</b>`
+                        + bl.slice(0, 10).map(b => `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-top:1px solid var(--border);"><span>${esc(b.date || '')} ${esc(b.time || '')} · ${esc(b.service || '')}</span><b style="white-space:nowrap; color:${b.status === 'done' ? 'var(--success)' : b.status === 'noshow' ? '#ef4444' : 'var(--text-muted)'};">${b.status === 'done' ? '✓ Ирсэн' + (b.invoiceNum ? ' · ' + esc(b.invoiceNum) : '') : b.status === 'noshow' ? '✕ Ирээгүй' : 'Хүлээгдэж буй'}</b></div>`).join('') + `</div>`;
+                })();
             document.getElementById('cpHistory').innerHTML = st.list.length ? st.list.map(sl => `
                 <tr>
                     <td><small>${esc(sl.date || '')}</small><br><small style="color:var(--text-muted);">${esc(sl.invoiceNum || '')}</small></td>
@@ -4524,6 +4553,9 @@
                 ...(sendEmail ? { email: emailTo } : {})
             };
             batch.set(saleRef, saleData);
+            const bkLinkedDiag = pendingDiag ? diagnosticsList.find(d => d.id === pendingDiag.id) : null;
+            const bkMatched = matchOpenBookings(phone, carNo === 'Бүртгэлгүй' ? '' : carNo, bkLinkedDiag && bkLinkedDiag.bookingId);
+            bkMatched.forEach(b => batch.update(db.collection('bookings').doc(b.id), { status: 'done', saleId: saleRef.id, invoiceNum: invNum, handledBy: currentUserEmail, closedAt: firebase.firestore.FieldValue.serverTimestamp(), autoClosed: true }));
             const diagLinked = pendingDiag && diagnosticsList.some(d => d.id === pendingDiag.id && d.status !== 'sold') ? pendingDiag : null;
             if (diagLinked) batch.update(db.collection('diagnostics').doc(diagLinked.id), { status: 'sold', saleId: saleRef.id, invoiceNum: invNum, soldAt: firebase.firestore.FieldValue.serverTimestamp(), soldBy: currentUserEmail });
 
@@ -7873,7 +7905,7 @@
             const credits = salesData.filter(sl => sl.isCredit && sl.status === 'credit_unpaid');
             const creditSum = credits.reduce((a, sl) => a + (Number(sl.creditRemaining) || 0), 0);
             const todayISO = localISODate(now);
-            const todayBookings = bookingsList.filter(b => b.date === todayISO && b.status !== 'done').sort((a, b) => String(a.time).localeCompare(String(b.time)));
+            const todayBookings = bookingsList.filter(b => b.date === todayISO && !bkClosed(b)).sort((a, b) => String(a.time).localeCompare(String(b.time)));
             const lowStock = inventory.filter(i => productStatus(i) === 'active' && !isServiceProduct(i) && (Number(i.stock) || 0) <= minStockOf(i)).sort((a, b) => (a.stock || 0) - (b.stock || 0));
             const vatMonth = mList.filter(sl => sl.vat);
             const kpi = (icon, label, value, sub, page, hero) => `<div class="kpi ${hero ? 'hero' : ''}" onclick="showPage('${page}')"><div class="kpi-label"><i class="fa-solid ${icon}"></i>${label}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div></div>`;
