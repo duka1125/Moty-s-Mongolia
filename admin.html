@@ -935,6 +935,21 @@
                 </div>
             </div>
 
+            <!-- 5в. ГЭРЭЭ ЦУЦАЛСАН ГАЗРУУД -->
+            <div class="card" data-page="credit">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-file-circle-xmark" style="color:var(--moty-red);"></i> Гэрээ цуцалсан газрууд</h2>
+                </div>
+                <div id="cancelSummary" style="font-weight:700; margin-bottom:6px;"></div>
+                <div class="credit-wrap rep-table-wrap" style="min-height:0;">
+                    <table>
+                        <thead><tr><th>Харилцагч</th><th>Цуцалсан</th><th class="num">Үлдэгдэл өр</th><th>Сүүлийн төлөлт</th><th>Үйлдэл</th></tr></thead>
+                        <tbody id="cancelList"></tbody>
+                    </table>
+                </div>
+                <small style="color:var(--text-muted);">Харилцагчийн карт → «Гэрээ» талбарт «Гэрээ цуцалсан» гэж тэмдэглэсэн газрууд энд гарна.</small>
+            </div>
+
             <!-- 6. БОРЛУУЛАЛТЫН ТАЙЛАН -->
             <div class="card" data-page="reports">
                 <div class="card-header">
@@ -1408,12 +1423,17 @@
                 <div class="form-group"><label>Машины №</label><input type="text" id="cpCarNo"></div>
             </div>
             <div class="form-group"><label>Тэмдэглэл</label><input type="text" id="cpNote" maxlength="200" placeholder="Жишээ: 5W30 тос хэрэглэдэг"></div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Гэрээ (бараа гэрээгээр авдаг)</label><select id="cpContract" onchange="document.getElementById('cpContractDateBox').style.display = this.value === 'cancelled' ? 'block' : 'none'"><option value="">Гэрээгүй</option><option value="active">✅ Гэрээтэй — идэвхтэй</option><option value="cancelled">⛔ Гэрээ цуцалсан</option></select></div>
+                <div class="form-group" id="cpContractDateBox" style="display:none;"><label>Цуцалсан огноо</label><input type="date" id="cpContractDate"></div>
+            </div>
             <div class="form-group"><label>И-мэйл <small style="text-transform:none; color:var(--text-muted);">(байгууллага бол нягтлангийн)</small></label><input type="email" id="cpEmail" maxlength="120" placeholder="name@example.com" autocomplete="off"></div>
             <label style="display:block; font-size:0.85rem; margin:-4px 0 4px; cursor:pointer; text-transform:none;"><input type="checkbox" id="cpEmailOk" style="width:auto; margin-right:6px;">📧 Баримт, баталгааны хуудсыг и-мэйлээр авахыг зөвшөөрсөн</label>
             <small id="cpEmailConsentInfo" style="display:block; color:var(--text-muted); margin-bottom:10px;"></small>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
                 <button class="btn-sm btn-primary" id="cpSaveBtn" onclick="saveCustomerProfile()"><i class="fa-solid fa-floppy-disk"></i> Хадгалах</button>
                 <button class="btn-sm" id="cpAttachBtn" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="profileCandidate && profileCandidate.registered ? openAttachModal('customer', profileCandidate.id, profileCandidate.name) : alert('Эхлээд харилцагчаар бүртгэнэ үү.')">📎 Гэрээ / баримт</button>
+                <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);" onclick="profileCandidate && openCustomerLedger(profileCandidate.id)">📄 Тооцооны хуудас</button>
                 <button class="btn-sm admin-only" id="cpOpeningBtn" style="display:none; background:var(--input-bg); color:var(--warning); border:1px solid var(--warning);" onclick="addOpeningReceivable()">＋ Эхний авлага</button>
                 <button class="btn-sm btn-danger admin-only" id="cpDeleteBtn" style="display:none;" onclick="deleteCustomerProfile()"><i class="fa-solid fa-trash"></i> Устгах</button>
             </div>
@@ -1803,14 +1823,47 @@
         </div>
     </div>
 
-    <div class="modal-overlay" id="returnModal">
-        <div class="modal">
+    <!-- ХАРИЛЦАГЧИЙН ТООЦООНЫ ХУУДАС (акт тулгалт) -->
+    <div class="modal-overlay" id="ledgerModal" style="z-index:2200;">
+        <div class="modal" style="max-width:980px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-file-invoice-dollar" style="color:var(--warning);"></i> Тооцооны хуудас — <span id="ldTitle"></span></h2>
+                <button onclick="document.getElementById('ledgerModal').style.display='none'" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                <label style="cursor:pointer; text-transform:none; margin:0;"><input type="checkbox" id="ldCash" onchange="renderLedger()" style="width:auto; margin-right:6px;">Бэлнээр төлсөн худалдан авалтыг харуулах</label>
+                <span style="flex:1;"></span>
+                <button class="btn-sm btn-primary" onclick="printLedger()"><i class="fa-solid fa-print"></i> Хэвлэх</button>
+            </div>
+            <div id="ldStats" class="rep-stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-bottom:10px;"></div>
+            <div class="scroll-box" style="max-height:55vh;">
+                <table>
+                    <thead><tr><th>Огноо</th><th>Баримт</th><th>Гүйлгээ</th><th class="num">Авсан (+)</th><th class="num">Төлсөн / Буцаасан (−)</th><th class="num">Үлдэгдэл</th></tr></thead>
+                    <tbody id="ldRows"></tbody>
+                </table>
+            </div>
+            <small id="ldWarn" style="display:block; color:var(--danger); margin-top:6px;"></small>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="returnModal" style="z-index:2300;">
+        <div class="modal" style="max-width:760px;">
             <div class="modal-header">
                 <h2><i class="fa-solid fa-rotate-left"></i> Буцаалт</h2>
                 <button onclick="closeReturnModal()" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
             </div>
             <input type="hidden" id="returnSaleId">
-            <div class="form-group"><label>Шалтгаан:</label><textarea id="returnReasonInput" rows="3" required></textarea></div>
+            <div id="retHead" style="font-size:0.85rem; background:var(--input-bg); padding:10px; border-radius:8px; margin-bottom:10px;"></div>
+            <div id="retOpeningAdd" style="display:none; gap:6px; flex-wrap:wrap; align-items:end; margin-bottom:8px;">
+                <div class="form-group" style="flex:3; min-width:200px; margin:0;"><label>Буцааж авсан бараа</label><input type="text" id="retAddName" list="retProdList" placeholder="Барааны нэрээр хайх"><datalist id="retProdList"></datalist></div>
+                <button type="button" class="btn-sm btn-primary" onclick="retAddLine()">＋ Нэмэх</button>
+            </div>
+            <div class="scroll-box" style="max-height:40vh; margin-bottom:8px;">
+                <table><thead id="retThead"></thead><tbody id="retItems"></tbody></table>
+            </div>
+            <div id="retSummary" style="font-size:0.9rem; margin-bottom:10px;"></div>
+            <div class="form-group"><label>Шалтгаан:</label><textarea id="returnReasonInput" rows="2" required placeholder="Жишээ: Гэрээ цуцалж үлдсэн барааг буцаасан"></textarea></div>
+            <small id="retErr" style="color:var(--danger); display:block; margin-bottom:6px;"></small>
             <button class="btn-danger" style="width:100%; padding:12px; margin-top:6px;" onclick="processReturnSaleConfirm()">Буцаах</button>
         </div>
     </div>
@@ -2908,6 +2961,7 @@
                 snapshot.forEach(doc => customers.push({ id: doc.id, ...doc.data() }));
                 renderCustomersModal();
                 const cb = document.getElementById('custCountBadge'); if (cb) cb.textContent = customers.length;
+                renderCreditSalesList();
                 if (document.getElementById('customerListModal').style.display === 'flex') renderCustomerList();
             });
 
@@ -3860,6 +3914,9 @@
             document.getElementById('cpPhone').value = c.phone || '';
             document.getElementById('cpCarNo').value = c.carNo || '';
             document.getElementById('cpNote').value = c.note || '';
+            document.getElementById('cpContract').value = c.contractStatus || '';
+            document.getElementById('cpContractDate').value = c.contractCancelledAt || '';
+            document.getElementById('cpContractDateBox').style.display = c.contractStatus === 'cancelled' ? 'block' : 'none';
             document.getElementById('cpEmail').value = c.email || '';
             document.getElementById('cpEmailOk').checked = !!c.emailReceipts;
             const ca = c.emailConsentAt && c.emailConsentAt.toDate ? localISODate(c.emailConsentAt.toDate()) : '';
@@ -3885,7 +3942,7 @@
             document.getElementById('cpHistory').innerHTML = st.list.length ? st.list.map(sl => `
                 <tr>
                     <td><small>${esc(sl.date || '')}</small><br><small style="color:var(--text-muted);">${esc(sl.invoiceNum || '')}</small></td>
-                    <td style="font-size:0.82rem;">${sl.opening ? `📂 <b>Эхний авлага</b> ${fmtMoney(sl.openingAmount)}${sl.status === 'credit_unpaid' ? '' : ' — төлөгдсөн'}` : ''}${(sl.items || []).map(it => `${esc(it.name)} × ${esc(it.qty)}${it.discountPercent ? ` <small style="color:var(--text-muted);">(-${esc(it.discountPercent)}%)</small>` : ''}${wText(it) && sl.status !== 'returned' ? ` <small style="color:${wExpired(it, lastKm) ? 'var(--text-muted)' : 'var(--success)'};">🛡️ ${esc(wText(it).replace('Баталгаа: ', ''))}${wExpired(it, lastKm) ? ' (дууссан)' : ''}</small>` : ''}`).join('<br>') || '—'}${sl.notes ? `<br><small style="color:var(--text-muted);">📝 ${esc(sl.notes)}</small>` : ''}</td>
+                    <td style="font-size:0.82rem;">${sl.opening ? `📂 <b>Эхний авлага</b> ${fmtMoney(sl.openingAmount)}${sl.status === 'credit_unpaid' ? '' : ' — төлөгдсөн'}` : ''}${(sl.items || []).map(it => `${esc(it.name)} × ${esc(it.qty)}${it.discountPercent ? ` <small style="color:var(--text-muted);">(-${esc(it.discountPercent)}%)</small>` : ''}${wText(it) && sl.status !== 'returned' ? ` <small style="color:${wExpired(it, lastKm) ? 'var(--text-muted)' : 'var(--success)'};">🛡️ ${esc(wText(it).replace('Баталгаа: ', ''))}${wExpired(it, lastKm) ? ' (дууссан)' : ''}</small>` : ''}`).join('<br>') || '—'}${sl.notes ? `<br><small style="color:var(--text-muted);">📝 ${esc(sl.notes)}</small>` : ''}${retNoteHtml(sl)}</td>
                     <td><small>${esc(sl.km && sl.km !== 'Бичигдээгүй' ? sl.km : '—')}</small></td>
                     <td><small>${esc(sl.paymentMethod || '')}${sl.isCredit && sl.status === 'credit_unpaid' ? '<br><span style="color:var(--warning);">Зээл: ' + fmtMoney(sl.creditRemaining) + '</span>' : (sl.isCredit && sl.status !== 'returned' ? '<br><span style="color:var(--success);">✅ Зээл төлөгдсөн</span>' : '')}</small></td>
                     <td style="text-align:right; font-weight:700;">${fmtMoney(sl.total)}${sl.vat ? '<br><span class="vat-badge">НӨАТ</span>' : ''}</td>
@@ -3904,8 +3961,10 @@
                 carNo: cleanCarNo(document.getElementById('cpCarNo').value),
                 note: document.getElementById('cpNote').value.trim(),
                 email: cleanEmail(document.getElementById('cpEmail').value),
-                emailReceipts: document.getElementById('cpEmailOk').checked
+                emailReceipts: document.getElementById('cpEmailOk').checked,
+                contractStatus: document.getElementById('cpContract').value
             };
+            data.contractCancelledAt = data.contractStatus === 'cancelled' ? (document.getElementById('cpContractDate').value || localISODate(new Date())) : '';
             if (!data.name && !data.phone && !data.carNo) return alert('Нэр, утас, машины дугаарын аль нэгийг бөглөнө үү.');
             if (data.email && !validEmail(data.email)) return alert('И-мэйл хаяг буруу байна.');
             if (data.emailReceipts && !data.email) return alert('Зөвшөөрөл тэмдэглэхийн тулд и-мэйл хаягаа бичнэ үү.');
@@ -3914,6 +3973,7 @@
             try {
                 if (c.registered) {
                     await db.collection("customers").doc(c.id).update({ ...data, updatedBy: currentUserEmail });
+                    if ((c.contractStatus || '') !== data.contractStatus) logAudit('customer_contract', `Гэрээний төлөв: ${data.name} — ${data.contractStatus === 'cancelled' ? 'цуцалсан (' + data.contractCancelledAt + ')' : data.contractStatus === 'active' ? 'идэвхтэй' : 'гэрээгүй'}`);
                 } else {
                     const dup = findDuplicateCustomer(data.phone, data.carNo);
                     if (dup && !confirm(`Энэ ${dup.reason} аль хэдийн бүртгэлтэй (${dup.c.name}). Дахин бүртгэх үү?`)) return;
@@ -4815,17 +4875,20 @@
                 const overdue = isOver(s);
                 list.innerHTML += `
                     <tr>
-                        <td><strong>${esc(s.customer)}</strong><div class="meta">${s.carNo ? esc(s.carNo) + ' · ' : ''}${s.opening ? `📂 Эхний авлага${s.notes ? ' · ' + esc(s.notes) : ''}` : 'Дуусах: ' + esc(s.dueDate || '-')}</div>${overdue ? `<span class="chip bad">Хугацаа хэтэрсэн</span>` : ''}</td>
+                        <td><strong>${esc(s.customer)}</strong>${contractOf(s.customerId) === 'cancelled' ? ' <span class="chip bad">⛔ Гэрээ цуцалсан</span>' : ''}<div class="meta">${s.carNo ? esc(s.carNo) + ' · ' : ''}${s.opening ? `📂 Эхний авлага${s.notes ? ' · ' + esc(s.notes) : ''}` : 'Дуусах: ' + esc(s.dueDate || '-')}</div>${overdue ? `<span class="chip bad">Хугацаа хэтэрсэн</span>` : ''}</td>
                         <td class="num"><strong style="color:${overdue ? 'var(--moty-red)' : 'var(--warning)'};">${s.creditRemaining.toLocaleString()}₮</strong></td>
                         <td><div class="acts">
                             <button class="btn-sm btn-excel" onclick="openPayCreditModal('${s.id}')">Төлөх</button>
-                            ${s.opening ? (currentUserRole === 'admin' && !(s.payments || []).length ? `<button class="btn-sm btn-ghost danger" title="Буруу оруулсан бол устгах" onclick="deleteOpeningReceivable('${s.id}')"><i class="fa-solid fa-trash"></i></button>` : '') : `<button class="btn-sm btn-ghost" title="A4 нэхэмжлэх" onclick="reprintA4Document('${s.id}')">A4</button>`}
+                            ${currentUserRole === 'admin' ? `<button class="btn-sm btn-ghost" title="${s.opening ? 'Эхний авлагаас бараа буцааж авах' : 'Бараа буцаах (бүтэн / хэсэгчлэн)'}" onclick="openReturnModal('${s.id}')">↩</button>` : ''}
+                            ${s.customerId ? `<button class="btn-sm btn-ghost" title="Тооцооны хуудас" onclick="openCustomerLedger('${esc(s.customerId)}')">📄</button>` : ''}
+                            ${s.opening ? (currentUserRole === 'admin' && !(s.payments || []).length && !(s.returns || []).length ? `<button class="btn-sm btn-ghost danger" title="Буруу оруулсан бол устгах" onclick="deleteOpeningReceivable('${s.id}')"><i class="fa-solid fa-trash"></i></button>` : '') : `<button class="btn-sm btn-ghost" title="A4 нэхэмжлэх" onclick="reprintA4Document('${s.id}')">A4</button>`}
                             ${attachBtn('sale', s.id)}
                         </div></td>
                     </tr>
                 `;
             });
             if (activeCredits.length === 0) list.innerHTML = '<tr><td colspan="3" style="text-align:center; color:var(--text-muted);">Зээлийн авлага байхгүй байна.</td></tr>';
+            renderCancelledContracts();
         }
 
         // ===== ЭХНИЙ АВЛАГА: өмнөх системээс шилжсэн өр. Орлогод тооцохгүй (total = 0), зөвхөн зээлийн үлдэгдэл =====
@@ -5230,38 +5293,264 @@
             closeEditProductModal();
         }
 
+        // ===== БУЦААЛТ: бүтэн / хэсэгчилсэн / эхний авлагаас бараа буцааж авах =====
+        // Хэсэгчилсэн буцаалт: борлуулалтын бараа (items)-ийн тоо буурч, sale.returns-д бүртгэгдэнэ. Өр буурч, үлдсэнийг нь мөнгөөр буцаана.
+        // Эхний авлага (opening): бараа жагсаалтгүй өр — буцаасан бараа үлдэгдэлд нэмэгдэж, өр буурна. Орлогод тооцохгүй.
+        let retCtx = null;
+        function retQtyBy(sl) { const m = {}; (sl.returns || []).forEach(r => (r.items || []).forEach(x => { m[x.id] = (m[x.id] || 0) + (Number(x.qty) || 0); })); return m; }
+        function retUnitOf(sl, pid) { for (const r of (sl.returns || [])) for (const x of (r.items || [])) if (x.id === pid && Number(x.qty)) return Math.round((Number(x.amount) || 0) / Number(x.qty)); return 0; }
+        function retNoteHtml(sl) {
+            return (sl.returns || []).map(r => `<br><small style="color:var(--danger);">↩ ${esc(String(r.date || '').split(' ')[0])} ${sl.opening ? 'буцааж авсан' : 'буцаалт'}: ${(r.items || []).map(x => `${esc(x.name)} × ${esc(x.qty)}`).join(', ')} — ${money(r.amount)}₮${r.refund ? ` (буцааж өгсөн ${money(r.refund)}₮)` : ''}${r.reason ? ' · ' + esc(r.reason) : ''}</small>`).join('')
+                + (sl.status === 'returned' ? `<br><small style="color:var(--danger);">↩ Бүтэн буцаагдсан${sl.returnReason ? ' · ' + esc(sl.returnReason) : ''}</small>` : '');
+        }
+        function contractOf(cid) { const c = cid && customers.find(x => x.id === cid); return c ? (c.contractStatus || '') : ''; }
+
         function openReturnModal(saleId) {
             if (currentUserRole !== 'admin') return alert('Зөвхөн Менежерт эрх байна!');
             const sale = salesData.find(s => s.id === saleId);
             if (!sale) return;
+            if (sale.status === 'returned') return alert('Энэ борлуулалт аль хэдийн буцаагдсан байна.');
+            if (sale.opening && !(Number(sale.creditRemaining) > 0)) return alert('Энэ эхний авлагын үлдэгдэл 0 байна.');
+            retCtx = { sale, opening: !!sale.opening, qty: {}, lines: [] };
             document.getElementById('returnSaleId').value = saleId;
+            document.getElementById('returnReasonInput').value = '';
+            document.getElementById('retErr').textContent = '';
+            document.getElementById('retHead').innerHTML = `<b>${esc(sale.customer || '')}</b> · ${esc(sale.invoiceNum || '')} · ${esc(String(sale.date || '').split(' ')[0])}<br>`
+                + (sale.opening ? `📂 Эхний авлага ${money(sale.openingAmount)}₮ · үлдэгдэл <b>${money(sale.creditRemaining)}₮</b><br><small style="color:var(--text-muted);">Гэрээгээр авч байсан бараагаа буцааж өгсөн бол энд нэмнэ: бараа үлдэгдэлд орж, өр нь буурна (орлогод тооцохгүй).</small>`
+                    : `Нийт ${money(sale.total)}₮${sale.isCredit ? ` · зээлийн үлдэгдэл <b>${money(sale.creditRemaining)}₮</b>` : ` · ${esc(sale.paymentMethod || '')}`}<br><small style="color:var(--text-muted);">Буцаах тоогоо бичнэ үү. Бүгдийг буцаавал борлуулалт бүхэлдээ «Буцаагдсан» болно.</small>`);
+            document.getElementById('retOpeningAdd').style.display = sale.opening ? 'flex' : 'none';
+            if (sale.opening) document.getElementById('retProdList').innerHTML = inventory.filter(p => !isServiceProduct(p) && !isLoose(p)).map(p => `<option value="${esc(p.name)}">`).join('');
+            document.getElementById('retThead').innerHTML = sale.opening
+                ? '<tr><th>Бараа</th><th>Тоо</th><th>Нэгж үнэ (₮)</th><th class="num">Дүн</th><th></th></tr>'
+                : `<tr><th>Бараа</th><th>Зарсан</th><th class="num">Нэгж (₮)</th><th>Буцаах тоо <button type="button" class="btn-sm btn-ghost" onclick="retAll()">Бүгд</button></th><th class="num">Дүн</th></tr>`;
+            renderRet();
             document.getElementById('returnModal').style.display = 'flex';
         }
-        function closeReturnModal() { document.getElementById('returnModal').style.display = 'none'; }
+        function closeReturnModal() { document.getElementById('returnModal').style.display = 'none'; retCtx = null; }
+        // Борлуулалтын дүнгийн харьцаа (НӨАТ, ерөнхий хөнгөлөлт зэргийг тооцно)
+        function retFactor(sale) { const net = (sale.items || []).reduce((a, i) => a + itemNet(i), 0); return net > 0 ? (Number(sale.total) || 0) / net : 0; }
+        function retUnit(sale, i) { const q = Number(i.qty) || 0; return q ? itemNet(i) / q * retFactor(sale) : 0; }
+        function retCompute() {
+            const sale = retCtx.sale, items = [];
+            if (retCtx.opening) {
+                retCtx.lines.forEach(l => { const q = Math.round(Number(l.qty) || 0); if (q > 0) items.push({ id: l.id, name: l.name, qty: q, amount: Math.round(q * (Number(l.price) || 0)) }); });
+            } else {
+                (sale.items || []).forEach((i, k) => {
+                    const q = Number(retCtx.qty[k]) || 0; if (!(q > 0)) return;
+                    items.push({ k, id: i.id, name: i.name, qty: q, amount: Math.round(retUnit(sale, i) * q), service: !!i.service });
+                });
+            }
+            const amount = items.reduce((a, x) => a + x.amount, 0);
+            const full = !retCtx.opening && items.length && (sale.items || []).every((i, k) => Math.abs((Number(retCtx.qty[k]) || 0) - (Number(i.qty) || 0)) < 0.001);
+            const rem = Number(sale.creditRemaining) || 0;
+            const creditReduced = retCtx.opening ? amount : sale.isCredit ? Math.min(amount, rem) : 0;
+            const refund = retCtx.opening ? 0 : amount - creditReduced;
+            return { items, amount, full, creditReduced, refund, rem };
+        }
+        function renderRet() {
+            const sale = retCtx.sale, body = document.getElementById('retItems');
+            if (retCtx.opening) {
+                body.innerHTML = retCtx.lines.map((l, k) => `<tr><td>${esc(l.name)}</td>
+                    <td><input type="number" min="1" step="1" value="${esc(l.qty)}" style="width:80px;" oninput="retCtx.lines[${k}].qty=this.value; retSummary()"></td>
+                    <td><input type="number" min="0" step="100" value="${esc(l.price)}" style="width:120px;" oninput="retCtx.lines[${k}].price=this.value; retSummary()"></td>
+                    <td class="num" id="retAmt_${k}"></td>
+                    <td><button type="button" class="btn-sm btn-danger" onclick="retCtx.lines.splice(${k},1); renderRet()">✕</button></td></tr>`).join('')
+                    || '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Дээрээс буцааж авсан бараагаа нэмнэ үү.</td></tr>';
+            } else {
+                body.innerHTML = (sale.items || []).map((i, k) => {
+                    const L = i.unit === 'л';
+                    return `<tr><td>${esc(i.name)}${i.service ? ' <small style="color:var(--text-muted);">(үйлчилгээ)</small>' : ''}</td><td>${esc(i.qty)}${L ? ' л' : ''}</td><td class="num">${money(Math.round(retUnit(sale, i)))}</td>
+                        <td><input type="number" id="retQ_${k}" min="0" max="${esc(i.qty)}" step="${L ? '0.1' : '1'}" value="${esc(retCtx.qty[k] || '')}" placeholder="0" style="width:80px;" oninput="retSet(${k}, this.value)"></td>
+                        <td class="num" id="retAmt_${k}"></td></tr>`;
+                }).join('') || '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Бараа алга</td></tr>';
+            }
+            retSummary();
+        }
+        function retSet(k, v) {
+            const i = retCtx.sale.items[k]; let n = Number(String(v).replace(',', '.'));
+            if (!(n >= 0)) n = 0;
+            n = i.unit === 'л' ? roundL(n) : Math.round(n);
+            if (n > Number(i.qty)) { n = Number(i.qty); document.getElementById('retQ_' + k).value = n; }
+            retCtx.qty[k] = n; retSummary();
+        }
+        function retAll() { (retCtx.sale.items || []).forEach((i, k) => { retCtx.qty[k] = Number(i.qty) || 0; }); renderRet(); }
+        function retAddLine() {
+            const nm = document.getElementById('retAddName').value.trim();
+            const p = inventory.find(x => x.name === nm); if (!p) return alert('Жагсаалтаас бараагаа сонгоно уу.');
+            if (retCtx.lines.some(l => l.id === p.id)) return alert('Энэ бараа аль хэдийн нэмэгдсэн байна. Тоог нь өөрчилнө үү.');
+            retCtx.lines.push({ id: p.id, name: p.name, qty: 1, price: Number(p.price) || 0 });
+            document.getElementById('retAddName').value = ''; renderRet();
+        }
+        function retSummary() {
+            const c = retCompute(), sale = retCtx.sale;
+            c.items.forEach(x => { const el = document.getElementById('retAmt_' + (retCtx.opening ? retCtx.lines.findIndex(l => l.id === x.id) : x.k)); if (el) el.textContent = money(x.amount) + '₮'; });
+            (retCtx.opening ? retCtx.lines : (sale.items || [])).forEach((_, k) => { const el = document.getElementById('retAmt_' + k); if (el && !c.items.some(x => (retCtx.opening ? retCtx.lines.findIndex(l => l.id === x.id) : x.k) === k)) el.textContent = ''; });
+            const box = document.getElementById('retSummary');
+            if (!c.items.length) { box.innerHTML = ''; return; }
+            const over = retCtx.opening && c.amount > c.rem;
+            box.innerHTML = `Буцаах дүн: <b>${money(c.amount)}₮</b>${c.full ? ' <span class="chip bad">Бүтэн буцаалт</span>' : ''}`
+                + (retCtx.opening || sale.isCredit ? `<br>Өр: ${money(c.rem)}₮ → <b style="color:${over ? 'var(--danger)' : 'var(--success)'};">${money(Math.max(0, c.rem - c.creditReduced))}₮</b>` : '')
+                + (c.refund ? `<br>Харилцагчид буцааж өгөх мөнгө: <b style="color:var(--danger);">${money(c.refund)}₮</b>` : '')
+                + (over ? `<br><b style="color:var(--danger);">Буцаах дүн авлагын үлдэгдлээс их байна. Үнэ, тоогоо шалгана уу.</b>` : '')
+                + (sale.stockSkipped ? '<br><small style="color:var(--text-muted);">Энэ борлуулалт үлдэгдэл хасаагүй тул үлдэгдэл нэмэгдэхгүй.</small>' : '');
+        }
 
         async function processReturnSaleConfirm() {
-            const saleId = document.getElementById('returnSaleId').value;
-            const sale = salesData.find(s => s.id === saleId);
-            if (!sale) return;
-            if (sale.status === 'returned') return alert('Энэ борлуулалт аль хэдийн буцаагдсан байна.');
-            const batch = db.batch();
-            // Нөхөж бүртгэхдээ үлдэгдэл хасаагүй борлуулалтыг буцаахад үлдэгдэл нэмэхгүй
-            if (!sale.stockSkipped) (sale.items || []).forEach(item => {
-                const product = inventory.find(p => p.id === item.id);
-                if (product && !item.service && !isServiceProduct(product)) batch.update(db.collection("inventory").doc(product.id), { stock: inc(item.qty) });
+            if (!retCtx) return;
+            const err = m => { document.getElementById('retErr').textContent = m; };
+            const saleId = retCtx.sale.id, sale = salesData.find(s => s.id === saleId) || retCtx.sale;
+            if (sale.status === 'returned') return err('Энэ борлуулалт аль хэдийн буцаагдсан байна.');
+            const reason = document.getElementById('returnReasonInput').value.trim();
+            const c = retCompute();
+            if (!c.items.length) return err(retCtx.opening ? 'Буцааж авсан бараагаа нэмнэ үү.' : 'Буцаах тоогоо бичнэ үү.');
+            if (!reason) return err('Буцаалтын шалтгааныг бичнэ үү.');
+            if (retCtx.opening && c.amount > c.rem) return err('Буцаах дүн авлагын үлдэгдлээс их байна.');
+            const batch = db.batch(), nowIso = new Date().toISOString();
+
+            // --- Бүтэн буцаалт (өмнөх логик) ---
+            if (c.full) {
+                if (!sale.stockSkipped) (sale.items || []).forEach(item => {
+                    const product = inventory.find(p => p.id === item.id);
+                    if (product && !item.service && !isServiceProduct(product)) batch.update(db.collection("inventory").doc(product.id), { stock: inc(item.qty) });
+                });
+                const refundAmount = sale.isCredit ? Math.max(0, Number(sale.advancePaid) || 0) : (Number(sale.total) || 0);
+                if (!confirm(`${sale.invoiceNum || ''} бүтэн буцаах уу?\n\nҮйлчлүүлэгчид буцааж өгөх мөнгө: ${money(refundAmount)}₮${sale.stockSkipped ? '\n(Энэ борлуулалт үлдэгдэл хасаагүй тул үлдэгдэл нэмэгдэхгүй)' : ''}`)) return;
+                batch.update(db.collection("sales").doc(saleId), {
+                    status: 'returned', originalTotal: sale.total, total: 0, creditRemaining: 0, refundAmount, returnedAt: nowIso, returnReason: reason, returnedBy: currentUserEmail
+                });
+                try { await batch.commit(); } catch (e) { return err('Буцаалт хадгалагдсангүй: ' + e.message); }
+                logAudit('sale_return', `Борлуулалт буцаав: ${sale.invoiceNum || ''} ${sale.customer || ''} (${sale.carNo || ''}) ${money(sale.total)}₮, буцааж өгөх ${money(refundAmount)}₮ — шалтгаан: ${reason}`);
+                alert('Борлуулалт бүтэн буцаагдлаа.');
+                return closeReturnModal();
+            }
+
+            // --- Хэсэгчилсэн буцаалт / эхний авлагаас буцаалт ---
+            const stockAdded = retCtx.opening || !sale.stockSkipped;
+            const msg = `${retCtx.opening ? 'Эхний авлагаас бараа буцааж авах' : 'Хэсэгчилсэн буцаалт'}: ${c.items.map(x => `${x.name} × ${x.qty}`).join(', ')}\n\nДүн: ${money(c.amount)}₮`
+                + (c.creditReduced ? `\nӨр буурна: ${money(c.rem)}₮ → ${money(c.rem - c.creditReduced)}₮` : '') + (c.refund ? `\nБуцааж өгөх мөнгө: ${money(c.refund)}₮` : '') + '\n\nҮргэлжлүүлэх үү?';
+            if (!confirm(msg)) return;
+            if (stockAdded) c.items.forEach(x => {
+                const product = inventory.find(p => p.id === x.id);
+                if (product && !x.service && !isServiceProduct(product)) batch.update(db.collection("inventory").doc(product.id), { stock: inc(x.qty) });
             });
-            // Үйлчлүүлэгчид буцааж өгөх мөнгө: зээл бол бодитоор төлсөн хэсэг, бусад үед нийт дүн
-            const refundAmount = sale.isCredit ? Math.max(0, Number(sale.advancePaid) || 0) : (Number(sale.total) || 0);
-            if (!confirm(`${sale.invoiceNum || ''} буцаах уу?\n\nҮйлчлүүлэгчид буцааж өгөх мөнгө: ${money(refundAmount)}₮${sale.stockSkipped ? '\n(Энэ борлуулалт үлдэгдэл хасаагүй тул үлдэгдэл нэмэгдэхгүй)' : ''}`)) return;
-            batch.update(db.collection("sales").doc(saleId), {
-                status: 'returned', originalTotal: sale.total, total: 0, creditRemaining: 0, refundAmount, returnedAt: new Date().toISOString(),
-                returnReason: document.getElementById('returnReasonInput').value.trim(),
-                returnedBy: currentUserEmail
-            });
-            try { await batch.commit(); } catch (e) { return alert('Буцаалт хадгалагдсангүй: ' + e.message); }
-            logAudit('sale_return', `Борлуулалт буцаав: ${sale.invoiceNum || ''} ${sale.customer || ''} (${sale.carNo || ''}) ${money(sale.total)}₮, буцааж өгөх ${money(refundAmount)}₮ — шалтгаан: ${document.getElementById('returnReasonInput').value.trim() || '-'}`);
-            alert('Борлуулалт амжилттай буцаагдлаа.');
+            const ret = { at: nowIso, date: new Date().toLocaleString('mn-MN'), by: currentUserEmail, reason, items: c.items.map(x => ({ id: x.id, name: x.name, qty: x.qty, amount: x.amount })), amount: c.amount, creditReduced: c.creditReduced, refund: c.refund, stockAdded };
+            const newRem = Math.max(0, c.rem - c.creditReduced);
+            const upd = { returns: firebase.firestore.FieldValue.arrayUnion(ret) };
+            if (retCtx.opening) {
+                Object.assign(upd, { creditRemaining: newRem, status: newRem > 0 ? 'credit_unpaid' : 'completed' });
+                if (!newRem) upd.creditPaidAt = nowIso;
+            } else {
+                const items = (sale.items || []).map((i, k) => { const q = Number(retCtx.qty[k]) || 0; const left = i.unit === 'л' ? roundL((Number(i.qty) || 0) - q) : Math.round((Number(i.qty) || 0) - q); return { ...i, qty: left }; }).filter(i => i.qty > 0);
+                const total = Math.max(0, (Number(sale.total) || 0) - c.amount);
+                Object.assign(upd, { items, total });
+                if (!sale.vat) { const sub = items.reduce((a, i) => a + Math.round((Number(i.price) || 0) * (Number(i.qty) || 0)), 0); Object.assign(upd, { subTotal: sub, discount: Math.max(0, sub - total) }); }
+                if (sale.isCredit) {
+                    Object.assign(upd, { creditRemaining: newRem, advancePaid: Math.max(0, (Number(sale.advancePaid) || 0) - c.refund), status: newRem > 0 ? 'credit_unpaid' : 'completed' });
+                    if (!newRem && sale.status === 'credit_unpaid') upd.creditPaidAt = nowIso;
+                }
+            }
+            batch.update(db.collection('sales').doc(saleId), upd);
+            try { await batch.commit(); } catch (e) { return err('Буцаалт хадгалагдсангүй: ' + e.message); }
+            logAudit(retCtx.opening ? 'opening_return' : 'sale_return_partial', `${retCtx.opening ? 'Эхний авлагаас бараа буцааж авав' : 'Хэсэгчилсэн буцаалт'}: ${sale.invoiceNum || ''} ${sale.customer || ''} — ${c.items.map(x => `${x.name} ×${x.qty}`).join(', ')}; ${money(c.amount)}₮, өр ${money(c.rem)}→${money(newRem)}₮${c.refund ? ', буцааж өгөх ' + money(c.refund) + '₮' : ''} — шалтгаан: ${reason}`);
+            alert(`Буцаалт бүртгэгдлээ.${stockAdded ? ' Бараа үлдэгдэлд нэмэгдлээ.' : ''}${c.creditReduced ? ` Өр: ${money(newRem)}₮.` : ''}${c.refund ? ` Буцааж өгөх: ${money(c.refund)}₮.` : ''}`);
             closeReturnModal();
+        }
+
+        // ===== ХАРИЛЦАГЧИЙН ТООЦООНЫ ХУУДАС: авалт (+), төлөлт / буцаалт (−), явцын үлдэгдэл =====
+        let ledgerCid = null;
+        function customerLedger(c, withCash) {
+            const rows = [], ORD = { open: 0, sale: 1, pay0: 2, pay: 3, ret: 4, refund: 5 };
+            const R = (t, type, doc, text, debit, credit) => rows.push({ t: t instanceof Date && !isNaN(t) ? t : new Date(0), type, doc, text, debit: Math.round(Number(debit) || 0), credit: Math.round(Number(credit) || 0) });
+            const itemsTxt = arr => (arr || []).map(x => `${x.name} × ${x.qty}`).join(', ');
+            customerSales(c).forEach(sl => {
+                if (!sl.opening && !sl.isCredit && !withCash) return; // бэлэн худалдан авалт өрөнд нөлөөлөхгүй
+                const d = saleDate(sl), inv = sl.invoiceNum || '', rets = sl.returns || [], pays = sl.payments || [];
+                const retSum = rets.reduce((a, r) => a + (Number(r.amount) || 0), 0), refSum = rets.reduce((a, r) => a + (Number(r.refund) || 0), 0), paySum = pays.reduce((a, p) => a + (Number(p.amount) || 0), 0);
+                const full = sl.status === 'returned';
+                if (sl.opening) R(d, 'open', inv, `📂 Эхний авлага${sl.notes ? ' — ' + sl.notes : ''}`, sl.openingAmount, 0);
+                else {
+                    const cur = full ? (Number(sl.originalTotal) || 0) : (Number(sl.total) || 0), gross = cur + retSum;
+                    const rb = retQtyBy(sl), names = (sl.items || []).map(i => `${i.name} × ${(Number(i.qty) || 0) + (rb[i.id] || 0)}`);
+                    Object.keys(rb).forEach(id => { if (!(sl.items || []).some(i => i.id === id)) { const x = rets.flatMap(r => r.items || []).find(x => x.id === id); names.push(`${x ? x.name : id} × ${rb[id]}`); } });
+                    R(d, 'sale', inv, `${sl.isCredit ? 'Зээлээр авсан' : 'Худалдан авалт (' + (sl.paymentMethod || '') + ')'}: ${names.join(', ')}`, gross, 0);
+                    const initPaid = sl.isCredit ? Math.max(0, (Number(sl.advancePaid) || 0) - paySum + refSum) : gross;
+                    if (initPaid) R(new Date(d.getTime() + 1), 'pay0', inv, sl.isCredit ? `Урьдчилгаа (${sl.paymentMethod || ''})` : `Төлсөн (${sl.paymentMethod || ''})`, 0, initPaid);
+                    if (full) {
+                        const td = sl.returnedAt ? new Date(sl.returnedAt) : new Date(d.getTime() + 2);
+                        R(td, 'ret', inv, `↩ Бүтэн буцаалт${sl.returnReason ? ' — ' + sl.returnReason : ''}`, 0, cur);
+                        if (Number(sl.refundAmount)) R(td, 'refund', inv, 'Буцааж өгсөн мөнгө', sl.refundAmount, 0);
+                    }
+                }
+                pays.forEach(p => R(p.at ? new Date(p.at) : d, 'pay', inv, `💵 Төлөлт (${p.method || ''})`, 0, p.amount));
+                rets.forEach(r => {
+                    const td = r.at ? new Date(r.at) : d;
+                    R(td, 'ret', inv, `↩ ${sl.opening ? 'Бараа буцааж авсан' : 'Буцаалт'}: ${itemsTxt(r.items)}${r.reason ? ' — ' + r.reason : ''}`, 0, r.amount);
+                    if (Number(r.refund)) R(td, 'refund', inv, 'Буцааж өгсөн мөнгө', r.refund, 0);
+                });
+            });
+            rows.sort((a, b) => (a.t - b.t) || (ORD[a.type] - ORD[b.type]));
+            let bal = 0; rows.forEach(r => { bal += r.debit - r.credit; r.bal = bal; });
+            const sum = k => rows.reduce((a, r) => a + r[k], 0);
+            return { rows, bal, taken: rows.filter(r => r.type === 'open' || r.type === 'sale').reduce((a, r) => a + r.debit, 0),
+                paid: rows.filter(r => r.type === 'pay' || r.type === 'pay0').reduce((a, r) => a + r.credit, 0),
+                returned: rows.filter(r => r.type === 'ret').reduce((a, r) => a + r.credit, 0), refunded: rows.filter(r => r.type === 'refund').reduce((a, r) => a + r.debit, 0), debit: sum('debit'), credit: sum('credit') };
+        }
+        function openCustomerLedger(cid) {
+            const c = findCandidate(cid); if (!c) return alert('Харилцагч олдсонгүй.');
+            ledgerCid = cid;
+            document.getElementById('ldCash').checked = false;
+            renderLedger();
+            document.getElementById('ledgerModal').style.display = 'flex';
+        }
+        function ledgerFmtDate(t) { return t.getTime() ? localISODate(t) : '—'; }
+        function renderLedger() {
+            const c = findCandidate(ledgerCid); if (!c) return;
+            const L = customerLedger(c, document.getElementById('ldCash').checked), st = customerStats(c);
+            const ct = c.contractStatus === 'cancelled' ? ` <span class="chip bad">⛔ Гэрээ цуцалсан${c.contractCancelledAt ? ' ' + esc(c.contractCancelledAt) : ''}</span>` : c.contractStatus === 'active' ? ' <span class="chip">✅ Гэрээтэй</span>' : '';
+            document.getElementById('ldTitle').innerHTML = esc(c.name || '') + ct;
+            const tile = (k, v, col) => `<div class="rep-stat"><div class="k">${k}</div><div class="v" style="${col ? 'color:' + col : ''}">${money(v)}₮</div></div>`;
+            document.getElementById('ldStats').innerHTML = tile('Нийт авсан (эхний авлага орсон)', L.taken) + tile('Төлсөн', L.paid, 'var(--success)') + tile('Буцаасан бараа', L.returned, 'var(--accent-blue)')
+                + (L.refunded ? tile('Буцааж өгсөн мөнгө', L.refunded) : '') + tile('Үлдэгдэл өр', L.bal, L.bal > 0 ? 'var(--warning)' : 'var(--success)');
+            document.getElementById('ldRows').innerHTML = L.rows.map(r => `<tr>
+                <td><small>${ledgerFmtDate(r.t)}</small></td><td><small>${esc(r.doc)}</small></td>
+                <td style="font-size:0.82rem; ${r.type === 'ret' ? 'color:var(--accent-blue);' : r.type === 'pay' || r.type === 'pay0' ? 'color:var(--success);' : ''}">${esc(r.text)}</td>
+                <td class="num">${r.debit ? money(r.debit) : ''}</td><td class="num">${r.credit ? money(r.credit) : ''}</td><td class="num"><b>${money(r.bal)}</b></td></tr>`).join('')
+                || '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">Зээлийн гүйлгээ алга.</td></tr>';
+            document.getElementById('ldWarn').textContent = Math.abs(L.bal - st.debt) > 1 ? `⚠️ Тооцооны үлдэгдэл (${money(L.bal)}₮) зээлийн самбарын дүнтэй (${money(st.debt)}₮) таарахгүй байна — нэхэмжлэх засварлагдсан байж болзошгүй, шалгана уу.` : '';
+        }
+        function printLedger() {
+            const c = findCandidate(ledgerCid); if (!c) return;
+            const L = customerLedger(c, document.getElementById('ldCash').checked), w = window.open('', '_blank'); if (!w) return alert('Popup зөвшөөрнө үү.');
+            const td = 'border:1px solid #999; padding:4px 6px;', num = td + ' text-align:right; white-space:nowrap;';
+            w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Тооцооны хуудас — ${esc(c.name || '')}</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px;}table{border-collapse:collapse;width:100%;}th{background:#eee;}h2{margin:0 0 4px;}</style></head><body>
+                <h2>Тооцооны хуудас (акт тулгалт)</h2>
+                <div><b>Харилцагч:</b> ${esc(c.name || '')}${c.phone ? ' · ' + esc(c.phone) : ''}${c.contractStatus === 'cancelled' ? ' · Гэрээ цуцалсан ' + esc(c.contractCancelledAt || '') : ''}</div>
+                <div><b>Огноо:</b> ${localISODate(new Date())} · <b>Нийлүүлэгч:</b> Every Motors</div><br>
+                <table><thead><tr><th style="${td}">Огноо</th><th style="${td}">Баримт</th><th style="${td}">Гүйлгээ</th><th style="${td}">Авсан (+)</th><th style="${td}">Төлсөн / Буцаасан (−)</th><th style="${td}">Үлдэгдэл</th></tr></thead><tbody>
+                ${L.rows.map(r => `<tr><td style="${td}">${ledgerFmtDate(r.t)}</td><td style="${td}">${esc(r.doc)}</td><td style="${td}">${esc(r.text)}</td><td style="${num}">${r.debit ? money(r.debit) : ''}</td><td style="${num}">${r.credit ? money(r.credit) : ''}</td><td style="${num}">${money(r.bal)}</td></tr>`).join('')}
+                <tr><td style="${td}" colspan="3"><b>Нийт</b></td><td style="${num}"><b>${money(L.debit)}</b></td><td style="${num}"><b>${money(L.credit)}</b></td><td style="${num}"><b>${money(L.bal)}₮</b></td></tr></tbody></table>
+                <br><br><table style="border:none;"><tr><td style="width:50%;">Every Motors: ______________________</td><td>${esc(c.name || 'Харилцагч')}: ______________________</td></tr></table>
+                <script>window.onload=()=>window.print();<\/script></body></html>`);
+            w.document.close();
+        }
+
+        // ===== ГЭРЭЭ ЦУЦАЛСАН ГАЗРУУД (зээлийн хэсэг) =====
+        function renderCancelledContracts() {
+            const body = document.getElementById('cancelList'); if (!body) return;
+            const list = customers.filter(c => c.contractStatus === 'cancelled').map(c => {
+                const cand = findCandidate(c.id) || c, sales = customerSales(cand), st = customerStats(cand);
+                const lastPay = sales.flatMap(s => (s.payments || []).map(p => p.at)).filter(Boolean).sort().pop();
+                return { c, debt: st.debt, lastPay };
+            }).sort((a, b) => b.debt - a.debt);
+            const tot = list.reduce((a, x) => a + x.debt, 0), owing = list.filter(x => x.debt > 0).length;
+            document.getElementById('cancelSummary').innerHTML = list.length ? `${list.length} газар гэрээ цуцалсан · <span style="color:${tot ? 'var(--warning)' : 'var(--success)'};">${owing} газар өртэй, нийт ${money(tot)}₮</span>` : '';
+            body.innerHTML = list.map(x => `<tr>
+                <td><strong>${esc(x.c.name || '')}</strong><div class="meta">${esc(x.c.phone || '')}</div></td>
+                <td><small>${esc(x.c.contractCancelledAt || '—')}</small></td>
+                <td class="num"><strong style="color:${x.debt > 0 ? 'var(--warning)' : 'var(--success)'};">${x.debt > 0 ? money(x.debt) + '₮' : '✅ Тооцоо дууссан'}</strong></td>
+                <td><small>${x.lastPay ? localISODate(new Date(x.lastPay)) : '—'}</small></td>
+                <td><div class="acts"><button class="btn-sm btn-ghost" onclick="openCustomerLedger('${esc(x.c.id)}')">📄 Тооцоо</button><button class="btn-sm btn-ghost" onclick="openCustomerProfile('${esc(x.c.id)}')">Карт</button></div></td></tr>`).join('')
+                || '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Гэрээ цуцалсан гэж тэмдэглэсэн газар алга.</td></tr>';
         }
 
         // ===== БОРЛУУЛАЛТ ЗАСАХ (менежер) =====
@@ -6349,13 +6638,19 @@
             const toD = v => v && v.toDate ? v.toDate() : v ? new Date(v) : null;
             // Борлуулалт, буцаалт
             salesData.forEach(sl => {
+                // Хэсэгчилсэн буцаалт / эхний авлагаас буцаалт (sale.returns)
+                (sl.returns || []).forEach(r => (r.items || []).forEach(it => {
+                    if (it.id !== pid || !Number(it.qty)) return;
+                    add(r.at ? new Date(r.at) : saleDate(sl), 'return', r.stockAdded === false ? 0 : Number(it.qty), `↩ ${sl.opening ? 'Эхний авлагаас бараа буцаалт' : 'Хэсэгчилсэн буцаалт'} <b>${esc(sl.invoiceNum || '')}</b>${sl.customer ? ' — ' + esc(sl.customer) : ''}`, `${fq(it.qty)} · ${money(it.amount)}₮${r.reason ? ' · ' + esc(r.reason) : ''}`, sl.opening ? 0 : -Number(it.qty));
+                }));
                 if (sl.opening) return;
-                (sl.items || []).forEach(i => {
-                    if (i.id !== pid) return;
-                    const q = Number(i.qty) || 0, d = saleDate(sl), skip = !!sl.stockSkipped;
+                const retBy = retQtyBy(sl), its = (sl.items || []).filter(i => i.id === pid);
+                if (!its.length && retBy[pid]) its.push({ id: pid, qty: 0, price: retUnitOf(sl, pid), discountPercent: 0 });
+                its.forEach((i, k) => {
+                    const q = (Number(i.qty) || 0) + (k === 0 ? (retBy[pid] || 0) : 0), qNow = Number(i.qty) || 0, d = saleDate(sl), skip = !!sl.stockSkipped;
                     const who = [sl.customer && sl.customer !== 'Энгийн үйлчлүүлэгч' ? sl.customer : '', sl.carNo && sl.carNo !== 'Бүртгэлгүй' ? sl.carNo : ''].filter(Boolean).join(' · ');
                     add(d, 'sale', skip ? 0 : -q, `${sl.status === 'warranty' ? '🛡️ Баталгаат солилт' : 'Борлуулалт'} <b>${esc(sl.invoiceNum || '')}</b>${who ? ' — ' + esc(who) : ''}`, `${fq(q)} × ${money(i.price)}₮${Number(i.discountPercent) ? ' −' + i.discountPercent + '%' : ''}${skip ? ' · <i>нөхөж бүртгэсэн, үлдэгдэл хасаагүй</i>' : ''}`, q);
-                    if (sl.status === 'returned') add(toD(sl.returnedAt) || new Date(d.getTime() + 1), 'return', skip ? 0 : q, `Буцаалт <b>${esc(sl.invoiceNum || '')}</b>`, sl.returnReason ? esc(sl.returnReason) : '', -q);
+                    if (sl.status === 'returned' && qNow) add(toD(sl.returnedAt) || new Date(d.getTime() + 1), 'return', skip ? 0 : qNow, `Буцаалт <b>${esc(sl.invoiceNum || '')}</b>`, sl.returnReason ? esc(sl.returnReason) : '', -qNow);
                 });
             });
             // Орлого (packing list)
