@@ -6613,6 +6613,8 @@
                 if (!(rcInt(l.qty) > 0)) return err(row + 'тоо ширхэг 1-ээс их бүхэл тоо байна.');
                 if (l.cost !== '' && !(Number(l.cost) >= 0)) return err(row + 'нэгж өртөг буруу байна.');
             }
+            const sims = plDraft.map((l, i) => l.kind === 'new' ? [i, l.name, plSimilarProducts(l.name)] : null).filter(x => x && x[2].length);
+            if (sims.length && !confirm(`⚠️ Дараах «шинэ бараа» кассад аль хэдийн байгаа бараатай төстэй байна:\n\n${sims.map(([i, n, ps]) => `${i + 1}-р мөр: «${n}»\n   ≈ ${ps.map(p => `«${p.name}» (үлдэгдэл ${Number(p.stock) || 0})`).join(', ')}`).join('\n\n')}\n\nИжил бараа бол «Болих» дараад тэр мөрийг «Байгаа бараа»-аас сонгоно уу (эс бөгөөс давхар бараа үүсч, үлдэгдэл тийшээ орно).\n\nЭнэ үнэхээр шинэ бараа мөн үү?`)) return err('Төстэй бараатай мөрүүдийг «Байгаа бараа»-аас сонгоно уу.');
             const noCost = plDraft.filter(l => l.cost === '' || !(Number(l.cost) > 0)).length;
             if (noCost && !confirm(`${noCost} бараанд өртөг ороогүй (0₮ гэж бүртгэнэ).\nӨртөг ирэхээр «Бараа аль хэдийн үлдэгдэлд орсон — зөвхөн өртөг бүртгэх» packing list-ээр нөхнө.\n\nҮргэлжлүүлэх үү?`)) return;
             err('');
@@ -6682,6 +6684,27 @@
             PL_SYN.forEach(([re, w]) => { if (re.test(x)) x += w; });
             return [...new Set(x.split(/\s+/).map(plNorm).filter(w => w.length >= 2 && !['mg', 'mnt', 'амортизатор', 'амортизаторын', 'shock'].includes(w)))];
         }
+        // Загварын код: «NHW20» = «Prius 20», «ZVW30» = «Prius 30» (кассын нэрэнд зөвхөн тоо нь байж болно)
+        const plModelHit = (m, pt, ph) => { const d = (m.match(/\d+$/) || [''])[0]; return ph.includes(m) || (d.length >= 2 && pt.has(d)); };
+        function plScore(list, toks, models) {
+            const raw = p => p.name + ' ' + (p.code || '') + ' ' + (p.oem || '') + ' ' + (p.barcode || '');
+            return list.map(p => { const pt = new Set(plTokens(raw(p))); const ph = [...pt].join('|');
+                    const hit = toks.filter(t => pt.has(t) || ph.includes(t) || (models.includes(t) && plModelHit(t, pt, ph))).length;
+                    const mOk = !models.length || models.some(m => plModelHit(m, pt, ph));
+                    return { p, sc: mOk ? hit / toks.length : 0, mOk }; })
+                .filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc);
+        }
+        // Шинэ бараа үүсгэхийн өмнө: ижил төстэй кассын бараа (давхар бүртгэлээс сэргийлнэ)
+        function plSimilarProducts(name) {
+            const live = inventory.filter(p => productStatus(p) !== 'archived' && !isLoose(p) && !isServiceProduct(p));
+            const n = plNorm(name), exact = live.filter(p => plNorm(p.name) === n);
+            if (exact.length) return exact;
+            const SIDE = ['fl', 'fr', 'rl', 'rr', 'lh', 'rh', 'frt', 'ft', 're', 'front', 'rear', 'mnt'];
+            const toks = plTokens(name).filter(t => /[a-zа-яёөү]/.test(t) && !SIDE.includes(t));
+            if (!toks.length) return [];
+            const models = toks.filter(t => /\d/.test(t) && /[a-zа-я]/.test(t) && t.length >= 3);
+            return plScore(live, toks, models).filter(x => x.sc >= 0.6).slice(0, 3).map(x => x.p);
+        }
         function plMatchProduct(name, codeStr) {
             const live = inventory.filter(p => productStatus(p) !== 'archived' && !isLoose(p) && !isServiceProduct(p));
             const raw = p => p.name + ' ' + (p.code || '') + ' ' + (p.oem || '') + ' ' + (p.barcode || '');
@@ -6694,11 +6717,8 @@
             const toks = plTokens(name + ' ' + codeStr).filter(t => /[a-zа-яёөү]/.test(t) && !SIDE.includes(t));
             const models = toks.filter(t => /\d/.test(t) && /[a-zа-я]/.test(t) && t.length >= 3); // zvw30, nhw20, 60harrier
             if (!toks.length) return { p: null, similar: false };
-            const scored = live.map(p => { const pt = new Set(plTokens(raw(p))); const ph = [...pt].join('|');
-                    const hit = toks.filter(t => pt.has(t) || ph.includes(t)).length; const mOk = !models.length || models.some(m => ph.includes(m));
-                    return { p, sc: mOk ? hit / toks.length : 0, mOk }; })
-                .filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc);
-            const similar = models.length ? live.some(p => models.some(m => plNorm(raw(p)).includes(m))) : false;
+            const scored = plScore(live, toks, models);
+            const similar = (models.length ? live.some(p => models.some(m => plNorm(raw(p)).includes(m))) : false) || (!!scored.length && scored[0].sc >= 0.5);
             if (scored.length && scored[0].sc >= 0.6 && (!scored[1] || scored[1].sc < scored[0].sc)) return { p: scored[0].p, guess: true };
             return { p: null, similar };
         }
