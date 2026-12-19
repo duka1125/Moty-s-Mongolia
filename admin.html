@@ -1077,6 +1077,11 @@
             
             <div class="form-group">
                 <label>Машины марк / загвар сонгох:</label>
+                <div style="position:relative; margin-bottom:6px;">
+                    <input type="text" id="ocCarQuery" placeholder="🔍 Машин хайх: Prius 30, Харриер, ZVW30..." autocomplete="off" spellcheck="false"
+                           oninput="ocRenderCars()" onfocus="ocRenderCars()" onkeydown="ocCarKey(event)" onblur="setTimeout(() => document.getElementById('ocCarList').style.display = 'none', 150)">
+                    <div id="ocCarList" style="display:none; position:absolute; left:0; right:0; top:100%; z-index:50; max-height:280px; overflow-y:auto; background:var(--modal-bg); border:1px solid var(--border); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.18); margin-top:4px;"></div>
+                </div>
                 <select id="carSelect" onchange="onCarChange()">
                     <option value="">-- Машинаа сонгоно уу --</option>
                 </select>
@@ -2493,7 +2498,7 @@
             document.getElementById('themeBtn').innerHTML = '<i class="fa-solid fa-moon"></i>';
         }
 
-        function openOilCalculatorModal() { document.getElementById('oilCalculatorModal').style.display = 'flex'; }
+        function openOilCalculatorModal() { document.getElementById('oilCalculatorModal').style.display = 'flex'; setTimeout(() => document.getElementById('ocCarQuery').focus(), 50); }
         function closeOilCalculatorModal() { document.getElementById('oilCalculatorModal').style.display = 'none'; }
 
         function loadCarsFromFirestore() {
@@ -2526,6 +2531,65 @@
                 opt.textContent = car.name;
                 select.appendChild(opt);
             });
+        }
+
+        // ===== Тооцоолуурын машин хайлт (вэб сайтынхтай ижил): кирилл/латин, зай, зураас, нэг үсгийн алдааг ойлгоно =====
+        const OC_MN = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',ө:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ү:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'i',ь:'i',э:'e',ю:'yu',я:'ya'};
+        function ocSk(t) {
+            return String(t || '').toLowerCase().replace(/[а-яёөү]/g, ch => OC_MN[ch] ?? ch)
+                .replace(/ph/g, 'f').replace(/ck/g, 'k').replace(/[cq]/g, 'k').replace(/x/g, 'ks').replace(/y/g, 'i').replace(/w/g, 'v').replace(/z/g, 's')
+                .replace(/(.)\1+/g, '$1').replace(/[^a-z0-9]/g, '');
+        }
+        function ocNear(tok, hay) {
+            if (hay.includes(tok)) return 2;
+            if (tok.length < 4) return 0;
+            for (let i = 0; i < tok.length - 1; i++) { const t2 = tok.slice(0, i) + tok[i + 1] + tok[i] + tok.slice(i + 2); if (hay.includes(t2)) return 1; }
+            for (let i = 0; i <= hay.length - tok.length + 1; i++) {
+                for (const L of [tok.length - 1, tok.length, tok.length + 1]) {
+                    const w = hay.substr(i, L); if (w.length !== L) continue;
+                    let a = 0, b = 0, e = 0;
+                    while (a < tok.length && b < w.length && e < 2) { if (tok[a] === w[b]) { a++; b++; } else { e++; if (L > tok.length) b++; else if (L < tok.length) a++; else { a++; b++; } } }
+                    e += (tok.length - a) + (w.length - b);
+                    if (e <= 1) return 1;
+                }
+            }
+            return 0;
+        }
+        let ocHits = [], ocSel = 0;
+        function ocSearchCars(q) {
+            const toks = String(q).split(/[\s,/]+/).map(ocSk).filter(Boolean);
+            if (!toks.length) return carsDb.map((c, i) => ({ i, sc: 0 }));
+            const exact = [], fuzzy = [];
+            carsDb.forEach((c, i) => {
+                const name = ocSk(c.name), hay = name + ' ' + ocSk(c.engine);
+                let sc = 0, allExact = true;
+                for (const t of toks) { const m = ocNear(t, hay); if (!m) return; if (m < 2) allExact = false; sc += m * 10 + (name.includes(t) ? 5 : 0); }
+                (allExact ? exact : fuzzy).push({ i, sc });
+            });
+            return (exact.length ? exact : fuzzy).sort((a, b) => b.sc - a.sc || String(carsDb[a.i].name).localeCompare(String(carsDb[b.i].name)));
+        }
+        function ocRenderCars() {
+            const q = document.getElementById('ocCarQuery').value.trim(), box = document.getElementById('ocCarList');
+            ocHits = ocSearchCars(q).slice(0, 40); ocSel = 0;
+            box.style.display = 'block';
+            if (!carsDb.length) { box.innerHTML = '<div style="padding:10px; color:var(--text-muted);">Машины жагсаалт ачаалж байна...</div>'; return; }
+            if (!ocHits.length) { box.innerHTML = `<div style="padding:10px; color:var(--text-muted);">«${esc(q)}» олдсонгүй. Өөрөөр бичээд үзээрэй (Prius, Приус, ZVW30).</div>`; return; }
+            box.innerHTML = ocHits.map((h, k) => { const c = carsDb[h.i]; return `<div class="oc-opt" data-k="${k}" onmousedown="event.preventDefault()" onclick="ocChooseCar(${h.i})" style="padding:8px 12px; cursor:pointer; border-bottom:1px solid var(--border);${k === ocSel ? ' background:var(--input-bg);' : ''}"><b>${esc(c.name)}</b><br><small style="color:var(--text-muted);">${esc(c.engine || '')}${c.capacity ? ' · ' + esc(c.capacity) + ' л' : ''}</small></div>`; }).join('');
+        }
+        function ocCarKey(e) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault(); if (!ocHits.length) return;
+                ocSel = (ocSel + (e.key === 'ArrowDown' ? 1 : -1) + ocHits.length) % ocHits.length;
+                document.querySelectorAll('#ocCarList .oc-opt').forEach((el, k) => { el.style.background = k === ocSel ? 'var(--input-bg)' : ''; if (k === ocSel) el.scrollIntoView({ block: 'nearest' }); });
+            } else if (e.key === 'Enter') { e.preventDefault(); if (ocHits[ocSel]) ocChooseCar(ocHits[ocSel].i); }
+            else if (e.key === 'Escape') document.getElementById('ocCarList').style.display = 'none';
+        }
+        function ocChooseCar(i) {
+            const c = carsDb[i]; if (!c) return;
+            document.getElementById('carSelect').value = c.name;
+            document.getElementById('ocCarQuery').value = c.name;
+            document.getElementById('ocCarList').style.display = 'none';
+            onCarChange();
         }
 
         function onCarChange() {
@@ -2778,6 +2842,7 @@
 
         function resetOilCalculator() {
             document.getElementById("carSelect").selectedIndex = 0;
+            document.getElementById("ocCarQuery").value = '';
             document.getElementById("carEngine").textContent = "-";
             document.getElementById("carCapacity").textContent = "0.0 л";
             document.getElementById("smartRec").style.display = "none";
