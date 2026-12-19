@@ -997,6 +997,31 @@
                 </div>
             </div>
             <div class="card admin-only" data-page="reports" style="display:none;">
+                <div class="card-header"><h2><i class="fa-solid fa-right-left"></i> Барааны хөдөлгөөн</h2>
+                    <button class="btn-excel btn-sm" onclick="exportMoves()"><i class="fa-solid fa-file-excel"></i> Excel татах</button></div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+                    <div class="pill-group" id="mvPills">
+                        <button class="pill active" data-mv="this" onclick="setMovePeriod('this')">Энэ сар</button>
+                        <button class="pill" data-mv="prev" onclick="setMovePeriod('prev')">Өнгөрсөн сар</button>
+                        <button class="pill" data-mv="custom" onclick="setMovePeriod('custom')">Өөрөө сонгох</button>
+                    </div>
+                    <span id="mvCustom" style="display:none; gap:6px; align-items:center;">
+                        <input type="date" id="mvFrom" onchange="renderMoves()" style="width:auto; padding:6px 8px;"> —
+                        <input type="date" id="mvTo" onchange="renderMoves()" style="width:auto; padding:6px 8px;">
+                    </span>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                    <input type="text" id="mvSearch" placeholder="🔍 Бараа хайх..." oninput="renderMoves()" style="flex:1 1 160px;">
+                    <select id="mvCat" onchange="renderMoves()" style="width:auto;"></select>
+                    <label style="display:flex; gap:6px; align-items:center; font-size:0.8rem; margin:0; text-transform:none; cursor:pointer;"><input type="checkbox" id="mvOnlyMoved" checked onchange="renderMoves()" style="width:auto;"> Зөвхөн хөдөлгөөнтэй бараа</label>
+                </div>
+                <p class="rc-help" id="mvNote" style="margin:0 0 8px;"></p>
+                <div class="scroll-box" style="max-height:60vh;"><table>
+                    <thead><tr><th>Бараа</th><th style="text-align:right;">Эхэнд байсан</th><th style="text-align:right;">Орсон (+)</th><th style="text-align:right;">Гарсан (−)</th><th style="text-align:right;">Үлдэгдэл</th></tr></thead>
+                    <tbody id="mvBody"></tbody>
+                </table></div>
+            </div>
+            <div class="card admin-only" data-page="reports" style="display:none;">
                 <div class="card-header"><h2>📜 Salesforce түүх</h2><span id="sfStatsLine" style="font-size:0.8rem; color:var(--text-muted);"></span></div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
                     <input type="month" id="sfMonth" min="2023-09" max="2026-11" onchange="loadSfMonth()" style="width:auto; padding:6px 8px;">
@@ -3459,19 +3484,26 @@
 
         async function submitStockIn(e) { if (e) e.preventDefault(); alert('Барааны орлогыг «Бараа хүлээн авах» хэсгээс packing list-ээр хийнэ.'); }
 
-        function renderInventory() {
-            const list = document.getElementById('inventoryList');
-            if(!list) return;
+        // Касс & Бараа жагсаалтад харагдаж буй бараа (хайлт, ангилал, эрэмбээр) — дэлгэц болон Excel хоёулаа ашиглана
+        function inventoryVisible() {
             const searchVal = document.getElementById('searchBar').value.toLowerCase();
             const filterCat = document.getElementById('filterCategory').value;
-            list.innerHTML = '';
             const stView = filterCat === '__unsellable' ? 'unsellable' : filterCat === '__archived' ? 'archived' : 'active';
             const srtEl = document.getElementById('invSort'), srt = srtEl ? srtEl.value : 'name', N = x => String(x.name || ''), S = x => Number(x.stock) || 0, P = x => Number(x.price) || 0;
             const cmp = { name: (a, b) => N(a).localeCompare(N(b), 'mn'), nameDesc: (a, b) => N(b).localeCompare(N(a), 'mn'),
                 cat: (a, b) => String(a.category || '').localeCompare(String(b.category || ''), 'mn') || N(a).localeCompare(N(b), 'mn'),
                 stockDesc: (a, b) => S(b) - S(a), stockAsc: (a, b) => S(a) - S(b), priceDesc: (a, b) => P(b) - P(a), priceAsc: (a, b) => P(a) - P(b) }[srt] || (() => 0);
+            return inventory.filter(i => !(isLoose(i) && stView === 'active') && (i.name.toLowerCase().includes(searchVal) || String(i.category || '').toLowerCase().includes(searchVal)) && productStatus(i) === stView && (stView !== 'active' || filterCat === "Бүгд" || i.category === filterCat)).sort(cmp);
+        }
+        function renderInventory() {
+            const list = document.getElementById('inventoryList');
+            if(!list) return;
+            list.innerHTML = '';
+            const filterCat = document.getElementById('filterCategory').value;
+            const stView = filterCat === '__unsellable' ? 'unsellable' : filterCat === '__archived' ? 'archived' : 'active';
+            const srtEl = document.getElementById('invSort'), srt = srtEl ? srtEl.value : 'name';
             let lastGroup = null;
-            inventory.filter(i => !(isLoose(i) && stView === 'active') && (i.name.toLowerCase().includes(searchVal) || String(i.category || '').toLowerCase().includes(searchVal)) && productStatus(i) === stView && (stView !== 'active' || filterCat === "Бүгд" || i.category === filterCat)).sort(cmp).forEach(item => {
+            inventoryVisible().forEach(item => {
                 // Ангиллаар эрэмбэлсэн үед бүлгийн гарчиг (нийтлэг талбар)
                 if (srt === 'cat' && item.category !== lastGroup) { lastGroup = item.category; list.innerHTML += `<tr class="inv-group"><td colspan="4">${esc(item.category || 'Ангилалгүй')}</td></tr>`; }
                 const lo = looseOfDrum(item), svc = isServiceProduct(item);
@@ -5762,14 +5794,31 @@
             document.querySelectorAll('#salesRangePills .pill').forEach(b => b.classList.toggle('active', b.dataset.f === type));
         }
 
+        // Дэлгэц дээр харагдаж буй жагсаалтыг (хайлт, ангилал, эрэмбэ) яг тэр дарааллаар нь татна.
+        // Үйлчилгээ (үлдэгдэлгүй) орохгүй. 20л савны задгай литр тухайн савны мөрөнд тусдаа баганаар.
         function exportInventoryToExcel() {
-            const rows = inventory.map((i, index) => ({
-                "№": index + 1, "Бараа": i.name, "Ангилал": i.category || '', "Үлдэгдэл": i.stock, "Хайрцаг ш": i.boxSize || 1, "Үнэ": i.price
-            }));
+            const filterCat = document.getElementById('filterCategory').value;
+            const items = inventoryVisible().filter(p => !isServiceProduct(p));
+            if (!items.length) return alert('Татах бараа алга.');
+            const stLabel = p => { const st = Number(p.stock) || 0, lo = looseOfDrum(p); if (st <= 0 && !(lo && Number(lo.stock) > 0)) return 'Дууссан'; if (!isLoose(p) && st <= minStockOf(p)) return 'Захиалах'; return 'Хангалттай'; };
+            let sumQty = 0, sumVal = 0;
+            const rows = items.map((p, k) => {
+                const st = Number(p.stock) || 0, lo = looseOfDrum(p), price = Number(p.price) || 0;
+                const val = Math.round(Math.max(0, st) * price + (lo ? Math.max(0, Number(lo.stock) || 0) * (Number(lo.price) || 0) : 0));
+                const sup = suppliers.find(x => x.id === p.supplierId);
+                if (!isLoose(p)) sumQty += Math.max(0, st); sumVal += val;
+                return { '№': k + 1, 'Бараа': p.name || '', 'Ангилал': p.category || '', 'Нийлүүлэгч': sup ? sup.name : '',
+                    'Үлдэгдэл': isLoose(p) ? roundL(st) : st, 'Нэгж': isLoose(p) ? 'л' : lo ? 'сав' : 'ш', 'Задгай (л)': lo ? roundL(lo.stock) : '',
+                    'Доод үлдэгдэл': isLoose(p) ? '' : minStockOf(p), 'Төлөв': stLabel(p), 'Зарах үнэ ₮': price, 'Үнээр дүн ₮': val,
+                    'Нэг хайрцагт (ш)': Number(p.boxSize) > 1 ? Number(p.boxSize) : '' };
+            });
+            rows.push({ 'Бараа': 'НИЙТ', 'Үлдэгдэл': sumQty, 'Нэгж': 'ш + сав', 'Үнээр дүн ₮': sumVal });
             const ws = XLSX.utils.json_to_sheet(rows);
+            ws['!cols'] = [5, 34, 18, 16, 10, 6, 10, 12, 12, 13, 14, 14].map(w => ({ wch: w }));
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Inventory");
-            XLSX.writeFile(wb, `Inventory_${new Date().toISOString().slice(0,10)}.xlsx`);
+            XLSX.utils.book_append_sheet(wb, ws, 'Үлдэгдэл');
+            const tag = filterCat && filterCat !== 'Бүгд' ? '_' + String(filterCat).replace(/[^A-Za-z0-9А-Яа-яЁёӨөҮү]+/g, '_') : '';
+            XLSX.writeFile(wb, `Uldegdel${tag}_${localISODate(new Date())}.xlsx`);
         }
 
         function exportSalesToExcel() {
@@ -8258,6 +8307,78 @@
         })();
 
         const PAGE_TITLES = { dashboard: 'Самбар', pos: 'Касс & Бараа', customers: 'Харилцагч', bookings: 'Цаг захиалга', credit: 'Зээл & Төлөлт', reports: 'Борлуулалтын тайлан', manage: 'Удирдлага', receive: 'Бараа хүлээн авах', projects: 'Менежерийн хариуцсан төслүүд', orders: 'Бараа захиалах', web: 'Вэб сайт (everymotors.mn)', mail: 'И-мэйл', edits: 'Баримтын засварууд', check: 'Өгөгдлийн шалгалт', diag: 'Автомашины оношилгоо' };
+        // ================= БАРААНЫ ХӨДӨЛГӨӨН (Тайлан) =================
+        // Сонгосон хугацааны эхэнд байсан, орсон, гарсан, үлдэгдэл. Хөдөлгөөний карттай (productEvents) яг ижил тооцоо.
+        // Орсон = орлого, буцаалт, тооллогоор нэмэгдсэн, сав задалж задгайд нэмсэн. Гарсан = борлуулалт, сав задалсан, тооллогоор хасагдсан, актлалт.
+        let mvPeriod = 'this', mvData = null, mvRows = [];
+        function mvRange() {
+            const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+            if (mvPeriod === 'prev') return [new Date(y, m - 1, 1), new Date(y, m, 1)];
+            if (mvPeriod === 'custom') {
+                const f = document.getElementById('mvFrom').value, t = document.getElementById('mvTo').value;
+                const from = f ? new Date(f + 'T00:00:00') : new Date(y, m, 1), to = t ? new Date(t + 'T00:00:00') : new Date(y, m, n.getDate());
+                return [from, new Date(to.getFullYear(), to.getMonth(), to.getDate() + 1)];
+            }
+            return [new Date(y, m, 1), new Date(y, m, n.getDate() + 1)];
+        }
+        function setMovePeriod(k) {
+            mvPeriod = k;
+            document.querySelectorAll('#mvPills .pill').forEach(b => b.classList.toggle('active', b.dataset.mv === k));
+            document.getElementById('mvCustom').style.display = k === 'custom' ? 'inline-flex' : 'none';
+            if (k === 'custom' && !document.getElementById('mvFrom').value) {
+                const [f, t] = mvRange(); document.getElementById('mvFrom').value = localISODate(f); document.getElementById('mvTo').value = localISODate(new Date(t - 864e5));
+            }
+            renderMoves();
+        }
+        async function loadMoves() {
+            if (currentUserRole !== 'admin') return;
+            document.getElementById('mvBody').innerHTML = '<tr><td colspan="5" class="rc-empty">Ачаалж байна...</td></tr>';
+            const [drumOps, writeoffs] = await Promise.all([loadDrumOps(), loadWriteoffs()]);
+            mvData = { drumOps, writeoffs };
+            renderMoves();
+        }
+        function renderMoves() {
+            if (currentUserRole !== 'admin' || currentPage !== 'reports') return;
+            if (!mvData) { loadMoves(); return; }
+            const [from, to] = mvRange();
+            const catSel = document.getElementById('mvCat'), cv = catSel.value || 'Бүгд';
+            const cats = [...new Set(inventory.filter(p => !isServiceProduct(p)).map(p => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'mn'));
+            catSel.innerHTML = '<option value="Бүгд">-- Бүх ангилал --</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+            catSel.value = cats.includes(cv) ? cv : 'Бүгд';
+            const q = document.getElementById('mvSearch').value.trim().toLowerCase(), only = document.getElementById('mvOnlyMoved').checked;
+            mvRows = inventory.filter(p => !isServiceProduct(p) && (catSel.value === 'Бүгд' || p.category === catSel.value) && (!q || String(p.name || '').toLowerCase().includes(q)))
+                .map(p => {
+                    const { ev, start } = productEvents(p, mvData.drumOps, mvData.writeoffs), r = v => isLoose(p) ? roundL(v) : Math.round(v);
+                    let open = start, inQ = 0, outQ = 0;
+                    ev.forEach(e => { if (!e.qty) return; if (e.t < from) open += e.qty; else if (e.t < to) { if (e.qty > 0) inQ += e.qty; else outQ -= e.qty; } });
+                    return { p, name: p.name || '', cat: p.category || '', loose: isLoose(p), open: r(open), inQ: r(inQ), outQ: r(outQ), end: r(open + inQ - outQ) };
+                })
+                .filter(x => !only || x.inQ || x.outQ)
+                .sort((a, b) => a.cat.localeCompare(b.cat, 'mn') || a.name.localeCompare(b.name, 'mn'));
+            const neg = mvRows.filter(x => x.end < 0 || x.open < 0).length;
+            document.getElementById('mvNote').innerHTML = `<b>${fmtD(from)} – ${fmtD(new Date(to - 864e5))}</b> · ${mvRows.length} бараа. Мөр дээр дарвал юунаас бүрдсэнийг харна.${neg ? ` <span class="rc-err">⚠️ ${neg} барааны үлдэгдэл хасах руу орсон — бүртгэл дутуу байж магадгүй (улаанаар).</span>` : ''}`;
+            const f = (x, v) => x.loose ? fmtL(v) + ' л' : v;
+            let lastCat = null;
+            document.getElementById('mvBody').innerHTML = mvRows.length ? mvRows.map(x => {
+                const head = x.cat !== lastCat ? (lastCat = x.cat, `<tr class="inv-group"><td colspan="5">${esc(x.cat || 'Ангилалгүй')}</td></tr>`) : '';
+                const bad = x.end < 0 || x.open < 0;
+                return head + `<tr style="cursor:pointer;${bad ? ' background:rgba(255,77,94,0.10);' : ''}" onclick="openProductHistory('${esc(x.p.id)}')">
+                    <td>${esc(x.name)}</td>
+                    <td style="text-align:right; color:${x.open < 0 ? 'var(--danger)' : 'inherit'};">${f(x, x.open)}</td>
+                    <td style="text-align:right; color:var(--success);">${x.inQ ? '+' + f(x, x.inQ) : '—'}</td>
+                    <td style="text-align:right; color:var(--danger);">${x.outQ ? '−' + f(x, x.outQ) : '—'}</td>
+                    <td style="text-align:right; font-weight:700; color:${x.end < 0 ? 'var(--danger)' : 'inherit'};">${f(x, x.end)}</td></tr>`;
+            }).join('') : '<tr><td colspan="5" class="rc-empty">Энэ хугацаанд хөдөлгөөн алга.</td></tr>';
+        }
+        function exportMoves() {
+            if (!mvRows.length) return alert('Татах мөр алга.');
+            const [from, to] = mvRange();
+            const rows = mvRows.map((x, k) => ({ '№': k + 1, 'Бараа': x.name, 'Ангилал': x.cat, 'Нэгж': x.loose ? 'л' : 'ш', 'Эхэнд байсан': x.open, 'Орсон (+)': x.inQ, 'Гарсан (−)': x.outQ, 'Үлдэгдэл': x.end }));
+            const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = [5, 34, 18, 6, 13, 11, 11, 11].map(w => ({ wch: w }));
+            const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Хөдөлгөөн');
+            XLSX.writeFile(wb, `Baraanii_hudulguun_${localISODate(from)}_${localISODate(new Date(to - 864e5))}.xlsx`);
+        }
+
         let currentPage = 'dashboard';
         let chartRange = 30;
 
@@ -8274,6 +8395,7 @@
             if (page === 'projects') renderProjects();
             if (page === 'check' && !dcLast) runDataCheck();
             if (page === 'reports' && currentUserRole === 'admin' && !sfStats) loadSfStats();
+            if (page === 'reports' && currentUserRole === 'admin') { mvData = null; renderMoves(); }
             window.scrollTo(0, 0);
         }
 
