@@ -281,6 +281,23 @@
         .web-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
         .web-tabs button { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text-main); cursor: pointer; font-size: 0.85rem; }
         .web-tabs button.on { background: var(--moty-red); border-color: var(--moty-red); color: #fff; }
+        .web-off { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; } .web-off small { color: var(--text-muted); } .web-tabs .web-off button:not(.on) { color: var(--text-muted); }
+        .we-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; margin-bottom: 4px; background: var(--bg-card); border-bottom: 1px solid var(--border); }
+        .we-state { flex: 1; min-width: 190px; font-size: 0.86rem; color: var(--text-muted); } .we-state.err { color: var(--danger); font-weight: 600; } .we-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--warning); }
+        .we-bar .btn-sm { min-height: 40px; padding: 0 18px; } .we-bar .btn-sm:disabled { opacity: .4; cursor: default; box-shadow: none; } .we-ghost { background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border); }
+        .we-view { display: flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; } .we-view button { min-height: 38px; padding: 0 13px; border: 0; background: none; color: var(--text-muted); font-size: 0.82rem; cursor: pointer; } .we-view button.on { background: var(--input-bg); color: var(--text-main); font-weight: 700; } .we-view [data-v=e] { display: none; }
+        .we-grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; height: max(560px, calc(100vh - 290px)); }
+        .we-panel { overflow-y: auto; padding-right: 6px; } .we-panel details { border-bottom: 1px solid var(--border); } .we-panel summary { color: var(--text-main); display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; font-weight: 600; font-size: 0.92rem; list-style: none; } .we-panel summary::-webkit-details-marker { display: none; } .we-panel summary i { width: 20px; text-align: center; color: var(--text-muted); } .we-panel summary::after { content: "›"; margin-left: auto; color: var(--text-muted); font-size: 1.2rem; transition: rotate .15s; } .we-panel details[open] summary::after { rotate: 90deg; } .we-panel summary em { font-style: normal; font-size: 0.74rem; color: var(--warning); }
+        .we-fs { padding: 2px 2px 16px; } .we-f { margin-bottom: 13px; } .we-f label, .we-parts label { display: block; margin-bottom: 5px; font-size: 0.8rem; color: var(--text-muted); text-transform: none; letter-spacing: 0; } .we-f input, .we-f textarea { width: 100%; font-size: 0.92rem; line-height: 1.5; resize: none; overflow: hidden; } .we-f.chg input, .we-f.chg textarea, #wePrices input.chg { border-color: var(--warning); }
+        .we-def[hidden], .we-sum[hidden] { display: none !important; }
+        .we-def, .we-sum { margin-top: 5px; padding: 3px 0; border: 0; background: none; color: var(--accent-blue); font-size: 0.78rem; cursor: pointer; text-align: left; } .we-sum { color: var(--warning); white-space: nowrap; }
+        .we-prev { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: #04060b; } .we-prev iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; } .we-load { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #a9abb4; background: #04060b; font-size: 0.9rem; } .we-load[hidden] { display: none; }
+        .we-pt table, .we-pt th, .we-pt td { border: 0; } .we-pt th, .we-pt td { border-bottom: 1px solid var(--border); }
+        .we-pt input[type=text] { width: 124px; text-align: right; font-variant-numeric: tabular-nums; } .we-pt th:not(:first-child), .we-pt td:not(:first-child) { text-align: right; } .we-pt td { vertical-align: top; } .we-pt .we-sum { display: block; margin-left: auto; } .we-pt .we-sum[hidden] { display: none; } .we-pt input[type=checkbox] { width: 20px; height: 20px; margin-top: 10px; } .we-pt tr.off td:first-child { opacity: .5; }
+        .we-parts { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 18px; } .we-parts input { width: 180px; text-align: right; }
+        @media (max-width: 999px) { .we-state { flex-basis: 100%; } .we-view { margin-right: auto; } .web-off { margin-left: 0; } .we-view [data-v=e] { display: block; } .we-grid { display: block; height: auto; } .we-panel { overflow: visible; } .we-prev { height: 72vh; } .we-grid[data-v=e] .we-prev, .we-grid:not([data-v=e]) .we-panel { display: none; } }
+        @media (max-width: 760px) { .we-view button { padding: 0 9px; } .we-bar .btn-sm { padding: 0 14px; } .we-pt { max-height: none !important; } .we-pt thead { display: none; } .we-pt tr { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 6px 8px; padding: 12px 0; border-bottom: 1px solid var(--border); } .we-pt td, .we-pt td:not(:first-child) { padding: 0; border: 0; text-align: left; } .we-pt td:first-child { grid-column: 1 / 3; } .we-pt td:last-child { grid-column: 3; grid-row: 1; } .we-pt td[data-l]::before { content: attr(data-l); display: block; font-size: 0.72rem; color: var(--text-muted); } .we-pt input[type=text] { width: 100%; padding-left: 4px; padding-right: 6px; font-size: 16px; letter-spacing: -.03em; } .we-pt input[type=checkbox] { margin-top: 2px; } .we-pt .we-sum { white-space: normal; margin-left: 0; } }
+        @media (max-width: 480px) { .we-pt input[type=text] { font-size: 14px; padding-left: 2px; padding-right: 5px; letter-spacing: -.05em; } }
         .web-thumb { width: 46px; height: 46px; object-fit: contain; border-radius: 8px; background: rgba(255,255,255,0.05); }
         .web-form .form-group { margin-bottom: 10px; }
         .web-form textarea { min-height: 120px; width: 100%; }
@@ -640,18 +657,17 @@
 
         <div class="card admin-only" data-page="web" style="display:none;">
             <div class="card-header">
-                <h2><i class="fa-solid fa-globe"></i> everymotors.mn удирдлага</h2>
-                <a class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); text-decoration:none;" href="https://everymotors.mn" target="_blank" rel="noopener">Сайтыг нээх ↗</a>
+                <h2><i class="fa-solid fa-globe"></i> Вэб сайт</h2>
+                <a class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); text-decoration:none;" href="https://duka1125.github.io/everymotors-web/" target="_blank" rel="noopener">Сайтыг нээх ↗</a>
             </div>
-            <p class="rc-help">Энд оруулсан бараа, брэнд, зөвлөгөө, холбоо барих мэдээлэл вэб сайтад шууд харагдана. Кассын өртөг, үлдэгдэл вэб сайтад огт харагдахгүй.</p>
             <div class="web-tabs" id="webTabs">
-                <button data-w="webOrders" class="on" onclick="webTab('webOrders')">Захиалга</button>
+                <button data-w="home" class="on" onclick="webTab('home')"><i class="fa-solid fa-pen-to-square"></i> Сайт засах</button>
+                <button data-w="shocks" onclick="webTab('shocks')"><i class="fa-solid fa-tags"></i> Үнэ</button>
+                <button data-w="webOrders" onclick="webTab('webOrders')"><i class="fa-solid fa-comment-dots"></i> Санал хүсэлт <span class="sb-count" id="weNew" style="display:none;"></span></button>
+                <span class="web-off"><small>Шинэ сайтад харагдахгүй:</small>
                 <button data-w="webProducts" onclick="webTab('webProducts')">Бараа</button>
                 <button data-w="webBrands" onclick="webTab('webBrands')">Брэнд</button>
-                <button data-w="webPosts" onclick="webTab('webPosts')">Зөвлөгөө</button>
-                <button data-w="home" onclick="webTab('home')">Нүүр хуудасны текст</button>
-                <button data-w="shocks" onclick="webTab('shocks')">Амортизаторын үнэ</button>
-                <button data-w="contact" onclick="webTab('contact')">Холбоо барих</button>
+                <button data-w="webPosts" onclick="webTab('webPosts')">Зөвлөгөө</button></span>
             </div>
             <div id="webBody"></div>
         </div>
@@ -7852,85 +7868,12 @@
 
         // ===================== ВЭБ САЙТ (everymotors.mn) =====================
         const webData = { webProducts: [], webBrands: [], webPosts: [], webOrders: [], contact: {}, home: {}, shocks: {} };
-        let webCur = 'webOrders', webEdit = null;
+        let webCur = 'home', webEdit = null;
         const WEB_CATS = { shock: 'Амортизатор', susp: 'Пүрш, тюнинг', seat: 'Суудал', oil: "Moty's тос", carbon: 'Carbon', merch: 'Merch' };
         const WEB_ORDER_ST = { new: 'Шинэ', contacted: 'Холбогдсон', done: 'Дууссан', cancelled: 'Цуцалсан' };
-        const WEB_ORDER_TYPE = { order: 'Захиалга', preorder: 'Урьдчилсан', request: 'Хүсэлт' };
+        const WEB_ORDER_TYPE = { order: 'Захиалга', preorder: 'Урьдчилсан', request: 'Санал хүсэлт' };
         function webBrandOpts() { return [['em', 'Every Motors (өөрийн бараа, merch)'], ...webData.webBrands.map(b => [b.key || b.id, b.name || b.id])]; }
-        // everymotors.mn нүүр хуудасны текст: def нь сайтын одоогийн үндсэн текст
-        const WEB_HOME_FIELDS = [
-            {"t": "head", "k": "h0", "l": "Нүүр"},
-            {"k": "heroTitle", "l": "Том гарчиг", "def": "Монголын цаг уур, замын нөхцөлд тохируулан бүтээсэн", "t": "textarea"},
-            {"k": "heroText", "l": "Гарчгийн доорх бичиг", "def": "Нийтдээ 8 жилийн хугацаанд 100,000-⁠аас дээш амортизаторыг 10,000 км баталгаатайгаар хэрэглэгчиддээ хүргэсэн.", "t": "textarea"},
-            {"t": "head", "k": "h3", "l": "Үнийн хэсэг"},
-            {"k": "catalogTitle", "l": "Гарчиг", "def": "Амортизаторын үнэ"},
-            {"t": "head", "k": "h5", "l": "Амортизаторын бүтэц"},
-            {"k": "insideTitle", "l": "Гарчиг", "def": "Амортизаторын бүтэц"},
-            {"k": "i1t", "l": "1-р тайлбар: нэр", "def": "Гол"},
-            {"k": "i1d", "l": "1-р тайлбар: текст", "def": "Сальник нь амортизаторын голыг тулж түшиж, савлуулахгүй байх үүрэгтэй.", "t": "textarea"},
-            {"k": "i2t", "l": "2-р тайлбар: нэр", "def": "Сальник"},
-            {"k": "i2d", "l": "2-р тайлбар: текст", "def": "Амортизаторын хамгийн чухал эд анги. Тос, газыг гадагшлуулахгүй барьж байдаг. RUNS амортизатор нь хамгийн сүүлийн үеийн технологиор бүтсэн сальник хэрэглэдэг.", "t": "textarea"},
-            {"k": "i3t", "l": "3-р тайлбар: нэр", "def": "Пүршний таваг"},
-            {"k": "i3d", "l": "3-р тайлбар: текст", "def": "Toyota Harrier 4WD автомашины хойд амортизаторын пүршний тавгийг 10 мм өндөрлөж өгснөөр 10 мм өндөр болохоос гадна дугуйн хэмжээг томруулах боломжтой.", "t": "textarea"},
-            {"k": "i4t", "l": "4-р тайлбар: нэр", "def": "IDEMITSU тос"},
-            {"k": "i4d", "l": "4-р тайлбар: текст", "def": "Манай орны −40°C-ийн хүйтэнд, өргөн уудам нутгаар хол зам туулахад өндөр халалтад тэсвэртэй байхаар Япон улсын IDEMITSU амортизаторын тосыг ашигладаг. −50°C-ийн хүйтэн болон +140°C-ийн өндөр халалтад тэсвэртэй.", "t": "textarea"},
-            {"k": "i5t", "l": "5-р тайлбар: нэр", "def": "Их бие төмрийн зузаан"},
-            {"k": "i5d", "l": "5-р тайлбар: текст", "def": "Harrier, RX, NX, Highlander, RAV4, Vanguard, Alphard 3.5 мм. Camry 2.7 мм. Prius, SAI 2.4 мм.", "t": "textarea"},
-            {"t": "head", "k": "h17", "l": "Хэрхэн бүтээдэг вэ"},
-            {"k": "madeTitle", "l": "Гарчиг", "def": "Бүтээгдэхүүний танилцуулга"},
-            {"k": "m1t", "l": "1. Гарчиг", "def": "Японы инженерүүдтэй хамтын ажиллагаа"},
-            {"k": "m1d", "l": "1. Текст", "def": "RUNS амортизаторыг анх 2017 онд Япон улсын Final Konnexion брэндийн инженерүүдтэй хамтран шинээр зохион бүтээж худалдаанд гаргасан. Final Konnexion, RS★R, Kazama Auto Service зэрэг брэндийн инженерүүдтэй өнөөг хүртэл хамтран ажиллаж, бүтээгдэхүүн хөгжүүлэлтийг хийсээр байна.", "t": "textarea"},
-            {"k": "m2t", "l": "2. Гарчиг", "def": "Солонгос улс дахь үйлдвэр"},
-            {"k": "m2d", "l": "2. Текст", "def": "RUNS брэндийн амортизатор болон бусад явах эд ангийн бүтээгдэхүүнийг дэлхийд хүлээн зөвшөөрөгддөг Япон технологиор, TS16949/ISO 14001 чанарын шаардлага хангасан Солонгос улс дахь үйлдвэрт үйлдвэрлэж байна.", "t": "textarea"},
-            {"k": "m3t", "l": "3. Гарчиг", "def": "RUNS Mongolia Version"},
-            {"k": "m3d", "l": "3. Текст", "def": "Үйлдвэрээс тавигддаг OEM амортизаторын үндсэн бүтэц, тохиргоог ашиглан, Монгол хэрэглэгчдийн хүсэл шаардлагад нийцүүлэн онцлог давуу талыг шингээж өгсөн.", "t": "textarea"},
-            {"k": "m4t", "l": "4. Гарчиг", "def": "Онцлог давуу тал"},
-            {"k": "m4d", "l": "4. Текст", "def": "Зөвхөн манай орны цаг уур, замын нөхцөлд тусгайлан хийгдэж, жил бүр шинэчлэлт хийгддэг.", "t": "textarea"},
-            {"t": "head", "k": "h27", "l": "Пүрш, таваг"},
-            {"k": "partsTitle", "l": "Гарчиг", "def": "Пүрш, таваг", "t": "textarea"},
-            {"k": "springPrice", "l": "Пүршний доод үнэ, 1 ширхэг (₮)", "t": "number", "def": 179000},
-            {"k": "mountPrice", "l": "Тавагны үнэ, 1 ширхэг (₮)", "t": "number", "def": 95000},
-            {"t": "head", "k": "h31", "l": "Moty's"},
-            {"k": "motysTitle", "l": "Гарчиг", "def": "Япон мотор тос"},
-            {"k": "motysText", "l": "Текст", "def": "2022 оноос эхлэн Moty's брэндийн бүтээгдэхүүнүүдийг албан ёсны эрхтэйгээр худалдаалж байна.", "t": "textarea"},
-            {"t": "head", "k": "h34", "l": "Бидний тухай"},
-            {"k": "aboutTitle", "l": "Гарчиг", "def": "Бидний тухай"},
-            {"k": "photoCap", "l": "Зургийн доорх бичиг", "def": "RUNS Racing Team"},
-            {"k": "about", "l": "Компанийн түүх", "def": "Эвримоторс ХХК нь 2017 онд автомашины явах эд анги, сэлбэг худалдааны чиглэлээр үүсгэн байгуулагдсанаас хойш үйл ажиллагаагаа жилээс жилд өргөжүүлэн Японы инженерүүдтэй хамтран олон удаагийн туршилтын үндсэн дээр Монгол орны байгаль, цаг уурын нөхцөлд тохирсон баталгаатай бүтээгдэхүүнийг хэрэглэгчдэдээ хүргэн ажиллаж байна.", "t": "textarea"},
-            {"t": "head", "k": "h38", "l": "Хамтрагч брэндүүд"},
-            {"k": "brandsTitle", "l": "Гарчиг", "def": "Хамтран ажилладаг брэндүүд"},
-            {"k": "b_kazama", "l": "Kazama Auto", "def": "Автомашины шилдэг спорт тоноглол үйлдвэрлэгч Kazama Auto брэндтэй 2019 оноос эхлэн Монгол дахь албан ёсны эрхийг аван хамтран ажиллаж байна.", "t": "textarea"},
-            {"k": "b_moty", "l": "Moty’s", "def": "Автомашин үйлдвэрлэгчид, авто уралдааны тамирчид, авто инженерүүд, хэрэглэгчдийн дунд моторыг хамгаалагч тос гэдгээрээ хүлээн зөвшөөрөгдөж чадсан. 2022 оноос эхлэн Moty's брэндийн бүтээгдэхүүнүүдийг албан ёсны эрхтэйгээр худалдаалж байна.", "t": "textarea"},
-            {"k": "b_rsr", "l": "RS★R", "def": "Алдарт Ti2000 пүрш бол тус брэндийн нэрийн хуудас болж олон улсад танигдсан. 2023 оноос эхлэн албан ёсны эрхийг аван хамтарсан бүтээгдэхүүн гаргахаар ажиллаж байна.", "t": "textarea"},
-            {"k": "b_bride", "l": "BRIDE", "def": "Спорт суудал үйлдвэрлэгч BRIDE брэндтэй 2023 оноос хамтын ажиллагаагаа эхлүүлсэн. Спорт жолоодлого болон холын жолоодлогод жолоочийн аюулгүй, тав тухтай байлгах чухал зүйл бол яах аргагүй сайн суудал юм.", "t": "textarea"},
-            {"t": "head", "k": "h44", "l": "Холбоо барих"},
-            {"k": "contactTitle", "l": "Гарчиг", "def": "Хэрвээ та бидэнтэй хамтран ажиллах бол"},
-            {"k": "addressHint", "l": "Хаягийн тайлбар", "def": "Улаан тоосгон байшин. 25-р эмийн сангаас Гэмтлийн эмнэлэг рүү явах дунд зам дагуу, CU болон Korea Town-ы эсрэг талд.", "t": "textarea"},
-        ];
-        const WEB_SHOCKS = [
-            {"id": "harrier30", "name": "Toyota Harrier 30, 35, 38 (2003–2012)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
-            {"id": "harrier60", "name": "Toyota Harrier 60, 65 (2014–2019)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
-            {"id": "rx2009", "name": "Lexus RX330, RX350, RX450 (2009–2014)", "set": 1196000, "front": 299000, "rear": 299000, "off": false},
-            {"id": "rx2015", "name": "Lexus RX450 (2015–2021)", "set": 1356000, "front": 339000, "rear": 339000, "off": false},
-            {"id": "nx", "name": "Lexus NX200t, NX300h (2014–2020)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
-            {"id": "highlander", "name": "Toyota Highlander (2009–2011)", "set": 1196000, "front": 299000, "rear": 299000, "off": false},
-            {"id": "rav4", "name": "Toyota RAV4, Vanguard (2005–2016)", "set": 960000, "front": 240000, "rear": 240000, "off": false},
-            {"id": "prius20", "name": "Toyota Prius 20", "set": 760000, "front": 200000, "rear": 180000, "off": false},
-            {"id": "prius30", "name": "Toyota Prius 30", "set": 760000, "front": 200000, "rear": 180000, "off": false},
-            {"id": "prius40", "name": "Toyota Prius 40, 41", "set": 840000, "front": 210000, "rear": 210000, "off": false},
-            {"id": "prius50", "name": "Toyota Prius 50", "set": 840000, "front": 210000, "rear": 210000, "off": false},
-            {"id": "sai", "name": "Toyota SAI", "set": 840000, "front": 210000, "rear": 210000, "off": false},
-            {"id": "camry50", "name": "Toyota Camry 50 (2011–2017)", "set": 960000, "front": 240000, "rear": 240000, "off": false},
-            {"id": "camry50long", "name": "Toyota Camry 50 Long, 10 мм өндөр (2011–2017)", "set": 996000, "front": 249000, "rear": 249000, "off": false},
-            {"id": "alphard10", "name": "Toyota Alphard, Vellfire 10 (2002–2008)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
-            {"id": "alphard20", "name": "Toyota Alphard, Vellfire 20 (2008–2015)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
-        ];
-        const webShock = m => ({ ...m, ...(webData.shocks[m.id] || {}) });
         const WEB_SCHEMA = {
-            home: { title: 'Нүүр хуудасны текст', fields: WEB_HOME_FIELDS },
-            shocks: { title: 'Амортизаторын үнэ', fields: [
-                { k: 'set', l: '4 ширхгийн үнэ (₮) *', t: 'number', req: 1 }, { k: 'front', l: 'Урд, 1 ширхэг (₮) *', t: 'number', req: 1 },
-                { k: 'rear', l: 'Хойд, 1 ширхэг (₮) *', t: 'number', req: 1 }, { k: 'off', l: 'Түр дууссан', t: 'check' }] },
             webProducts: { title: 'Бараа', fields: [
                 { k: 'name', l: 'Барааны нэр *', req: 1 }, { k: 'brand', l: 'Брэнд', t: 'select', opts: webBrandOpts },
                 { k: 'category', l: 'Ангилал', t: 'select', opts: () => Object.entries(WEB_CATS) }, { k: 'fits', l: 'Тохирох машин / тайлбар' },
@@ -7944,10 +7887,7 @@
                 { k: 'url', l: 'Албан ёсны вэб сайт (https://...)' }, { k: 'order', l: 'Дараалал', t: 'number', def: 100 }, { k: 'active', l: 'Сайтад харуулах', t: 'check', def: true }] },
             webPosts: { title: 'Зөвлөгөө', fields: [
                 { k: 'title', l: 'Гарчиг *', req: 1 }, { k: 'body', l: 'Агуулга', t: 'textarea' },
-                { k: 'order', l: 'Дараалал', t: 'number', def: 100 }, { k: 'active', l: 'Сайтад харуулах', t: 'check', def: true }] },
-            contact: { title: 'Холбоо барих', fields: [
-                { k: 'address', l: 'Хаяг' }, { k: 'phones', l: 'Утас (таслалаар тусгаарлана, эхнийх нь гол дугаар)' }, { k: 'email', l: 'И-мэйл' },
-                { k: 'hours', l: 'Ажлын цаг' }, { k: 'facebook', l: 'Facebook' }] }
+                { k: 'order', l: 'Дараалал', t: 'number', def: 100 }, { k: 'active', l: 'Сайтад харуулах', t: 'check', def: true }] }
         };
         const WEB_SEED_BRANDS = [
             { key: 'runs', name: 'RUNS', country: 'Монгол', type: 'Амортизатор, пүрш', desc: 'Every Motors-ийн өөрийн брэнд.', order: 1 },
@@ -7957,40 +7897,245 @@
             { key: 'kic', name: 'KIC', country: 'Солонгос', type: 'Амортизатор', desc: 'Солонгосын Ансан хотод төвтэй амортизатор үйлдвэрлэгч.', order: 5 },
             { key: 'motys', name: "Moty's", country: 'Япон', type: 'Тос тосолгоо', desc: 'Японы өндөр гүйцэтгэлийн тос тосолгооны материал.', order: 6 }];
 
+        // ===== САЙТ ЗАСАХ: зүүн талд бичнэ, баруун талд сайт шууд өөрчлөгдөж харагдана. Хадгалах хүртэл зочдод харагдахгүй =====
+        const WEB_SITE = 'https://duka1125.github.io/everymotors-web/', WEB_ORIGINS = ['https://duka1125.github.io', 'https://everymotors.mn', 'https://www.everymotors.mn'];
+        const WEB_SECS = [
+            { l: "Нүүр", i: 'fa-house', f: [
+                {"k": "heroTitle", "l": "Том гарчиг", "def": "Монголын цаг уур, замын нөхцөлд тохируулан бүтээсэн", "big": 1, "d": "home"},
+                {"k": "heroText", "l": "Гарчгийн доорх тайлбар", "def": "Нийтдээ 8 жилийн хугацаанд 100,000-⁠аас дээш амортизаторыг 10,000 км баталгаатайгаар хэрэглэгчиддээ хүргэсэн.", "big": 1, "d": "home"},
+            ] },
+            { l: "Бүтээгдэхүүний танилцуулга", i: 'fa-circle-info', f: [
+                {"k": "madeTitle", "l": "Хэсгийн гарчиг", "def": "Бүтээгдэхүүний танилцуулга", "d": "home"},
+                {"k": "m1t", "l": "1-р баганын гарчиг", "def": "Японы инженерүүдтэй хамтын ажиллагаа", "d": "home"},
+                {"k": "m1d", "l": "1-р баганын тайлбар", "def": "RUNS амортизаторыг анх 2017 онд Япон улсын Final Konnexion брэндийн инженерүүдтэй хамтран шинээр зохион бүтээж худалдаанд гаргасан. Final Konnexion, RS★R, Kazama Auto Service зэрэг брэндийн инженерүүдтэй өнөөг хүртэл хамтран ажиллаж, бүтээгдэхүүн хөгжүүлэлтийг хийсээр байна.", "big": 1, "d": "home"},
+                {"k": "m2t", "l": "2-р баганын гарчиг", "def": "Солонгос улс дахь үйлдвэр", "d": "home"},
+                {"k": "m2d", "l": "2-р баганын тайлбар", "def": "RUNS брэндийн амортизатор болон бусад явах эд ангийн бүтээгдэхүүнийг дэлхийд хүлээн зөвшөөрөгддөг Япон технологиор, TS16949/ISO 14001 чанарын шаардлага хангасан Солонгос улс дахь үйлдвэрт үйлдвэрлэж байна.", "big": 1, "d": "home"},
+                {"k": "m3t", "l": "3-р баганын гарчиг", "def": "RUNS Mongolia Version", "d": "home"},
+                {"k": "m3d", "l": "3-р баганын тайлбар", "def": "Үйлдвэрээс тавигддаг OEM амортизаторын үндсэн бүтэц, тохиргоог ашиглан, Монгол хэрэглэгчдийн хүсэл шаардлагад нийцүүлэн онцлог давуу талыг шингээж өгсөн.", "big": 1, "d": "home"},
+                {"k": "m4t", "l": "4-р баганын гарчиг", "def": "Онцлог давуу тал", "d": "home"},
+                {"k": "m4d", "l": "4-р баганын тайлбар", "def": "Зөвхөн манай орны цаг уур, замын нөхцөлд тусгайлан хийгдэж, жил бүр шинэчлэлт хийгддэг.", "big": 1, "d": "home"},
+            ] },
+            { l: "Үнийн жагсаалт", i: 'fa-tags', f: [
+                {"k": "catalogTitle", "l": "Хэсгийн гарчиг", "def": "Амортизаторын үнэ", "d": "home"},
+            ] },
+            { l: "Амортизаторын бүтэц", i: 'fa-gears', f: [
+                {"k": "insideTitle", "l": "Хэсгийн гарчиг", "def": "Амортизаторын бүтэц", "d": "home"},
+                {"k": "i1t", "l": "1-р эд ангийн нэр", "def": "Гол", "d": "home"},
+                {"k": "i1d", "l": "1-р эд ангийн тайлбар", "def": "Сальник нь амортизаторын голыг тулж түшиж, савлуулахгүй байх үүрэгтэй.", "big": 1, "d": "home"},
+                {"k": "i2t", "l": "2-р эд ангийн нэр", "def": "Сальник", "d": "home"},
+                {"k": "i2d", "l": "2-р эд ангийн тайлбар", "def": "Амортизаторын хамгийн чухал эд анги. Тос, газыг гадагшлуулахгүй барьж байдаг. RUNS амортизатор нь хамгийн сүүлийн үеийн технологиор бүтсэн сальник хэрэглэдэг.", "big": 1, "d": "home"},
+                {"k": "i3t", "l": "3-р эд ангийн нэр", "def": "Пүршний таваг", "d": "home"},
+                {"k": "i3d", "l": "3-р эд ангийн тайлбар", "def": "Toyota Harrier 4WD автомашины хойд амортизаторын пүршний тавгийг 10 мм өндөрлөж өгснөөр 10 мм өндөр болохоос гадна дугуйн хэмжээг томруулах боломжтой.", "big": 1, "d": "home"},
+                {"k": "i4t", "l": "4-р эд ангийн нэр", "def": "IDEMITSU тос", "d": "home"},
+                {"k": "i4d", "l": "4-р эд ангийн тайлбар", "def": "Манай орны −40°C-ийн хүйтэнд, өргөн уудам нутгаар хол зам туулахад өндөр халалтад тэсвэртэй байхаар Япон улсын IDEMITSU амортизаторын тосыг ашигладаг. −50°C-ийн хүйтэн болон +140°C-ийн өндөр халалтад тэсвэртэй.", "big": 1, "d": "home"},
+                {"k": "i5t", "l": "5-р эд ангийн нэр", "def": "Их бие төмрийн зузаан", "d": "home"},
+                {"k": "i5d", "l": "5-р эд ангийн тайлбар", "def": "Harrier, RX, NX, Highlander, RAV4, Vanguard, Alphard 3.5 мм. Camry 2.7 мм. Prius, SAI 2.4 мм.", "big": 1, "d": "home"},
+            ] },
+            { l: "Пүрш, таваг", i: 'fa-circle-notch', f: [
+                {"k": "partsTitle", "l": "Хэсгийн гарчиг", "def": "Пүрш, таваг", "d": "home"},
+            ] },
+            { l: "Moty's тос", i: 'fa-oil-can', f: [
+                {"k": "motysTitle", "l": "Гарчиг", "def": "Япон мотор тос", "d": "home"},
+                {"k": "motysText", "l": "Тайлбар", "def": "2022 оноос эхлэн Moty's брэндийн бүтээгдэхүүнүүдийг албан ёсны эрхтэйгээр худалдаалж байна.", "big": 1, "d": "home"},
+            ] },
+            { l: "Бидний тухай", i: 'fa-building', f: [
+                {"k": "aboutTitle", "l": "Хэсгийн гарчиг", "def": "Бидний тухай", "d": "home"},
+                {"k": "about", "l": "Компанийн танилцуулга", "def": "Эвримоторс ХХК нь 2017 онд автомашины явах эд анги, сэлбэг худалдааны чиглэлээр үүсгэн байгуулагдсанаас хойш үйл ажиллагаагаа жилээс жилд өргөжүүлэн Японы инженерүүдтэй хамтран олон удаагийн туршилтын үндсэн дээр Монгол орны байгаль, цаг уурын нөхцөлд тохирсон баталгаатай бүтээгдэхүүнийг хэрэглэгчдэдээ хүргэн ажиллаж байна.", "big": 1, "d": "home"},
+                {"k": "photoCap", "l": "Зургийн доорх бичиг", "def": "RUNS Racing Team", "d": "home"},
+            ] },
+            { l: "Хамтрагч брэндүүд", i: 'fa-handshake', f: [
+                {"k": "brandsTitle", "l": "Хэсгийн гарчиг", "def": "Хамтран ажилладаг брэндүүд", "d": "home"},
+                {"k": "b_kazama", "l": "Kazama Auto", "def": "Автомашины шилдэг спорт тоноглол үйлдвэрлэгч Kazama Auto брэндтэй 2019 оноос эхлэн Монгол дахь албан ёсны эрхийг аван хамтран ажиллаж байна.", "big": 1, "d": "home"},
+                {"k": "b_moty", "l": "Moty's", "def": "Автомашин үйлдвэрлэгчид, авто уралдааны тамирчид, авто инженерүүд, хэрэглэгчдийн дунд моторыг хамгаалагч тос гэдгээрээ хүлээн зөвшөөрөгдөж чадсан. 2022 оноос эхлэн Moty's брэндийн бүтээгдэхүүнүүдийг албан ёсны эрхтэйгээр худалдаалж байна.", "big": 1, "d": "home"},
+                {"k": "b_rsr", "l": "RS★R", "def": "Алдарт Ti2000 пүрш бол тус брэндийн нэрийн хуудас болж олон улсад танигдсан. 2023 оноос эхлэн албан ёсны эрхийг аван хамтарсан бүтээгдэхүүн гаргахаар ажиллаж байна.", "big": 1, "d": "home"},
+                {"k": "b_bride", "l": "BRIDE", "def": "Спорт суудал үйлдвэрлэгч BRIDE брэндтэй 2023 оноос хамтын ажиллагаагаа эхлүүлсэн. Спорт жолоодлого болон холын жолоодлогод жолоочийн аюулгүй, тав тухтай байлгах чухал зүйл бол яах аргагүй сайн суудал юм.", "big": 1, "d": "home"},
+            ] },
+            { l: "Холбоо барих", i: 'fa-phone', f: [
+                {"k": "contactTitle", "l": "Гарчиг", "def": "Хэрвээ та бидэнтэй хамтран ажиллах бол", "d": "home"},
+                {"k": "address", "l": "Хаяг", "def": "Баянгол дүүрэг, 3-р хороо, RUNS house", "d": "contact"},
+                {"k": "addressHint", "l": "Хаягийн тайлбар", "def": "Улаан тоосгон байшин. 25-р эмийн сангаас Гэмтлийн эмнэлэг рүү явах дунд зам дагуу, CU болон Korea Town-ы эсрэг талд.", "big": 1, "d": "home"},
+                {"k": "phones", "l": "Утас (8 орон)", "def": "7575 1595", "d": "contact"},
+                {"k": "hours", "l": "Ажлын цаг", "def": "Өдөр бүр 10:00–19:00, Мягмар гарагт амарна.", "d": "contact"},
+                {"k": "email", "l": "И-мэйл", "def": "info@everymotors.mn", "d": "contact"},
+            ] },
+            { l: "Санал хүсэлтийн маягт", i: 'fa-comment-dots', f: [
+                {"k": "feedTitle", "l": "Гарчиг", "def": "Санал хүсэлт", "d": "home"},
+                {"k": "feedText", "l": "Тайлбар", "def": "Бид тан руу эргэж залгана.", "d": "home"},
+            ] },
+        ];
+        const WEB_PARTS = [{ d: 'home', k: 'springPrice', l: 'Пүршний доод үнэ, 1 ширхэг', def: 179000 }, { d: 'home', k: 'mountPrice', l: 'Тавагны үнэ, 1 ширхэг', def: 95000 }];
+        const WEB_SHOCKS = [
+            {"id": "harrier30", "name": "Toyota Harrier 30, 35, 38", "yr": "2003–2012", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+            {"id": "harrier60", "name": "Toyota Harrier 60, 65", "yr": "2014–2019", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+            {"id": "rx2009", "name": "Lexus RX330, RX350, RX450", "yr": "2009–2014", "set": 1196000, "front": 299000, "rear": 299000, "off": false},
+            {"id": "rx2015", "name": "Lexus RX450", "yr": "2015–2021", "set": 1356000, "front": 339000, "rear": 339000, "off": false},
+            {"id": "nx", "name": "Lexus NX200t, NX300h", "yr": "2014–2020", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+            {"id": "highlander", "name": "Toyota Highlander", "yr": "2009–2011", "set": 1196000, "front": 299000, "rear": 299000, "off": false},
+            {"id": "rav4", "name": "Toyota RAV4, Vanguard", "yr": "2005–2016", "set": 960000, "front": 240000, "rear": 240000, "off": false},
+            {"id": "prius20", "name": "Toyota Prius 20", "yr": "", "set": 760000, "front": 200000, "rear": 180000, "off": false},
+            {"id": "prius30", "name": "Toyota Prius 30", "yr": "", "set": 760000, "front": 200000, "rear": 180000, "off": false},
+            {"id": "prius40", "name": "Toyota Prius 40, 41", "yr": "", "set": 840000, "front": 210000, "rear": 210000, "off": false},
+            {"id": "prius50", "name": "Toyota Prius 50", "yr": "", "set": 840000, "front": 210000, "rear": 210000, "off": false},
+            {"id": "sai", "name": "Toyota SAI", "yr": "", "set": 840000, "front": 210000, "rear": 210000, "off": false},
+            {"id": "camry50", "name": "Toyota Camry 50", "yr": "2011–2017", "set": 960000, "front": 240000, "rear": 240000, "off": false},
+            {"id": "camry50long", "name": "Toyota Camry 50 Long, 10 мм өндөр", "yr": "2011–2017", "set": 996000, "front": 249000, "rear": 249000, "off": false},
+            {"id": "alphard10", "name": "Toyota Alphard, Vellfire 10", "yr": "2002–2008", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+            {"id": "alphard20", "name": "Toyota Alphard, Vellfire 20", "yr": "2008–2015", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+        ];
+        const webDraft = {}, webFields = WEB_SECS.flatMap(s => s.f);   // webDraft: хадгалаагүй өөрчлөлт, түлхүүр нь «баримт.талбар»
+        let webView = 'd', webOrigin = null, webOpenSec = 0, webBusy = false;
+        const webId = f => f.d + '.' + f.k, webNum = n => Number(n).toLocaleString('en-US');
+        const webSaved = f => { const v = (webData[f.d] || {})[f.k]; return v === undefined || v === null || v === '' || v === 0 ? f.def : v; };
+        const webVal = f => webId(f) in webDraft ? webDraft[webId(f)] : webSaved(f);
+        const webShockF = (m, k) => ({ d: 'shocks', k: m.id + '.' + k, def: m[k] });
+        const webShockSaved = (m, k) => { const s = (webData.shocks || {})[m.id] || {}; return k === 'off' ? !!(s.off === undefined ? m.off : s.off) : s[k] > 0 ? s[k] : m[k]; };
+        const webShockVal = (m, k) => { const i = `shocks.${m.id}.${k}`; return i in webDraft ? webDraft[i] : webShockSaved(m, k); };
+        function webPut(id, v, saved) { if (v === saved) delete webDraft[id]; else webDraft[id] = v; webState(); }
+        const webCount = () => Object.keys(webDraft).length;
+        function webState(msg) {
+            const n = webCount(), s = document.getElementById('weState'); if (!s) return;
+            const u = [webData.home, webData.shocks, webData.contact].filter(x => x && x.updatedAt && x.updatedAt.toMillis).sort((x, y) => y.updatedAt.toMillis() - x.updatedAt.toMillis())[0];
+            s.innerHTML = msg ? esc(msg) : n ? `<b class="we-dot"></b> ${n} өөрчлөлт хадгалаагүй байна` : u ? `Сүүлд ${esc(rcDate(u.updatedAt))} · ${esc(u.updatedBy || '')}` : 'Өөрчлөлт алга';
+            s.classList.toggle('err', !!msg);
+            document.getElementById('weSaveAll').disabled = !n || webBusy; document.getElementById('weUndo').disabled = !n || webBusy;
+        }
+        const webBar = extra => `<div class="we-bar"><div class="we-state" id="weState" role="status"></div>${extra || ''}<button class="btn-sm we-ghost" id="weUndo" onclick="webUndo()">Болих</button><button class="btn-sm btn-brand" id="weSaveAll" onclick="webSaveAll()">Хадгалах</button></div>`;
+        function webEditor(body) {
+            if (document.getElementById('weGrid')) { webSync(); return; }
+            if (!body.offsetParent) return webWhenSeen(body);
+            body.innerHTML = webBar(`<div class="we-view" role="group" aria-label="Сайтын харагдац"><button data-v="e" onclick="webSetView('e')">Засах</button><button data-v="d" onclick="webSetView('d')"><i class="fa-solid fa-desktop"></i> Компьютер</button><button data-v="m" onclick="webSetView('m')"><i class="fa-solid fa-mobile-screen"></i> Утас</button></div>`)
+                + `<p class="rc-help" style="margin:0 0 12px;">Сайт дээрх бичвэр дээр дарж эсвэл жагсаалтаас сонгож засна. «Хадгалах» дарсны дараа л зочдод харагдана.</p>
+                <div class="we-grid" id="weGrid"><div class="we-panel" id="wePanel">${WEB_SECS.map((s, i) => `<details ${i === webOpenSec ? 'open' : ''} data-s="${i}"><summary><i class="fa-solid ${s.i}"></i><span>${esc(s.l)}</span><em></em></summary><div class="we-fs">${s.f.map(f => `<div class="we-f" data-id="${webId(f)}"><label for="wf_${f.k}">${esc(f.l)}</label>${f.big ? `<textarea id="wf_${f.k}" rows="2"></textarea>` : `<input type="text" id="wf_${f.k}">`}<button type="button" class="we-def" hidden>Анхны бичвэр рүү буцаах</button></div>`).join('')}</div></details>`).join('')}</div>
+                <div class="we-prev" id="wePrev"><iframe id="weFrame" title="Сайтын урьдчилсан харагдац" src="${WEB_SITE}?edit=1"></iframe><div class="we-load" id="weLoad">Сайтыг ачаалж байна...</div></div></div>`;
+            const panel = document.getElementById('wePanel'), fOf = e => { const w = e.target.closest('.we-f'); return w && webFields.find(f => webId(f) === w.dataset.id); };
+            panel.addEventListener('input', e => { const f = fOf(e); if (!f) return; webGrow(e.target); webPut(webId(f), e.target.value.trim() || f.def, webSaved(f)); webMarks(); webSend('set', f.k); });
+            panel.addEventListener('focusin', e => { const f = e.target.id && e.target.id.startsWith('wf_') && fOf(e); if (f) webSend('focus', f.k); });
+            panel.addEventListener('focusout', e => { const f = fOf(e); if (f && e.target.id.startsWith('wf_') && !e.target.value.trim()) { e.target.value = webVal(f); webGrow(e.target); } });
+            panel.addEventListener('click', e => { if (!e.target.classList.contains('we-def')) return; const f = fOf(e); webPut(webId(f), f.def, webSaved(f)); webSync(); webSend('focus', f.k); });
+            panel.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { if (!d.open) return; webOpenSec = +d.dataset.s; panel.querySelectorAll('details[open]').forEach(o => { if (o !== d) o.open = false; }); d.querySelectorAll('textarea').forEach(webGrow); }));
+            new ResizeObserver(webFit).observe(document.getElementById('wePrev'));
+            webSetView(window.innerWidth < 1000 ? 'e' : webView === 'e' ? 'd' : webView); webSync();
+            setTimeout(() => { const l = document.getElementById('weLoad'); if (l && !l.hidden) l.textContent = 'Сайтын харагдац ачаалагдсангүй. Зүүн талд засаад хадгалж болно.'; }, 15000);
+        }
+        // Хуудас нуугдмал байхад сайтыг ачаалахгүй, нээгдэх үед нь зурна
+        function webWhenSeen(body) { if (body._seen) return; body._seen = new IntersectionObserver(x => { if (x.some(y => y.isIntersecting)) { body._seen.disconnect(); body._seen = null; renderWeb(); } }); body.innerHTML = '<div style="height:40px;"></div>'; body._seen.observe(body.firstElementChild); }
+        const webGrow = t => { if (t.tagName !== 'TEXTAREA') return; t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + 2 + 'px'; };
+        function webMarks() {
+            webFields.forEach(f => { const w = document.querySelector(`.we-f[data-id="${webId(f)}"]`); w.classList.toggle('chg', webId(f) in webDraft); w.querySelector('.we-def').hidden = webVal(f) === f.def; });
+            WEB_SECS.forEach((s, i) => { const n = s.f.filter(f => webId(f) in webDraft).length; document.querySelector(`#wePanel details[data-s="${i}"] em`).textContent = n ? n + ' өөрчлөлт' : ''; });
+        }
+        function webSync() {
+            webFields.forEach(f => { const e = document.getElementById('wf_' + f.k); if (e && document.activeElement !== e) { e.value = webVal(f); webGrow(e); } });
+            webMarks(); webState(); webSend('set');
+        }
+        function webSetView(v) {
+            webView = v; const g = document.getElementById('weGrid'); if (!g) return;
+            g.dataset.v = v; document.querySelectorAll('.we-view button').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); webFit();
+        }
+        function webFit() {
+            const p = document.getElementById('wePrev'), f = document.getElementById('weFrame'); if (!p || !p.clientWidth) return;
+            const w = webView === 'm' ? 390 : 1280, k = Math.min(1, p.clientWidth / w); f.style.width = w + 'px'; f.style.height = p.clientHeight / k + 'px'; f.style.transform = `translateX(${Math.max(0, (p.clientWidth - w * k) / 2)}px) scale(${k})`;
+        }
+        // Урьдчилсан харагдац руу одоогийн (хадгалаагүй) утгуудыг илгээнэ
+        function webSend(t, k) {
+            const fr = document.getElementById('weFrame'); if (!fr || !webOrigin) return;
+            const home = {}, contact = {}; webFields.forEach(f => { (f.d === 'home' ? home : contact)[f.k] = webVal(f); }); WEB_PARTS.forEach(f => { home[f.k] = webVal(f); });
+            const shocks = {}; WEB_SHOCKS.forEach(m => { shocks[m.id] = { set: webShockVal(m, 'set'), front: webShockVal(m, 'front'), rear: webShockVal(m, 'rear'), off: webShockVal(m, 'off') }; });
+            fr.contentWindow.postMessage(t === 'focus' ? { t, k } : { t: 'set', k, home, contact, shocks }, webOrigin);
+        }
+        window.addEventListener('message', e => {
+            const fr = document.getElementById('weFrame'); if (!fr || e.source !== fr.contentWindow || !WEB_ORIGINS.includes(e.origin)) return;
+            const d = e.data || {};
+            if (d.t === 'ready') { webOrigin = e.origin; document.getElementById('weLoad').hidden = true; webSend('set'); }
+            if (d.t === 'pick' && typeof d.k === 'string') webPick(d.k);
+        });
+        function webPick(k) {
+            if (k.startsWith('shock:') || k === 'springPrice' || k === 'mountPrice') {
+                webTab('shocks'); const e = document.getElementById(k.startsWith('shock:') ? 'wp_' + k.slice(6) + '_set' : 'wp_' + k); if (e) { e.scrollIntoView({ block: 'center' }); e.focus(); e.select(); } return;
+            }
+            const i = WEB_SECS.findIndex(s => s.f.some(f => f.k === k)); if (i < 0) return;
+            if (webView !== 'e' && window.innerWidth < 1000) webSetView('e');
+            document.querySelectorAll('#wePanel details').forEach((d, j) => { d.open = j === i; }); webOpenSec = i;
+            const e = document.getElementById('wf_' + k); webGrow(e); e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true });
+        }
+        // ===== ҮНЭ =====
+        function webPrices(body) {
+            if (document.getElementById('wePrices')) { webPriceSync(); return; }
+            const inp = (id, l) => `<input type="text" inputmode="numeric" autocomplete="off" id="wp_${id}" aria-label="${esc(l)}">`;
+            body.innerHTML = webBar() + `<p class="rc-help" style="margin:0 0 12px;">Үнэ дээр дарж шууд засна. Хэд хэдэн үнийг өөрчлөөд нэг дор хадгалж болно.</p><div id="wePrices">
+                <div class="scroll-box we-pt" style="max-height:62vh;"><table><thead><tr><th>Загвар</th><th>4 ширхэг ₮</th><th>Урд, 1 ш ₮</th><th>Хойд, 1 ш ₮</th><th>Түр дууссан</th></tr></thead><tbody>
+                ${WEB_SHOCKS.map(m => `<tr data-m="${m.id}"><td><b>${esc(m.name)}</b>${m.yr ? `<br><small>${esc(m.yr)}</small>` : ''}</td>${[['set', '4 ширхэг'], ['front', 'урд'], ['rear', 'хойд']].map(([k, l]) => `<td data-l="${l}">${inp(m.id + '_' + k, m.name + ', ' + l)}${k === 'set' ? '<button type="button" class="we-sum" hidden></button>' : ''}</td>`).join('')}<td data-l="Түр дууссан"><input type="checkbox" id="wp_${m.id}_off" aria-label="${esc(m.name)}, түр дууссан"></td></tr>`).join('')}</tbody></table></div>
+                <div class="we-parts">${WEB_PARTS.map(f => `<div><label for="wp_${f.k}">${esc(f.l)} (₮)</label>${inp(f.k, f.l)}</div>`).join('')}</div></div>`;
+            const root = document.getElementById('wePrices'), num = v => Number(String(v).replace(/[^\d]/g, ''));
+            const look = e => { const p = e.id.slice(3), f = WEB_PARTS.find(x => x.k === p); if (f) return { id: webId(f), saved: webSaved(f) }; const i = p.lastIndexOf('_'), m = WEB_SHOCKS.find(x => x.id === p.slice(0, i)), k = p.slice(i + 1); return { id: `shocks.${m.id}.${k}`, saved: webShockSaved(m, k) }; };
+            root.addEventListener('input', e => { if (!e.target.id) return; const o = look(e.target); webPut(o.id, e.target.type === 'checkbox' ? e.target.checked : num(e.target.value), o.saved); webPriceMarks(); });
+            root.addEventListener('focusin', e => { if (e.target.type === 'text') e.target.select(); });
+            root.addEventListener('focusout', e => { if (e.target.type === 'text') { const n = num(e.target.value); if (n) e.target.value = webNum(n); else { delete webDraft[look(e.target).id]; webPriceSync(); } } });
+            root.addEventListener('click', e => { if (!e.target.classList.contains('we-sum')) return; const m = WEB_SHOCKS.find(x => x.id === e.target.closest('tr').dataset.m); webPut(`shocks.${m.id}.set`, 2 * (webShockVal(m, 'front') + webShockVal(m, 'rear')), webShockSaved(m, 'set')); webPriceSync(); });
+            webPriceSync();
+        }
+        function webPriceSync() {
+            const put = (id, v) => { const e = document.getElementById('wp_' + id); if (e.type === 'checkbox') e.checked = v; else if (document.activeElement !== e) e.value = webNum(v); };
+            WEB_SHOCKS.forEach(m => ['set', 'front', 'rear', 'off'].forEach(k => put(m.id + '_' + k, webShockVal(m, k)))); WEB_PARTS.forEach(f => put(f.k, webVal(f))); webPriceMarks(); webState();
+        }
+        function webPriceMarks() {
+            WEB_SHOCKS.forEach(m => {
+                const tr = document.querySelector(`#wePrices tr[data-m="${m.id}"]`), s = 2 * (webShockVal(m, 'front') + webShockVal(m, 'rear')), b = tr.querySelector('.we-sum');
+                ['set', 'front', 'rear', 'off'].forEach(k => document.getElementById(`wp_${m.id}_${k}`).classList.toggle('chg', `shocks.${m.id}.${k}` in webDraft));
+                b.hidden = s === webShockVal(m, 'set'); b.textContent = `Нийлбэр ${webNum(s)}₮ болгох`; tr.classList.toggle('off', webShockVal(m, 'off'));
+            });
+            WEB_PARTS.forEach(f => document.getElementById('wp_' + f.k).classList.toggle('chg', webId(f) in webDraft));
+        }
+        function webUndo() { if (!webCount() || !confirm(`Хадгалаагүй ${webCount()} өөрчлөлтийг болих уу?`)) return; Object.keys(webDraft).forEach(k => delete webDraft[k]); renderWeb(); }
+        async function webSaveAll() {
+            if (webBusy || !webCount()) return;
+            const snap = { ...webDraft }, bad = m => webState(m);
+            const ph = snap['contact.phones'], em = snap['contact.email'];
+            if (ph !== undefined && !/^\d{8}$/.test(String(ph).split(',')[0].replace(/[\s-]/g, ''))) return bad('Утасны дугаар 8 оронтой байна.');
+            if (em !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return bad('И-мэйл хаяг буруу байна.');
+            const docs = {}, log = [], text = [...webFields, ...WEB_PARTS];
+            for (const [id, v] of Object.entries(snap)) {
+                const [d, k, sub] = id.split('.');
+                if (d === 'shocks') { if (sub !== 'off' && !(v > 0)) return bad('Үнийг бөглөнө үү.'); const m = WEB_SHOCKS.find(x => x.id === k); (docs.shocks = docs.shocks || {})[k] = { set: webShockVal(m, 'set'), front: webShockVal(m, 'front'), rear: webShockVal(m, 'rear'), off: webShockVal(m, 'off') }; continue; }
+                const f = text.find(x => webId(x) === id); if (typeof f.def === 'number' && !(v > 0)) return bad('Үнийг бөглөнө үү.');
+                (docs[d] = docs[d] || {})[k] = v === f.def ? (typeof f.def === 'number' ? 0 : '') : v; log.push(f.l);   // хоосон = сайтын анхны бичвэр
+            }
+            Object.keys(docs.shocks || {}).forEach(k => log.push(`${WEB_SHOCKS.find(x => x.id === k).name}: ${webNum(docs.shocks[k].set)}₮${docs.shocks[k].off ? ', түр дууссан' : ''}`));
+            webBusy = true; webState(); const b = document.getElementById('weSaveAll'); b.textContent = 'Хадгалж байна...';
+            try {
+                const batch = db.batch(), meta = { updatedBy: currentUserEmail, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+                Object.entries(docs).forEach(([d, v]) => batch.set(db.collection('webSettings').doc(d), { ...v, ...meta }, { merge: true }));
+                await batch.commit();
+                Object.entries(docs).forEach(([d, v]) => { webData[d] = { ...webData[d], ...v }; });
+                Object.entries(snap).forEach(([k, v]) => { if (webDraft[k] === v) delete webDraft[k]; });
+                logAudit('web_edit', 'Вэб сайт: ' + log.slice(0, 12).join('; ') + (log.length > 12 ? ` … (${log.length})` : ''));
+                showToastMsg('✅ Хадгаллаа. Сайтад шууд гарна.');
+                webBusy = false; renderWeb();
+            } catch (e) { webBusy = false; bad('Хадгалагдсангүй: ' + e.message); }
+            const sb = document.getElementById('weSaveAll'); if (sb) sb.textContent = 'Хадгалах';
+        }
+        window.addEventListener('beforeunload', e => { if (webCount()) { e.preventDefault(); e.returnValue = ''; } });
+
         function webTab(w) { webCur = w; document.querySelectorAll('#webTabs button').forEach(b => b.classList.toggle('on', b.dataset.w === w)); renderWeb(); }
         function renderWeb() {
             const nNew = webData.webOrders.filter(o => o.status === 'new').length;
             const badge = document.getElementById('sbWebCount'); if (badge) { badge.textContent = nNew; badge.style.display = nNew ? 'inline-block' : 'none'; }
+            const nb = document.getElementById('weNew'); if (nb) { nb.textContent = nNew; nb.style.display = nNew ? 'inline-block' : 'none'; }
             const body = document.getElementById('webBody'); if (!body || currentUserRole !== 'admin') return;
             const btn = (label, fn, cls = '') => `<button class="btn-sm ${cls}" ${cls ? '' : 'style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border);"'} onclick="${fn}">${label}</button>`;
             if (webCur === 'webOrders') {
                 const list = webData.webOrders.slice().sort((a, b) => (b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0) - (a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0));
-                body.innerHTML = list.length ? `<div class="scroll-box" style="max-height:60vh;"><table><thead><tr><th>Огноо</th><th>Төрөл</th><th>Бараа</th><th>Үйлчлүүлэгч</th><th>Төлөв</th><th></th></tr></thead><tbody>${list.map(o => `<tr>
+                body.innerHTML = list.length ? `<div class="scroll-box" style="max-height:60vh;"><table><thead><tr><th>Огноо</th><th>Төрөл</th><th>Агуулга</th><th>Үйлчлүүлэгч</th><th>Төлөв</th><th></th></tr></thead><tbody>${list.map(o => `<tr>
                     <td style="white-space:nowrap;">${rcDate(o.createdAt)}</td><td>${esc(WEB_ORDER_TYPE[o.type] || o.type)}</td>
-                    <td><b>${esc(o.productName)}</b><br><small>${esc(o.brand || '')}${o.price ? ' · ' + Number(o.price).toLocaleString() + '₮' : ''} × ${esc(o.qty)}</small></td>
-                    <td>${esc(o.name)}<br><a href="tel:${esc(o.phone)}" style="color:var(--accent-blue);">${esc(o.phone)}</a>${o.car ? '<br><small>' + esc(o.car) + '</small>' : ''}${o.note ? '<br><small>📝 ' + esc(o.note) + '</small>' : ''}</td>
+                    <td>${o.type === 'request' ? `<span style="white-space:pre-line;">${esc(o.note || '—')}</span>` : `<b>${esc(o.productName)}</b><br><small>${esc(o.brand || '')}${o.price ? ' · ' + Number(o.price).toLocaleString() + '₮' : ''} × ${esc(o.qty)}</small>`}</td>
+                    <td>${esc(o.name)}<br><a href="tel:${esc(o.phone)}" style="color:var(--accent-blue);">${esc(o.phone)}</a>${o.car ? '<br><small>' + esc(o.car) + '</small>' : ''}${o.note && o.type !== 'request' ? '<br><small>📝 ' + esc(o.note) + '</small>' : ''}</td>
                     <td><select onchange="webOrderStatus('${esc(o.id)}', this.value)">${Object.entries(WEB_ORDER_ST).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
                     <td><button class="btn-sm btn-danger" onclick="webDelete('webOrders','${esc(o.id)}')">✕</button></td></tr>`).join('')}</tbody></table></div>`
-                    : '<div class="rc-empty">Вэб сайтаас захиалга ирээгүй байна.</div>';
+                    : '<div class="rc-empty">Санал хүсэлт одоогоор ирээгүй байна. Сайтын «Санал хүсэлт» маягтаар илгээсэн бүхэн энд гарна.</div>';
                 return;
             }
-            if (webCur === 'contact') {
-                const c = webData.contact || {};
-                body.innerHTML = `<div class="rc-list">${WEB_SCHEMA.contact.fields.map(f => `<div class="rc-item"><div><small>${esc(f.l)}</small><br><b>${esc(c[f.k] || '—')}</b></div></div>`).join('')}</div>
-                    <div style="margin-top:12px;">${btn('<i class="fa-solid fa-pen"></i> Засах', "webOpen('contact','contact')", 'btn-brand')}</div>`;
-                return;
-            }
-            if (webCur === 'home') {
-                const c = webData.home || {};
-                body.innerHTML = `<p class="rc-help">Талбарыг хоослоод хадгалбал сайтын үндсэн текст харагдана.</p><div style="margin-bottom:12px;">${btn('<i class="fa-solid fa-pen"></i> Засах', "webOpen('home','home')", 'btn-brand')}</div>
-                    <div class="rc-list">${WEB_HOME_FIELDS.map(f => f.t === 'head' ? `<h3 style="margin:14px 0 4px;">${esc(f.l)}</h3>` : `<div class="rc-item"><div><small>${esc(f.l)}</small><br><b style="white-space:pre-line;">${esc((f.t === 'number' ? Number(c[f.k] || f.def).toLocaleString() + '₮' : c[f.k] || f.def) || '—')}</b></div></div>`).join('')}</div>`;
-                return;
-            }
-            if (webCur === 'shocks') {
-                body.innerHTML = `<div class="scroll-box" style="max-height:60vh;"><table><thead><tr><th>Загвар</th><th style="text-align:right;">4 ширхэг</th><th style="text-align:right;">Урд</th><th style="text-align:right;">Хойд</th><th></th></tr></thead><tbody>${WEB_SHOCKS.map(webShock).map(m => `<tr style="${m.off ? 'opacity:.55;' : ''}"><td><b>${esc(m.name)}</b>${m.off ? '<br><small>Түр дууссан</small>' : ''}</td>
-                    ${['set', 'front', 'rear'].map(k => `<td style="text-align:right; white-space:nowrap;">${Number(m[k]).toLocaleString()}₮</td>`).join('')}<td>${btn('<i class="fa-solid fa-pen"></i>', `webOpen('shocks','${m.id}')`)}</td></tr>`).join('')}</tbody></table></div>`;
-                return;
-            }
+            if (webCur === 'home') return webEditor(body);
+            if (webCur === 'shocks') return webPrices(body);
             const sch = WEB_SCHEMA[webCur], list = webData[webCur].slice().sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
             const top = `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">${btn('<i class="fa-solid fa-plus"></i> Шинэ ' + sch.title.toLowerCase(), `webOpen('${webCur}')`, 'btn-brand')}
                 ${webCur === 'webBrands' && !list.length ? btn('Үндсэн 6 брэндийг оруулах', 'webSeedBrands()') : ''}
@@ -8007,11 +8152,10 @@
         }
         function webOpen(col, id) {
             const sch = WEB_SCHEMA[col]; webEdit = { col, id: id || null, img: null };
-            const cur = col === 'contact' ? (webData.contact || {}) : col === 'home' ? Object.fromEntries(Object.entries(webData.home || {}).filter(([, v]) => v !== '' && v !== 0)) : col === 'shocks' ? webShock(WEB_SHOCKS.find(m => m.id === id)) : (id ? webData[col].find(x => x.id === id) || {} : {});
-            document.getElementById('weTitle').textContent = (id ? '' : 'Шинэ ') + (col === 'shocks' ? cur.name : sch.title);
+            const cur = (id ? webData[col].find(x => x.id === id) || {} : {});
+            document.getElementById('weTitle').textContent = (id ? '' : 'Шинэ ') + sch.title;
             document.getElementById('weForm').innerHTML = sch.fields.map(f => {
                 const v = cur[f.k] !== undefined ? cur[f.k] : (f.def !== undefined ? f.def : '');
-                if (f.t === 'head') return `<h3 style="margin:20px 0 8px;">${esc(f.l)}</h3>`;
                 const idA = `id="we_${f.k}"`;
                 if (f.t === 'select') return `<div class="form-group"><label>${esc(f.l)}</label><select ${idA}>${f.opts().map(([k, l]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
                 if (f.t === 'textarea') return `<div class="form-group"><label>${esc(f.l)}</label><textarea ${idA}>${esc(v)}</textarea></div>`;
@@ -8026,7 +8170,7 @@
             const { col, id } = webEdit, sch = WEB_SCHEMA[col], err = m => { document.getElementById('weErr').textContent = m; };
             const data = {};
             for (const f of sch.fields) {
-                if (f.t === 'image' || f.t === 'head') continue;
+                if (f.t === 'image') continue;
                 const el = document.getElementById('we_' + f.k); if (!el) continue;
                 let v = f.t === 'check' ? el.checked : el.value.trim();
                 if (f.t === 'number') v = v === '' ? 0 : Number(v);
@@ -8042,13 +8186,7 @@
             const btn = document.getElementById('weSave'); btn.disabled = true; btn.textContent = 'Хадгалж байна...';
             try {
                 let ref;
-                if (col === 'shocks') {
-                    await db.collection('webSettings').doc('shocks').set({ [id]: data, updatedBy: currentUserEmail, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-                    logAudit('web_edit', `Вэб сайт: үнэ засав — ${WEB_SHOCKS.find(m => m.id === id).name}: ${data.set.toLocaleString()}₮${data.off ? ', түр дууссан' : ''}`);
-                    return rcClose('webEditModal');
-                }
-                if (col === 'contact' || col === 'home') ref = db.collection('webSettings').doc(col);
-                else if (col === 'webBrands') ref = db.collection('webBrands').doc(id || data.key);
+                if (col === 'webBrands') ref = db.collection('webBrands').doc(id || data.key);
                 else ref = id ? db.collection(col).doc(id) : db.collection(col).doc();
                 const file = document.getElementById('we_img') && document.getElementById('we_img').files[0];
                 if (file) {
