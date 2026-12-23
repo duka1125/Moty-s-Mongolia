@@ -649,6 +649,8 @@
                 <button data-w="webProducts" onclick="webTab('webProducts')">Бараа</button>
                 <button data-w="webBrands" onclick="webTab('webBrands')">Брэнд</button>
                 <button data-w="webPosts" onclick="webTab('webPosts')">Зөвлөгөө</button>
+                <button data-w="home" onclick="webTab('home')">Нүүр хуудасны текст</button>
+                <button data-w="shocks" onclick="webTab('shocks')">Амортизаторын үнэ</button>
                 <button data-w="contact" onclick="webTab('contact')">Холбоо барих</button>
             </div>
             <div id="webBody"></div>
@@ -3013,7 +3015,7 @@
             if (isAdmin) ['webProducts', 'webBrands', 'webPosts', 'webOrders'].forEach(c => L(db.collection(c), snap => {
                 webData[c] = []; snap.forEach(d => webData[c].push({ id: d.id, ...d.data() })); renderWeb();
             }));
-            if (isAdmin) L(db.collection('webSettings').doc('contact'), d => { webData.contact = d.exists ? d.data() : {}; renderWeb(); });
+            if (isAdmin) ['contact', 'home', 'shocks'].forEach(k => L(db.collection('webSettings').doc(k), d => { webData[k] = d.exists ? d.data() : {}; renderWeb(); }));
             L(db.collection("stocktakes"), snapshot => {
                 stocktakes = [];
                 snapshot.forEach(doc => stocktakes.push({ id: doc.id, ...doc.data() }));
@@ -7849,13 +7851,86 @@
 
 
         // ===================== ВЭБ САЙТ (everymotors.mn) =====================
-        const webData = { webProducts: [], webBrands: [], webPosts: [], webOrders: [], contact: {} };
+        const webData = { webProducts: [], webBrands: [], webPosts: [], webOrders: [], contact: {}, home: {}, shocks: {} };
         let webCur = 'webOrders', webEdit = null;
         const WEB_CATS = { shock: 'Амортизатор', susp: 'Пүрш, тюнинг', seat: 'Суудал', oil: "Moty's тос", carbon: 'Carbon', merch: 'Merch' };
         const WEB_ORDER_ST = { new: 'Шинэ', contacted: 'Холбогдсон', done: 'Дууссан', cancelled: 'Цуцалсан' };
         const WEB_ORDER_TYPE = { order: 'Захиалга', preorder: 'Урьдчилсан', request: 'Хүсэлт' };
         function webBrandOpts() { return [['em', 'Every Motors (өөрийн бараа, merch)'], ...webData.webBrands.map(b => [b.key || b.id, b.name || b.id])]; }
+        // everymotors.mn нүүр хуудасны текст: def нь сайтын одоогийн үндсэн текст
+        const WEB_HOME_FIELDS = [
+            {"t": "head", "k": "h0", "l": "Нүүр"},
+            {"k": "heroTitle", "l": "Том гарчиг", "def": "Монголын цаг уур, замын нөхцөлд тохируулан бүтээсэн", "t": "textarea"},
+            {"k": "heroText", "l": "Гарчгийн доорх бичиг", "def": "Нийтдээ 8 жилийн хугацаанд 100,000-⁠аас дээш амортизаторыг 10,000 км баталгаатайгаар хэрэглэгчиддээ хүргэсэн.", "t": "textarea"},
+            {"t": "head", "k": "h3", "l": "Үнийн хэсэг"},
+            {"k": "catalogTitle", "l": "Гарчиг", "def": "Амортизаторын үнэ"},
+            {"t": "head", "k": "h5", "l": "Амортизаторын бүтэц"},
+            {"k": "insideTitle", "l": "Гарчиг", "def": "Амортизаторын бүтэц"},
+            {"k": "i1t", "l": "1-р тайлбар: нэр", "def": "Гол"},
+            {"k": "i1d", "l": "1-р тайлбар: текст", "def": "Сальник нь амортизаторын голыг тулж түшиж, савлуулахгүй байх үүрэгтэй.", "t": "textarea"},
+            {"k": "i2t", "l": "2-р тайлбар: нэр", "def": "Сальник"},
+            {"k": "i2d", "l": "2-р тайлбар: текст", "def": "Амортизаторын хамгийн чухал эд анги. Тос, газыг гадагшлуулахгүй барьж байдаг. RUNS амортизатор нь хамгийн сүүлийн үеийн технологиор бүтсэн сальник хэрэглэдэг.", "t": "textarea"},
+            {"k": "i3t", "l": "3-р тайлбар: нэр", "def": "Пүршний таваг"},
+            {"k": "i3d", "l": "3-р тайлбар: текст", "def": "Toyota Harrier 4WD автомашины хойд амортизаторын пүршний тавгийг 10 мм өндөрлөж өгснөөр 10 мм өндөр болохоос гадна дугуйн хэмжээг томруулах боломжтой.", "t": "textarea"},
+            {"k": "i4t", "l": "4-р тайлбар: нэр", "def": "IDEMITSU тос"},
+            {"k": "i4d", "l": "4-р тайлбар: текст", "def": "Манай орны −40°C-ийн хүйтэнд, өргөн уудам нутгаар хол зам туулахад өндөр халалтад тэсвэртэй байхаар Япон улсын IDEMITSU амортизаторын тосыг ашигладаг. −50°C-ийн хүйтэн болон +140°C-ийн өндөр халалтад тэсвэртэй.", "t": "textarea"},
+            {"k": "i5t", "l": "5-р тайлбар: нэр", "def": "Их бие төмрийн зузаан"},
+            {"k": "i5d", "l": "5-р тайлбар: текст", "def": "Harrier, RX, NX, Highlander, RAV4, Vanguard, Alphard 3.5 мм. Camry 2.7 мм. Prius, SAI 2.4 мм.", "t": "textarea"},
+            {"t": "head", "k": "h17", "l": "Хэрхэн бүтээдэг вэ"},
+            {"k": "madeTitle", "l": "Гарчиг", "def": "Бүтээгдэхүүний танилцуулга"},
+            {"k": "m1t", "l": "1. Гарчиг", "def": "Японы инженерүүдтэй хамтын ажиллагаа"},
+            {"k": "m1d", "l": "1. Текст", "def": "RUNS амортизаторыг анх 2017 онд Япон улсын Final Konnexion брэндийн инженерүүдтэй хамтран шинээр зохион бүтээж худалдаанд гаргасан. Final Konnexion, RS★R, Kazama Auto Service зэрэг брэндийн инженерүүдтэй өнөөг хүртэл хамтран ажиллаж, бүтээгдэхүүн хөгжүүлэлтийг хийсээр байна.", "t": "textarea"},
+            {"k": "m2t", "l": "2. Гарчиг", "def": "Солонгос улс дахь үйлдвэр"},
+            {"k": "m2d", "l": "2. Текст", "def": "RUNS брэндийн амортизатор болон бусад явах эд ангийн бүтээгдэхүүнийг дэлхийд хүлээн зөвшөөрөгддөг Япон технологиор, TS16949/ISO 14001 чанарын шаардлага хангасан Солонгос улс дахь үйлдвэрт үйлдвэрлэж байна.", "t": "textarea"},
+            {"k": "m3t", "l": "3. Гарчиг", "def": "RUNS Mongolia Version"},
+            {"k": "m3d", "l": "3. Текст", "def": "Үйлдвэрээс тавигддаг OEM амортизаторын үндсэн бүтэц, тохиргоог ашиглан, Монгол хэрэглэгчдийн хүсэл шаардлагад нийцүүлэн онцлог давуу талыг шингээж өгсөн.", "t": "textarea"},
+            {"k": "m4t", "l": "4. Гарчиг", "def": "Онцлог давуу тал"},
+            {"k": "m4d", "l": "4. Текст", "def": "Зөвхөн манай орны цаг уур, замын нөхцөлд тусгайлан хийгдэж, жил бүр шинэчлэлт хийгддэг.", "t": "textarea"},
+            {"t": "head", "k": "h27", "l": "Пүрш, таваг"},
+            {"k": "partsTitle", "l": "Гарчиг", "def": "Пүрш, таваг", "t": "textarea"},
+            {"k": "springPrice", "l": "Пүршний доод үнэ, 1 ширхэг (₮)", "t": "number", "def": 179000},
+            {"k": "mountPrice", "l": "Тавагны үнэ, 1 ширхэг (₮)", "t": "number", "def": 95000},
+            {"t": "head", "k": "h31", "l": "Moty's"},
+            {"k": "motysTitle", "l": "Гарчиг", "def": "Япон мотор тос"},
+            {"k": "motysText", "l": "Текст", "def": "2022 оноос эхлэн Moty's брэндийн бүтээгдэхүүнүүдийг албан ёсны эрхтэйгээр худалдаалж байна.", "t": "textarea"},
+            {"t": "head", "k": "h34", "l": "Бидний тухай"},
+            {"k": "aboutTitle", "l": "Гарчиг", "def": "Бидний тухай"},
+            {"k": "photoCap", "l": "Зургийн доорх бичиг", "def": "RUNS Racing Team"},
+            {"k": "about", "l": "Компанийн түүх", "def": "Эвримоторс ХХК нь 2017 онд автомашины явах эд анги, сэлбэг худалдааны чиглэлээр үүсгэн байгуулагдсанаас хойш үйл ажиллагаагаа жилээс жилд өргөжүүлэн Японы инженерүүдтэй хамтран олон удаагийн туршилтын үндсэн дээр Монгол орны байгаль, цаг уурын нөхцөлд тохирсон баталгаатай бүтээгдэхүүнийг хэрэглэгчдэдээ хүргэн ажиллаж байна.", "t": "textarea"},
+            {"t": "head", "k": "h38", "l": "Хамтрагч брэндүүд"},
+            {"k": "brandsTitle", "l": "Гарчиг", "def": "Хамтран ажилладаг брэндүүд"},
+            {"k": "b_kazama", "l": "Kazama Auto", "def": "Автомашины шилдэг спорт тоноглол үйлдвэрлэгч Kazama Auto брэндтэй 2019 оноос эхлэн Монгол дахь албан ёсны эрхийг аван хамтран ажиллаж байна.", "t": "textarea"},
+            {"k": "b_moty", "l": "Moty’s", "def": "Автомашин үйлдвэрлэгчид, авто уралдааны тамирчид, авто инженерүүд, хэрэглэгчдийн дунд моторыг хамгаалагч тос гэдгээрээ хүлээн зөвшөөрөгдөж чадсан. 2022 оноос эхлэн Moty's брэндийн бүтээгдэхүүнүүдийг албан ёсны эрхтэйгээр худалдаалж байна.", "t": "textarea"},
+            {"k": "b_rsr", "l": "RS★R", "def": "Алдарт Ti2000 пүрш бол тус брэндийн нэрийн хуудас болж олон улсад танигдсан. 2023 оноос эхлэн албан ёсны эрхийг аван хамтарсан бүтээгдэхүүн гаргахаар ажиллаж байна.", "t": "textarea"},
+            {"k": "b_bride", "l": "BRIDE", "def": "Спорт суудал үйлдвэрлэгч BRIDE брэндтэй 2023 оноос хамтын ажиллагаагаа эхлүүлсэн. Спорт жолоодлого болон холын жолоодлогод жолоочийн аюулгүй, тав тухтай байлгах чухал зүйл бол яах аргагүй сайн суудал юм.", "t": "textarea"},
+            {"t": "head", "k": "h44", "l": "Холбоо барих"},
+            {"k": "contactTitle", "l": "Гарчиг", "def": "Хэрвээ та бидэнтэй хамтран ажиллах бол"},
+            {"k": "addressHint", "l": "Хаягийн тайлбар", "def": "Улаан тоосгон байшин. 25-р эмийн сангаас Гэмтлийн эмнэлэг рүү явах дунд зам дагуу, CU болон Korea Town-ы эсрэг талд.", "t": "textarea"},
+        ];
+        const WEB_SHOCKS = [
+            {"id": "harrier30", "name": "Toyota Harrier 30, 35, 38 (2003–2012)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+            {"id": "harrier60", "name": "Toyota Harrier 60, 65 (2014–2019)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+            {"id": "rx2009", "name": "Lexus RX330, RX350, RX450 (2009–2014)", "set": 1196000, "front": 299000, "rear": 299000, "off": false},
+            {"id": "rx2015", "name": "Lexus RX450 (2015–2021)", "set": 1356000, "front": 339000, "rear": 339000, "off": false},
+            {"id": "nx", "name": "Lexus NX200t, NX300h (2014–2020)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+            {"id": "highlander", "name": "Toyota Highlander (2009–2011)", "set": 1196000, "front": 299000, "rear": 299000, "off": false},
+            {"id": "rav4", "name": "Toyota RAV4, Vanguard (2005–2016)", "set": 960000, "front": 240000, "rear": 240000, "off": false},
+            {"id": "prius20", "name": "Toyota Prius 20", "set": 760000, "front": 200000, "rear": 180000, "off": false},
+            {"id": "prius30", "name": "Toyota Prius 30", "set": 760000, "front": 200000, "rear": 180000, "off": false},
+            {"id": "prius40", "name": "Toyota Prius 40, 41", "set": 840000, "front": 210000, "rear": 210000, "off": false},
+            {"id": "prius50", "name": "Toyota Prius 50", "set": 840000, "front": 210000, "rear": 210000, "off": false},
+            {"id": "sai", "name": "Toyota SAI", "set": 840000, "front": 210000, "rear": 210000, "off": false},
+            {"id": "camry50", "name": "Toyota Camry 50 (2011–2017)", "set": 960000, "front": 240000, "rear": 240000, "off": false},
+            {"id": "camry50long", "name": "Toyota Camry 50 Long, 10 мм өндөр (2011–2017)", "set": 996000, "front": 249000, "rear": 249000, "off": false},
+            {"id": "alphard10", "name": "Toyota Alphard, Vellfire 10 (2002–2008)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+            {"id": "alphard20", "name": "Toyota Alphard, Vellfire 20 (2008–2015)", "set": 1100000, "front": 275000, "rear": 275000, "off": false},
+        ];
+        const webShock = m => ({ ...m, ...(webData.shocks[m.id] || {}) });
         const WEB_SCHEMA = {
+            home: { title: 'Нүүр хуудасны текст', fields: WEB_HOME_FIELDS },
+            shocks: { title: 'Амортизаторын үнэ', fields: [
+                { k: 'set', l: '4 ширхгийн үнэ (₮) *', t: 'number', req: 1 }, { k: 'front', l: 'Урд, 1 ширхэг (₮) *', t: 'number', req: 1 },
+                { k: 'rear', l: 'Хойд, 1 ширхэг (₮) *', t: 'number', req: 1 }, { k: 'off', l: 'Түр дууссан', t: 'check' }] },
             webProducts: { title: 'Бараа', fields: [
                 { k: 'name', l: 'Барааны нэр *', req: 1 }, { k: 'brand', l: 'Брэнд', t: 'select', opts: webBrandOpts },
                 { k: 'category', l: 'Ангилал', t: 'select', opts: () => Object.entries(WEB_CATS) }, { k: 'fits', l: 'Тохирох машин / тайлбар' },
@@ -7905,6 +7980,17 @@
                     <div style="margin-top:12px;">${btn('<i class="fa-solid fa-pen"></i> Засах', "webOpen('contact','contact')", 'btn-brand')}</div>`;
                 return;
             }
+            if (webCur === 'home') {
+                const c = webData.home || {};
+                body.innerHTML = `<p class="rc-help">Талбарыг хоослоод хадгалбал сайтын үндсэн текст харагдана.</p><div style="margin-bottom:12px;">${btn('<i class="fa-solid fa-pen"></i> Засах', "webOpen('home','home')", 'btn-brand')}</div>
+                    <div class="rc-list">${WEB_HOME_FIELDS.map(f => f.t === 'head' ? `<h3 style="margin:14px 0 4px;">${esc(f.l)}</h3>` : `<div class="rc-item"><div><small>${esc(f.l)}</small><br><b style="white-space:pre-line;">${esc((f.t === 'number' ? Number(c[f.k] || f.def).toLocaleString() + '₮' : c[f.k] || f.def) || '—')}</b></div></div>`).join('')}</div>`;
+                return;
+            }
+            if (webCur === 'shocks') {
+                body.innerHTML = `<div class="scroll-box" style="max-height:60vh;"><table><thead><tr><th>Загвар</th><th style="text-align:right;">4 ширхэг</th><th style="text-align:right;">Урд</th><th style="text-align:right;">Хойд</th><th></th></tr></thead><tbody>${WEB_SHOCKS.map(webShock).map(m => `<tr style="${m.off ? 'opacity:.55;' : ''}"><td><b>${esc(m.name)}</b>${m.off ? '<br><small>Түр дууссан</small>' : ''}</td>
+                    ${['set', 'front', 'rear'].map(k => `<td style="text-align:right; white-space:nowrap;">${Number(m[k]).toLocaleString()}₮</td>`).join('')}<td>${btn('<i class="fa-solid fa-pen"></i>', `webOpen('shocks','${m.id}')`)}</td></tr>`).join('')}</tbody></table></div>`;
+                return;
+            }
             const sch = WEB_SCHEMA[webCur], list = webData[webCur].slice().sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
             const top = `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">${btn('<i class="fa-solid fa-plus"></i> Шинэ ' + sch.title.toLowerCase(), `webOpen('${webCur}')`, 'btn-brand')}
                 ${webCur === 'webBrands' && !list.length ? btn('Үндсэн 6 брэндийг оруулах', 'webSeedBrands()') : ''}
@@ -7921,10 +8007,11 @@
         }
         function webOpen(col, id) {
             const sch = WEB_SCHEMA[col]; webEdit = { col, id: id || null, img: null };
-            const cur = col === 'contact' ? (webData.contact || {}) : (id ? webData[col].find(x => x.id === id) || {} : {});
-            document.getElementById('weTitle').textContent = (id ? '' : 'Шинэ ') + sch.title;
+            const cur = col === 'contact' ? (webData.contact || {}) : col === 'home' ? Object.fromEntries(Object.entries(webData.home || {}).filter(([, v]) => v !== '' && v !== 0)) : col === 'shocks' ? webShock(WEB_SHOCKS.find(m => m.id === id)) : (id ? webData[col].find(x => x.id === id) || {} : {});
+            document.getElementById('weTitle').textContent = (id ? '' : 'Шинэ ') + (col === 'shocks' ? cur.name : sch.title);
             document.getElementById('weForm').innerHTML = sch.fields.map(f => {
                 const v = cur[f.k] !== undefined ? cur[f.k] : (f.def !== undefined ? f.def : '');
+                if (f.t === 'head') return `<h3 style="margin:20px 0 8px;">${esc(f.l)}</h3>`;
                 const idA = `id="we_${f.k}"`;
                 if (f.t === 'select') return `<div class="form-group"><label>${esc(f.l)}</label><select ${idA}>${f.opts().map(([k, l]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
                 if (f.t === 'textarea') return `<div class="form-group"><label>${esc(f.l)}</label><textarea ${idA}>${esc(v)}</textarea></div>`;
@@ -7939,7 +8026,7 @@
             const { col, id } = webEdit, sch = WEB_SCHEMA[col], err = m => { document.getElementById('weErr').textContent = m; };
             const data = {};
             for (const f of sch.fields) {
-                if (f.t === 'image') continue;
+                if (f.t === 'image' || f.t === 'head') continue;
                 const el = document.getElementById('we_' + f.k); if (!el) continue;
                 let v = f.t === 'check' ? el.checked : el.value.trim();
                 if (f.t === 'number') v = v === '' ? 0 : Number(v);
@@ -7955,7 +8042,12 @@
             const btn = document.getElementById('weSave'); btn.disabled = true; btn.textContent = 'Хадгалж байна...';
             try {
                 let ref;
-                if (col === 'contact') ref = db.collection('webSettings').doc('contact');
+                if (col === 'shocks') {
+                    await db.collection('webSettings').doc('shocks').set({ [id]: data, updatedBy: currentUserEmail, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+                    logAudit('web_edit', `Вэб сайт: үнэ засав — ${WEB_SHOCKS.find(m => m.id === id).name}: ${data.set.toLocaleString()}₮${data.off ? ', түр дууссан' : ''}`);
+                    return rcClose('webEditModal');
+                }
+                if (col === 'contact' || col === 'home') ref = db.collection('webSettings').doc(col);
                 else if (col === 'webBrands') ref = db.collection('webBrands').doc(id || data.key);
                 else ref = id ? db.collection(col).doc(id) : db.collection(col).doc();
                 const file = document.getElementById('we_img') && document.getElementById('we_img').files[0];
