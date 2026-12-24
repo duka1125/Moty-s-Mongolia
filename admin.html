@@ -914,6 +914,28 @@
                 </div>
             </div>
 
+            <!-- 5а. БАЙГУУЛЛАГЫН АВЛАГА: нэг байгууллага = нэг мөр -->
+            <div class="card" data-page="credit">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-building" style="color:var(--accent-blue);"></i> Байгууллагын авлага</h2>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button class="btn-sm btn-primary admin-only" style="display:none;" onclick="openBankImport()"><i class="fa-solid fa-building-columns"></i> Хуулгаар тулгах</button>
+                        <button class="btn-sm btn-excel" onclick="exportOrgReceivables()"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                    </div>
+                </div>
+                <div id="orgStats" class="rep-stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-bottom:8px;"></div>
+                <div style="display:flex; gap:8px; margin-bottom:8px;">
+                    <input type="text" id="orgSearch" placeholder="Байгууллага хайх" oninput="renderOrgReceivables()">
+                    <select id="orgFilter" onchange="renderOrgReceivables()" style="width:auto;"><option value="open">Тооцоотой</option><option value="all">Бүгд</option></select>
+                </div>
+                <div class="rep-table-wrap" style="min-height:0; max-height:60vh; overflow:auto;">
+                    <table>
+                        <thead><tr><th>Байгууллага</th><th class="num">Эхний авлага</th><th class="num">Зээлээр авсан</th><th class="num">Төлсөн</th><th class="num">Буцаасан</th><th class="num">Үлдэгдэл</th><th>Сүүлийн төлөлт</th><th>Үйлдэл</th></tr></thead>
+                        <tbody id="orgRows"></tbody>
+                    </table>
+                </div>
+            </div>
+
             <!-- 5. ЗЭЭЛИЙН АВЛАГЫН ХЯНАЛТ -->
             <div class="card span-6" data-page="credit">
                 <div class="card-header">
@@ -1615,6 +1637,42 @@
             <div class="form-group"><label>Машин, улсын дугаар:</label><input type="text" id="mbCar" maxlength="80" placeholder="Toyota Prius, 1234 УБН"></div>
             <div class="form-group"><label>Үйлчилгээ:</label><textarea id="mbService" rows="2" maxlength="280" placeholder="M100 5W30 4л + шүүлтүүр"></textarea></div>
             <button class="btn-brand" id="mbSaveBtn" style="width:100%; padding:12px; margin-top:6px;" onclick="saveManualBooking()">Захиалга хадгалах</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="orgPayModal" style="z-index:2250;">
+        <div class="modal">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-money-bill-wave"></i> Байгууллагын төлөлт — <span id="opName"></span></h2>
+                <button onclick="document.getElementById('orgPayModal').style.display='none'" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Төлсөн дүн (₮)</label><input type="number" id="opAmount" min="1" oninput="renderOrgPayPreview()"></div>
+                <div class="form-group"><label>Мөнгө орсон огноо</label><input type="date" id="opDate"></div>
+            </div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Хаана орсон</label><select id="opMethod"></select></div>
+                <div class="form-group"><label>Тайлбар</label><input type="text" id="opNote" maxlength="200"></div>
+            </div>
+            <div id="opPreview" style="background:var(--input-bg); padding:10px; border-radius:8px; font-size:0.85rem;"></div>
+            <button class="btn-brand" id="opSave" style="width:100%; padding:12px; margin-top:10px;" onclick="saveOrgPayment()">Хадгалах</button>
+            <div id="opHistory" style="font-size:0.82rem; margin-top:12px; max-height:28vh; overflow:auto;"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="bankImportModal" style="z-index:2250;">
+        <div class="modal" style="max-width:1080px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-building-columns"></i> Банкны хуулгаар тулгах</h2>
+                <button onclick="document.getElementById('bankImportModal').style.display='none'" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+                <input type="file" id="biFile" accept=".xlsx,.xls" onchange="biLoadFile(this)" style="max-width:340px;">
+                <select id="biBank" style="width:auto;"></select>
+            </div>
+            <small style="display:block; color:var(--text-muted); margin-bottom:8px;">Банкны хуулга (.xlsx) эсвэл «Байгууллагын төлбөрийн тулгалт» файлыг сонгоно. Файл зөвхөн энэ төхөөрөмж дээр уншигдана. Таны сонгож баталсан мөр л бүртгэгдэнэ.</small>
+            <div id="biBody" style="max-height:60vh; overflow:auto;"></div>
+            <button class="btn-brand" id="biSave" style="width:100%; padding:12px; margin-top:10px; display:none;" onclick="biConfirm()"></button>
         </div>
     </div>
 
@@ -4057,7 +4115,7 @@
             document.getElementById('cpHistory').innerHTML = st.list.length ? st.list.map(sl => `
                 <tr>
                     <td><small>${esc(sl.date || '')}</small><br><small style="color:var(--text-muted);">${esc(sl.invoiceNum || '')}</small></td>
-                    <td style="font-size:0.82rem;">${sl.opening ? `📂 <b>Эхний авлага</b> ${fmtMoney(sl.openingAmount)}${sl.status === 'credit_unpaid' ? '' : ' — төлөгдсөн'}` : ''}${(sl.items || []).map(it => `${esc(it.name)} × ${esc(it.qty)}${it.discountPercent ? ` <small style="color:var(--text-muted);">(-${esc(it.discountPercent)}%)</small>` : ''}${wText(it) && sl.status !== 'returned' ? ` <small style="color:${wExpired(it, lastKm) ? 'var(--text-muted)' : 'var(--success)'};">🛡️ ${esc(wText(it).replace('Баталгаа: ', ''))}${wExpired(it, lastKm) ? ' (дууссан)' : ''}</small>` : ''}`).join('<br>') || '—'}${sl.notes ? `<br><small style="color:var(--text-muted);">📝 ${esc(sl.notes)}</small>` : ''}${retNoteHtml(sl)}</td>
+                    <td style="font-size:0.82rem;">${sl.isAdvance ? `💰 <b>Урьдчилгаа</b>, үлдсэн ${fmtMoney(-(Number(sl.creditRemaining) || 0))}` : sl.opening ? `📂 <b>Эхний авлага</b> ${fmtMoney(sl.openingAmount)}${sl.status === 'credit_unpaid' ? '' : ' — төлөгдсөн'}` : ''}${(sl.items || []).map(it => `${esc(it.name)} × ${esc(it.qty)}${it.discountPercent ? ` <small style="color:var(--text-muted);">(-${esc(it.discountPercent)}%)</small>` : ''}${wText(it) && sl.status !== 'returned' ? ` <small style="color:${wExpired(it, lastKm) ? 'var(--text-muted)' : 'var(--success)'};">🛡️ ${esc(wText(it).replace('Баталгаа: ', ''))}${wExpired(it, lastKm) ? ' (дууссан)' : ''}</small>` : ''}`).join('<br>') || '—'}${sl.notes ? `<br><small style="color:var(--text-muted);">📝 ${esc(sl.notes)}</small>` : ''}${retNoteHtml(sl)}</td>
                     <td><small>${esc(sl.km && sl.km !== 'Бичигдээгүй' ? sl.km : '—')}</small></td>
                     <td><small>${esc(sl.paymentMethod || '')}${sl.isCredit && sl.status === 'credit_unpaid' ? '<br><span style="color:var(--warning);">Зээл: ' + fmtMoney(sl.creditRemaining) + '</span>' : (sl.isCredit && sl.status !== 'returned' ? '<br><span style="color:var(--success);">✅ Зээл төлөгдсөн</span>' : '')}</small></td>
                     <td style="text-align:right; font-weight:700;">${fmtMoney(sl.total)}${sl.vat ? '<br><span class="vat-badge">НӨАТ</span>' : ''}</td>
@@ -4979,7 +5037,8 @@
             const list = document.getElementById('creditSalesList');
             if (!list) return;
             list.innerHTML = '';
-            const activeCredits = salesData.filter(s => s.isCredit && s.status === 'credit_unpaid');
+            renderOrgReceivables();
+            const activeCredits = salesData.filter(s => s.isCredit && !s.isAdvance && s.status === 'credit_unpaid');
             const todayStr = new Date().toISOString().slice(0, 10);
             const isOver = s => !s.opening && s.dueDate && s.dueDate < todayStr;
             activeCredits.sort((a, b) => (isOver(b) - isOver(a)) || (b.creditRemaining || 0) - (a.creditRemaining || 0));
@@ -5231,6 +5290,338 @@
             logAudit('credit_payment', `Зээлийн төлөлт: ${sale.customer || ''} (${sale.carNo || ''}) ${payAmount.toLocaleString()}₮ ${payment.method}, үлдэгдэл ${newRemaining.toLocaleString()}₮`);
             alert(paidOff ? 'Зээл бүрэн төлөгдлөө! Зээлийн самбараас хасагдаж, төлөлтийн жагсаалтад орлоо.' : `Төлөлт бүртгэгдлээ. Үлдэгдэл: ${newRemaining.toLocaleString()}₮`);
             closePayCreditModal();
+        }
+
+        // ===== БАЙГУУЛЛАГЫН АВЛАГА =====
+        // Өр = sales баримтуудын creditRemaining (эхний авлага + зээлийн борлуулалт). Тусдаа давхар бүртгэл үүсгэхгүй.
+        // Нэг төлөлт хамгийн хуучин өрөөс эхлэн хуваагдана (FIFO); хэсгүүд нь ижил groupId-тай.
+        // Илүү төлсөн мөнгө isAdvance баримт болно: opening=true тул орлогод орохгүй, creditRemaining нь хасах тоо.
+        const ORG_METHODS = ['Хаан банк', 'ХХБ', 'Голомт банк', 'Бусад данс', 'Бэлэн', 'Бартер'];
+        const orgNum = v => Math.round(Number(v) || 0);
+        let orgPayCid = null, biRows = [], biOther = [], biSummary = [];
+
+        function orgDocs(cid) { return salesData.filter(s => s.isCredit && s.customerId === cid && s.status !== 'returned'); }
+        function orgDebts(cid) {
+            return orgDocs(cid).filter(s => !s.isAdvance && orgNum(s.creditRemaining) > 0)
+                .sort((a, b) => (b.opening ? 1 : 0) - (a.opening ? 1 : 0) || saleDate(a) - saleDate(b));
+        }
+        function orgAdvances(cid) { return orgDocs(cid).filter(s => s.isAdvance && orgNum(s.creditRemaining) < 0).sort((a, b) => saleDate(a) - saleDate(b)); }
+        function orgSummary(c) {
+            const docs = orgDocs(c.id), L = customerLedger(c, false);
+            const openings = docs.filter(s => s.opening);
+            const pays = docs.flatMap(s => s.payments || []).filter(p => !p.fromAdvance);
+            const last = pays.map(p => p.at).filter(Boolean).sort().pop();
+            const opening = openings.reduce((a, s) => a + orgNum(s.openingAmount), 0);
+            return { c, opening, taken: L.taken - opening, paid: L.paid, returned: L.returned - L.refunded, bal: L.bal, last,
+                debt: orgDebts(c.id).reduce((a, s) => a + orgNum(s.creditRemaining), 0), adv: Math.abs(orgAdvances(c.id).reduce((a, s) => a + orgNum(s.creditRemaining), 0)),
+                unverified: openings.some(s => s.openingVerified === false) };
+        }
+        function orgList() {
+            const withDocs = new Set(salesData.filter(s => s.isCredit && s.customerId).map(s => s.customerId));
+            return customers.filter(c => c.type === 'Байгууллага' && withDocs.has(c.id)).map(orgSummary).sort((a, b) => b.bal - a.bal);
+        }
+        function renderOrgReceivables() {
+            const body = document.getElementById('orgRows'); if (!body) return;
+            const all = orgList(), q = normKey(document.getElementById('orgSearch').value), f = document.getElementById('orgFilter').value;
+            const sum = k => all.reduce((a, x) => a + x[k], 0);
+            const tile = (k, v, s, col) => `<div class="rep-stat"><div class="k">${k}</div><div class="v" style="color:${col};">${money(v)}₮</div><div class="s">${s}</div></div>`;
+            document.getElementById('orgStats').innerHTML = tile('Авах авлага', sum('debt'), `${all.filter(x => x.debt > 0).length} байгууллага`, 'var(--warning)')
+                + tile('Урьдчилж төлсөн', sum('adv'), `${all.filter(x => x.adv > 0).length} байгууллага`, 'var(--accent-blue)')
+                + tile('Нийт төлсөн', sum('paid'), 'энэ системд бүртгэснээр', 'var(--success)');
+            const isAdm = currentUserRole === 'admin';
+            const rows = all.filter(x => (f === 'all' || x.debt || x.adv) && (!q || normKey(x.c.name).includes(q)));
+            body.innerHTML = rows.map(x => `<tr>
+                <td><strong>${esc(x.c.name || '')}</strong>${x.unverified ? ` <span class="chip warn" ${isAdm ? `style="cursor:pointer;" title="Эхний авлагыг зөв гэж батлах" onclick="verifyOrgOpening('${esc(x.c.id)}')"` : ''}>Шалгаагүй</span>` : ''}${x.c.contractStatus === 'cancelled' ? ' <span class="chip bad">Гэрээ цуцалсан</span>' : ''}<div class="meta">${esc(x.c.phone || '')}</div></td>
+                <td class="num">${money(x.opening)}</td><td class="num">${money(x.taken)}</td><td class="num" style="color:var(--success);">${money(x.paid)}</td><td class="num">${money(x.returned)}</td>
+                <td class="num"><strong style="color:${x.bal > 0 ? 'var(--warning)' : 'var(--success)'};">${money(x.bal)}₮</strong>${x.adv && x.debt ? `<div class="meta">өр ${money(x.debt)} · урьдчилгаа ${money(x.adv)}</div>` : x.adv ? '<div class="meta">урьдчилгаа</div>' : ''}</td>
+                <td><small>${x.last ? localISODate(new Date(x.last)) : '—'}</small></td>
+                <td><div class="acts"><button class="btn-sm btn-excel" onclick="openOrgPay('${esc(x.c.id)}')">Төлөлт</button>${x.adv && x.debt ? `<button class="btn-sm btn-ghost" onclick="applyOrgAdvance('${esc(x.c.id)}')">Урьдчилгаанаас суутгах</button>` : ''}<button class="btn-sm btn-ghost" title="Тооцооны хуудас" onclick="openCustomerLedger('${esc(x.c.id)}')">📄</button></div></td></tr>`).join('')
+                || '<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Тооцоотой байгууллага алга.</td></tr>';
+        }
+        function exportOrgReceivables() {
+            const ws = XLSX.utils.json_to_sheet(orgList().map(x => ({ 'Байгууллага': x.c.name || '', 'Утас': x.c.phone || '', 'Эхний авлага': x.opening, 'Зээлээр авсан': x.taken, 'Төлсөн': x.paid, 'Буцаасан': x.returned, 'Үлдэгдэл': x.bal, 'Сүүлийн төлөлт': x.last ? localISODate(new Date(x.last)) : '', 'Эхний авлага шалгасан': x.unverified ? 'Үгүй' : 'Тийм' })));
+            ws['!cols'] = [30, 12, 15, 15, 15, 13, 15, 14, 12].map(w => ({ wch: w }));
+            const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Авлага');
+            XLSX.writeFile(wb, `Baiguullagiin_avlaga_${localISODate(new Date())}.xlsx`);
+        }
+        async function verifyOrgOpening(cid) {
+            const c = customers.find(x => x.id === cid), docs = orgDocs(cid).filter(s => s.opening && s.openingVerified === false);
+            if (currentUserRole !== 'admin' || !c || !docs.length) return;
+            const total = docs.reduce((a, s) => a + orgNum(s.openingAmount), 0);
+            if (!confirm(`${c.name}: эхний авлага ${money(total)}₮ зөв гэж батлах уу?`)) return;
+            try {
+                const b = db.batch(); docs.forEach(s => b.update(db.collection('sales').doc(s.id), { openingVerified: true, openingVerifiedBy: currentUserEmail, openingVerifiedAt: new Date().toISOString() }));
+                await b.commit(); logAudit('opening_receivable_verify', `Эхний авлага баталсан: ${c.name} ${money(total)}₮`);
+            } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
+        }
+
+        // Дүнг хуучин өрөөс нь эхлэн хуваарилна. docs: [{ id, creditRemaining }]
+        function allocateOrgPayment(docs, amount) {
+            let left = orgNum(amount); const parts = [];
+            docs.forEach(s => { const x = Math.min(left, Math.max(0, orgNum(s.creditRemaining))); if (x > 0) { parts.push({ id: s.id, amount: x }); left -= x; } });
+            return { parts, advance: left };
+        }
+        const orgPayDate = iso => new Date(iso + 'T12:00:00').toISOString();
+        // Бүх бичилт нэг transaction-д: дутуу хадгалагдахгүй, давхар дарахад хуучин үлдэгдэл ашиглахгүй
+        async function recordOrgPayment(c, p) {
+            const amount = orgNum(p.amount); if (!(amount > 0)) throw new Error('Дүн буруу');
+            const refs = orgDebts(c.id).map(s => db.collection('sales').doc(s.id)), advRef = db.collection('sales').doc();
+            const now = new Date(), groupId = 'OP-' + advRef.id;
+            const base = { method: p.method || '', date: new Date(p.at).toLocaleDateString('mn-MN'), at: p.at, by: currentUserEmail, recordedAt: now.toISOString(), groupId, note: String(p.note || '').slice(0, 200) };
+            if (p.bankKey) base.bankKey = p.bankKey;
+            const advance = await db.runTransaction(async tx => {
+                const docs = [];
+                for (const r of refs) { const d = await tx.get(r); if (d.exists && d.data().status === 'credit_unpaid') docs.push({ id: d.id, ref: r, ...d.data() }); }
+                const al = allocateOrgPayment(docs, amount);
+                al.parts.forEach(x => {
+                    const s = docs.find(d => d.id === x.id), rem = orgNum(s.creditRemaining) - x.amount;
+                    const u = { advancePaid: (Number(s.advancePaid) || 0) + x.amount, creditRemaining: rem, status: rem > 0 ? 'credit_unpaid' : 'completed', payments: [...(s.payments || []), { ...base, amount: x.amount, remainingAfter: rem }] };
+                    if (rem <= 0) u.creditPaidAt = now.toISOString();
+                    tx.update(s.ref, u);
+                });
+                if (al.advance > 0) tx.set(advRef, orgAdvanceDoc(c, { openingAmount: 0, advancePaid: al.advance, creditRemaining: -al.advance, payments: [{ ...base, amount: al.advance, remainingAfter: 0 }], notes: 'Илүү төлөлт' }));
+                return al.advance;
+            });
+            logAudit('org_payment', `Байгууллагын төлөлт: ${c.name} ${money(amount)}₮ ${base.method} ${p.at.slice(0, 10)}${advance ? `, үүнээс урьдчилгаа ${money(advance)}₮` : ''}`);
+            return advance;
+        }
+        function orgAdvanceDoc(c, extra) {
+            const now = new Date();
+            return Object.assign({
+                opening: true, isAdvance: true, invoiceNum: 'ADV-' + Date.now().toString().slice(-6), date: now.toLocaleString('mn-MN'), timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                paymentMethod: 'Урьдчилгаа', docType: 'OPENING', customer: c.name || '', customerId: c.id, phone: c.phone || '', carNo: '',
+                items: [], subTotal: 0, discount: 0, total: 0, isCredit: true, dueDate: '', status: 'credit_unpaid', soldBy: currentUserEmail
+            }, extra);
+        }
+        async function applyOrgAdvance(cid) {
+            const c = customers.find(x => x.id === cid), advs = orgAdvances(cid), debts = orgDebts(cid);
+            if (!c || !advs.length || !debts.length) return;
+            const sumA = -advs.reduce((a, s) => a + orgNum(s.creditRemaining), 0), sumD = debts.reduce((a, s) => a + orgNum(s.creditRemaining), 0);
+            if (!confirm(`${c.name}: урьдчилгаа ${money(sumA)}₮-өөс ${money(Math.min(sumA, sumD))}₮-ийг өрөнд суутгах уу?`)) return;
+            const col = db.collection('sales'), now = new Date(), groupId = 'AP-' + col.doc().id;
+            const base = { method: 'Урьдчилгаанаас', date: now.toLocaleDateString('mn-MN'), at: now.toISOString(), by: currentUserEmail, recordedAt: now.toISOString(), groupId, fromAdvance: true };
+            try {
+                const used = await db.runTransaction(async tx => {
+                    const get = async list => { const out = []; for (const s of list) { const d = await tx.get(col.doc(s.id)); if (d.exists && d.data().status === 'credit_unpaid') out.push({ id: d.id, ...d.data() }); } return out; };
+                    const A = await get(advs), D = await get(debts);
+                    const total = Math.min(-A.reduce((a, s) => a + orgNum(s.creditRemaining), 0), D.reduce((a, s) => a + orgNum(s.creditRemaining), 0));
+                    if (!(total > 0)) throw new Error('Суутгах дүн үлдээгүй байна.');
+                    allocateOrgPayment(D, total).parts.forEach(x => {
+                        const s = D.find(d => d.id === x.id), rem = orgNum(s.creditRemaining) - x.amount;
+                        const u = { advancePaid: (Number(s.advancePaid) || 0) + x.amount, creditRemaining: rem, status: rem > 0 ? 'credit_unpaid' : 'completed', payments: [...(s.payments || []), { ...base, amount: x.amount, remainingAfter: rem }] };
+                        if (rem <= 0) u.creditPaidAt = now.toISOString();
+                        tx.update(col.doc(x.id), u);
+                    });
+                    let left = total;
+                    A.forEach(s => {
+                        const x = Math.min(left, -orgNum(s.creditRemaining)); if (!(x > 0)) return; left -= x;
+                        const rem = orgNum(s.creditRemaining) + x;
+                        tx.update(col.doc(s.id), { advancePaid: (Number(s.advancePaid) || 0) - x, creditRemaining: rem, status: rem < 0 ? 'credit_unpaid' : 'completed', payments: [...(s.payments || []), { ...base, amount: -x, remainingAfter: 0 }] });
+                    });
+                    return total;
+                });
+                logAudit('org_advance_apply', `Урьдчилгаанаас суутгав: ${c.name} ${money(used)}₮`);
+            } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
+        }
+
+        function orgPayGroups(cid) {
+            const m = new Map();
+            orgDocs(cid).forEach(s => (s.payments || []).forEach(p => {
+                if (p.fromAdvance) return;
+                const k = p.groupId || s.id + '|' + p.at, g = m.get(k) || { key: k, undoable: !!p.groupId, amount: 0, at: p.at, method: p.method, note: p.note || '', docs: [], bankKey: p.bankKey || '' };
+                g.amount += orgNum(p.amount); g.docs.push(s.invoiceNum || ''); m.set(k, g);
+            }));
+            return [...m.values()].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+        }
+        function openOrgPay(cid) {
+            const c = customers.find(x => x.id === cid); if (!c) return;
+            orgPayCid = cid;
+            document.getElementById('opName').textContent = c.name || '';
+            document.getElementById('opAmount').value = '';
+            document.getElementById('opDate').value = localISODate(new Date()); document.getElementById('opDate').max = localISODate(new Date());
+            document.getElementById('opMethod').innerHTML = ORG_METHODS.map(m => `<option>${m}</option>`).join('');
+            document.getElementById('opNote').value = '';
+            renderOrgPayPreview(); renderOrgPayHistory();
+            document.getElementById('orgPayModal').style.display = 'flex';
+        }
+        function renderOrgPayPreview() {
+            const docs = orgDebts(orgPayCid), al = allocateOrgPayment(docs, document.getElementById('opAmount').value), by = new Map(al.parts.map(x => [x.id, x.amount]));
+            document.getElementById('opPreview').innerHTML = (docs.length ? docs.map(s => `<div style="display:flex; justify-content:space-between; gap:8px;"><span>${s.opening ? '📂 Эхний авлага' : esc(s.invoiceNum || '')} · ${localISODate(saleDate(s))}</span><span>${money(s.creditRemaining)}₮${by.has(s.id) ? ` → <b>${money(orgNum(s.creditRemaining) - by.get(s.id))}₮</b>` : ''}</span></div>`).join('') : 'Төлөгдөөгүй өр алга.')
+                + (al.advance > 0 ? `<div style="color:var(--accent-blue); margin-top:6px;">Урьдчилгаа болж үлдэнэ: <b>${money(al.advance)}₮</b></div>` : '');
+        }
+        function renderOrgPayHistory() {
+            const g = orgPayGroups(orgPayCid);
+            document.getElementById('opHistory').innerHTML = g.length ? '<b>Бүртгэсэн төлөлт</b>' + g.map(x => `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid var(--border);"><span>${localISODate(new Date(x.at))} · ${esc(x.method || '')}${x.note ? ' · ' + esc(x.note) : ''}</span><span style="white-space:nowrap;"><b>${money(x.amount)}₮</b>${x.undoable && currentUserRole === 'admin' ? ` <button class="btn-sm btn-ghost danger" title="Буруу бүртгэсэн бол цуцлах" onclick="undoOrgPayment('${esc(x.key)}')">✕</button>` : ''}</span></div>`).join('') : '';
+        }
+        async function saveOrgPayment() {
+            const c = customers.find(x => x.id === orgPayCid), amount = orgNum(document.getElementById('opAmount').value), day = document.getElementById('opDate').value;
+            if (!c || !(amount > 0)) return alert('Дүнгээ зөв оруулна уу.');
+            if (!day || day > localISODate(new Date())) return alert('Огноогоо зөв сонгоно уу.');
+            const dup = biFindDuplicate(c.id, amount, day);
+            if (dup && !confirm(`${localISODate(new Date(dup.at))}-нд ижил дүнтэй төлөлт бүртгэгдсэн байна. Дахин бүртгэх үү?`)) return;
+            const btn = document.getElementById('opSave'); btn.disabled = true;
+            try {
+                const adv = await recordOrgPayment(c, { amount, at: orgPayDate(day), method: document.getElementById('opMethod').value, note: document.getElementById('opNote').value.trim() });
+                document.getElementById('orgPayModal').style.display = 'none';
+                alert(`Төлөлт бүртгэгдлээ.${adv ? ` Урьдчилгаа: ${money(adv)}₮` : ''}`);
+            } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
+            btn.disabled = false;
+        }
+        async function undoOrgPayment(groupId) {
+            if (currentUserRole !== 'admin') return;
+            const c = customers.find(x => x.id === orgPayCid), docs = orgDocs(orgPayCid).filter(s => (s.payments || []).some(p => p.groupId === groupId)); if (!docs.length) return;
+            const amt = docs.reduce((a, s) => a + s.payments.filter(p => p.groupId === groupId).reduce((b, p) => b + orgNum(p.amount), 0), 0);
+            if (!confirm(`${c.name}: ${money(amt)}₮ төлөлтийг цуцлах уу? Өр буцаж нэмэгдэнэ.`)) return;
+            const col = db.collection('sales');
+            try {
+                await db.runTransaction(async tx => {
+                    const cur = [];
+                    for (const s of docs) { const d = await tx.get(col.doc(s.id)); if (d.exists) cur.push({ id: d.id, ...d.data() }); }
+                    cur.forEach(s => {
+                        const mine = (s.payments || []).filter(p => p.groupId === groupId), x = mine.reduce((a, p) => a + orgNum(p.amount), 0), rest = s.payments.filter(p => p.groupId !== groupId);
+                        if (s.isAdvance) {
+                            if (rest.length) throw new Error('Энэ төлөлтийн урьдчилгааг аль хэдийн өрөнд суутгасан тул цуцлах боломжгүй.');
+                            tx.delete(col.doc(s.id)); return;
+                        }
+                        if (s.status === 'returned') throw new Error('Буцаагдсан баримтын төлөлтийг цуцлах боломжгүй.');
+                        tx.update(col.doc(s.id), { payments: rest, advancePaid: Math.max(0, (Number(s.advancePaid) || 0) - x), creditRemaining: orgNum(s.creditRemaining) + x, status: 'credit_unpaid', creditPaidAt: firebase.firestore.FieldValue.delete() });
+                    });
+                });
+                logAudit('org_payment_undo', `Байгууллагын төлөлт цуцлав: ${c.name} ${money(amt)}₮`);
+                document.getElementById('orgPayModal').style.display = 'none';
+            } catch (e) { alert('Цуцалж чадсангүй: ' + e.message); }
+        }
+
+        // ---------- Банкны хуулга / тулгалтын файл ----------
+        const biAcct = v => String(v ?? '').replace(/\D/g, '');
+        const biAmt = v => typeof v === 'number' ? v : (Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0);
+        function biDay(v) {
+            if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return d ? `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}` : ''; }
+            const m = String(v ?? '').match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+        }
+        // Файл дахь нэр → кассын харилцагч (Report-ийн нэр GARAGE_OPENING-оор кассын нэртэй холбогдоно)
+        function biOrgByName(name) {
+            const k = normKey(name), g = GARAGE_OPENING.find(x => normKey(x.src) === k), n = g ? normKey(g.n) : k;
+            return customers.find(c => normKey(c.name) === n) || customers.find(c => normKey(c.name) === k) || null;
+        }
+        const biOrgByAcct = a => a ? customers.find(c => (c.bankAccounts || []).includes(a)) || null : null;
+        // Эхний авлагын үлдэгдэлд орсон байж болох хугацаа: түүнээс өмнөх хуулгын мөрийг автоматаар сонгохгүй
+        const ORG_OPENING_ASOF = '2026-11-28';
+        function biFindDuplicate(cid, amount, day) {
+            return orgPayGroups(cid).find(g => g.amount === amount && Math.abs(new Date(localISODate(new Date(g.at))) - new Date(day)) <= 3 * 864e5) || null;
+        }
+        function biParse(wb) {
+            const out = { rows: [], summary: [], kind: '' };
+            const get = n => wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }) : null;
+            const miss = get('Бүртгэлд ороогүй');
+            if (miss) {
+                out.kind = 'tulgalt';
+                const h = miss.findIndex(r => r[0] === 'Байгууллага');
+                miss.slice(h + 1).forEach(r => { if (r[0] && biDay(r[1]) && biAmt(r[2]) > 0) out.rows.push({ org: String(r[0]), day: biDay(r[1]), amount: biAmt(r[2]), memo: String(r[3] || ''), acct: biAcct(r[4]) }); });
+                const sm = get('Дүгнэлт');
+                if (sm) {
+                    const sh = sm.findIndex(r => r[0] === 'Байгууллага'), H = sm[sh] || [], cBal = H.findIndex(x => /Бүртгэлийн үлдэгдэл/.test(x)), cFix = H.findIndex(x => /Дүн зөрсний засвар/.test(x));
+                    if (sh >= 0 && cBal > 0) sm.slice(sh + 1).forEach(r => { if (r[0] && r[0] !== 'Нийт') out.summary.push({ org: String(r[0]), report: orgNum(biAmt(r[cBal]) + (cFix > 0 ? biAmt(r[cFix]) : 0)) }); });
+                }
+            } else {
+                out.kind = 'bank';
+                for (const n of wb.SheetNames) {
+                    const A = get(n), h = A.findIndex(r => r.some(x => /огноо/i.test(x)) && r.some(x => /кредит|орлого/i.test(x)));
+                    if (h < 0) continue;
+                    const col = re => A[h].findIndex(x => re.test(String(x))), cD = col(/огноо/i), cC = col(/кредит|орлого/i), cM = col(/утга/i), cA = col(/харьцсан/i);
+                    A.slice(h + 1).forEach(r => { const day = biDay(r[cD]), amount = biAmt(r[cC]); if (day && amount > 0) out.rows.push({ org: '', day, amount: orgNum(amount), memo: cM < 0 ? '' : String(r[cM] || ''), acct: cA < 0 ? '' : biAcct(r[cA]) }); });
+                }
+            }
+            // Ижил өдөр, дүн, данстай мөр олон байж болох тул дугаарлана
+            const seen = new Map();
+            out.rows.forEach(r => { r.amount = orgNum(r.amount); const k = [r.day, r.amount, r.acct || normKey(r.memo).slice(0, 40)].join('|'), n = (seen.get(k) || 0) + 1; seen.set(k, n); r.bankKey = k + '|' + n; });
+            return out;
+        }
+        function biClassify(r, kind) {
+            const c = r.cid ? customers.find(x => x.id === r.cid) : null;
+            const used = salesData.some(s => (s.payments || []).some(p => p.bankKey === r.bankKey));
+            r.state = !c ? 'noorg' : used ? 'done' : biFindDuplicate(c.id, r.amount, r.day) ? 'dup' : kind === 'bank' && r.day <= ORG_OPENING_ASOF ? 'old' : !orgDebts(c.id).length ? 'nodebt' : 'new';
+            r.on = r.state === 'new';
+        }
+        function openBankImport() {
+            if (currentUserRole !== 'admin') return;
+            biRows = []; biOther = []; biSummary = [];
+            document.getElementById('biBank').innerHTML = ORG_METHODS.slice(0, 4).map(m => `<option>${m}</option>`).join('');
+            document.getElementById('biFile').value = ''; document.getElementById('biBody').innerHTML = ''; document.getElementById('biSave').style.display = 'none';
+            document.getElementById('bankImportModal').style.display = 'flex';
+        }
+        let biKind = '';
+        function biLoadFile(inp) {
+            const f = inp.files[0]; if (!f) return;
+            const rd = new FileReader();
+            rd.onload = e => {
+                try {
+                    const P = biParse(XLSX.read(new Uint8Array(e.target.result), { type: 'array' }));
+                    if (!P.rows.length) return alert('Энэ файлаас орлогын мөр олдсонгүй. «Огноо» ба «Кредит» (эсвэл «Орлого») баганатай хуулга байх ёстой.');
+                    biKind = P.kind;
+                    P.rows.forEach(r => { const c = r.org ? biOrgByName(r.org) : biOrgByAcct(r.acct); r.cid = c ? c.id : ''; biClassify(r, biKind); });
+                    biRows = P.rows.filter(r => r.org || r.cid); biOther = P.rows.filter(r => !r.org && !r.cid); biSummary = P.summary;
+                    renderBankImport();
+                } catch (err) { alert('Файлыг уншиж чадсангүй: ' + err.message); }
+            };
+            rd.readAsArrayBuffer(f);
+        }
+        function biOrgOptions(sel) {
+            return '<option value="">— байгууллага сонгох —</option>' + customers.filter(c => c.type === 'Байгууллага').sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'mn')).map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.name || '')}</option>`).join('');
+        }
+        const BI_STATE = { new: ['ok', 'Шинэ'], done: ['', 'Бүртгэсэн'], dup: ['warn', 'Ижил төлөлт бий'], old: ['warn', 'Эхний авлагад орсон байж магадгүй'], nodebt: ['warn', 'Өр алга, урьдчилгаа болно'], noorg: ['bad', 'Байгууллага сонгоно'] };
+        function renderBankImport() {
+            const lock = r => r.state === 'done' || r.state === 'noorg';
+            const rows = biRows.map((r, i) => `<tr><td><input type="checkbox" style="width:auto;" ${r.on ? 'checked' : ''} ${lock(r) ? 'disabled' : ''} onchange="biRows[${i}].on=this.checked; biSaveLabel()"></td><td><small>${esc(r.day)}</small></td>
+                <td><select onchange="biAssign(${i}, this.value)" ${r.state === 'done' ? 'disabled' : ''}>${biOrgOptions(r.cid)}</select>${!r.cid && r.org ? `<div class="meta">файлд: ${esc(r.org)}</div>` : ''}</td>
+                <td class="num"><b>${money(r.amount)}₮</b></td><td style="font-size:0.8rem;">${esc(r.memo)}</td><td><span class="chip ${BI_STATE[r.state][0]}">${BI_STATE[r.state][1]}</span></td></tr>`).join('');
+            const sum = biSummary.map((x, i) => {
+                const c = biOrgByName(x.org), op = c ? orgDocs(c.id).filter(s => s.opening).reduce((a, s) => a + orgNum(s.openingAmount), 0) : 0, diff = x.report - op;
+                x.cid = c ? c.id : ''; x.diff = diff;
+                return Math.abs(diff) > 1 ? `<tr><td>${esc(x.org)}</td><td class="num">${money(x.report)}</td><td class="num">${c ? money(op) : '—'}</td><td class="num"><b>${money(diff)}</b></td><td>${c ? `<button class="btn-sm btn-ghost" onclick="biFixOpening(${i})">${diff > 0 ? 'Авлага нэмэх' : 'Урьдчилгаа / хасалт'}</button>` : '<small>кассанд бүртгэлгүй</small>'}</td></tr>` : '';
+            }).join('');
+            document.getElementById('biBody').innerHTML = `<table><thead><tr><th></th><th>Огноо</th><th>Байгууллага</th><th class="num">Дүн</th><th>Гүйлгээний утга</th><th>Төлөв</th></tr></thead><tbody>${rows || '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">Танигдсан байгууллагын төлөлт алга. Доороос хайж оноогоорой.</td></tr>'}</tbody></table>`
+                + (biOther.length ? `<div style="margin-top:14px;"><b>Танигдаагүй орлого (${biOther.length})</b><input type="text" id="biQ" placeholder="Утга, данс, дүнгээр хайх" oninput="renderBiOther()" style="margin:6px 0;"><div id="biOther"></div></div>` : '')
+                + (sum ? `<div style="margin-top:14px;"><b>Эхний авлагын зөрүү</b><table><thead><tr><th>Байгууллага</th><th class="num">Report</th><th class="num">Касс</th><th class="num">Зөрүү</th><th></th></tr></thead><tbody>${sum}</tbody></table></div>` : '');
+            biSaveLabel();
+        }
+        function renderBiOther() {
+            const q = normKey(document.getElementById('biQ').value), box = document.getElementById('biOther');
+            if (q.length < 3) { box.innerHTML = ''; return; }
+            box.innerHTML = '<table><tbody>' + biOther.map((r, i) => ({ r, i })).filter(({ r }) => normKey(r.memo + ' ' + r.acct + ' ' + r.amount).includes(q)).slice(0, 30).map(({ r, i }) => `<tr><td><small>${esc(r.day)}</small></td><td class="num"><b>${money(r.amount)}₮</b></td><td style="font-size:0.8rem;">${esc(r.memo)}</td><td><select onchange="biTake(${i}, this.value)">${biOrgOptions('')}</select></td></tr>`).join('') + '</tbody></table>';
+        }
+        function biAssign(i, cid) { biRows[i].cid = cid; biRows[i].manual = true; biClassify(biRows[i], biKind); renderBankImport(); }
+        function biTake(i, cid) { if (!cid) return; const [r] = biOther.splice(i, 1); r.cid = cid; r.manual = true; biClassify(r, biKind); biRows.push(r); renderBankImport(); }
+        function biSaveLabel() {
+            const on = biRows.filter(r => r.on && r.cid), b = document.getElementById('biSave');
+            b.style.display = on.length ? 'block' : 'none'; b.textContent = `${on.length} төлөлт, ${money(on.reduce((a, r) => a + r.amount, 0))}₮ бүртгэх`;
+        }
+        async function biConfirm() {
+            const on = biRows.filter(r => r.on && r.cid).sort((a, b) => a.day.localeCompare(b.day)); if (!on.length) return;
+            if (!confirm(`${on.length} төлөлт, нийт ${money(on.reduce((a, r) => a + r.amount, 0))}₮ бүртгэх үү?`)) return;
+            const btn = document.getElementById('biSave'), method = document.getElementById('biBank').value; btn.disabled = true;
+            let ok = 0, err = '';
+            for (const r of on) {
+                const c = customers.find(x => x.id === r.cid);
+                btn.textContent = `Бүртгэж байна: ${ok + 1} / ${on.length}`;
+                try {
+                    await recordOrgPayment(c, { amount: r.amount, at: orgPayDate(r.day), method, note: r.memo, bankKey: r.bankKey });
+                    r.state = 'done'; r.on = false; ok++;
+                } catch (e) { err = `${c.name} ${r.day}: ${e.message}`; break; }
+                // Дансыг санаж, дараагийн хуулгад автоматаар танина. Нэг данс олон байгууллагад хамаарахгүй
+                if (r.acct && !biOrgByAcct(r.acct)) { try { await db.collection('customers').doc(c.id).update({ bankAccounts: firebase.firestore.FieldValue.arrayUnion(r.acct) }); } catch (e) { console.warn('bankAccounts:', e); } }
+            }
+            btn.disabled = false; renderBankImport();
+            alert(`${ok} төлөлт бүртгэгдлээ.${err ? `\n\nЗогссон: ${err}` : ''}`);
+        }
+        async function biFixOpening(i) {
+            const x = biSummary[i], c = customers.find(k => k.id === x.cid), d = x.diff; if (currentUserRole !== 'admin' || !c || !d) return;
+            if (!confirm(`${c.name}: Report-той тааруулж эхний авлагыг ${d > 0 ? '+' : ''}${money(d)}₮-өөр залруулах уу?`)) return;
+            const note = `Залруулга: Report-ийн үлдэгдэл ${money(x.report)}₮`;
+            const doc = d < 0 ? orgAdvanceDoc(c, { openingAmount: d, advancePaid: 0, creditRemaining: d, notes: note })
+                : Object.assign(orgAdvanceDoc(c, { openingAmount: d, advancePaid: 0, creditRemaining: d, notes: note }), { isAdvance: false, invoiceNum: 'OPEN-' + Date.now().toString().slice(-6), paymentMethod: 'Эхний авлага', openingVerified: false });
+            try { await db.collection('sales').add(doc); logAudit('opening_receivable_adjust', `${c.name}: эхний авлагын залруулга ${money(d)}₮`); setTimeout(renderBankImport, 400); }
+            catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
         }
 
         // Бүх зээлийн төлөлтийн жагсаалт
@@ -5582,7 +5973,8 @@
                 const d = saleDate(sl), inv = sl.invoiceNum || '', rets = sl.returns || [], pays = sl.payments || [];
                 const retSum = rets.reduce((a, r) => a + (Number(r.amount) || 0), 0), refSum = rets.reduce((a, r) => a + (Number(r.refund) || 0), 0), paySum = pays.reduce((a, p) => a + (Number(p.amount) || 0), 0);
                 const full = sl.status === 'returned';
-                if (sl.opening) R(d, 'open', inv, `📂 Эхний авлага${sl.notes ? ' — ' + sl.notes : ''}`, sl.openingAmount, 0);
+                if (sl.isAdvance) { if (Number(sl.openingAmount)) R(d, 'open', inv, `💰 Эхний урьдчилгаа${sl.notes ? ' — ' + sl.notes : ''}`, sl.openingAmount, 0); }
+                else if (sl.opening) R(d, 'open', inv, `📂 Эхний авлага${sl.notes ? ' — ' + sl.notes : ''}`, sl.openingAmount, 0);
                 else {
                     const cur = full ? (Number(sl.originalTotal) || 0) : (Number(sl.total) || 0), gross = cur + retSum;
                     const rb = retQtyBy(sl), names = (sl.items || []).map(i => `${i.name} × ${(Number(i.qty) || 0) + (rb[i.id] || 0)}`);
@@ -5596,7 +5988,11 @@
                         if (Number(sl.refundAmount)) R(td, 'refund', inv, 'Буцааж өгсөн мөнгө', sl.refundAmount, 0);
                     }
                 }
-                pays.forEach(p => R(p.at ? new Date(p.at) : d, 'pay', inv, `💵 Төлөлт (${p.method || ''})`, 0, p.amount));
+                pays.forEach(p => {
+                    // Эхний авлага бүртгэхээс өмнө төлсөн бол эхний авлагын дараа, бодит огноотой нь харуулна
+                    const at = p.at ? new Date(p.at) : d, early = sl.opening && !sl.isAdvance && at < d;
+                    R(early ? new Date(d.getTime() + 1) : at, 'pay', inv, `💵 Төлөлт (${p.method || ''})${early ? ' — мөнгө орсон ' + localISODate(at) : ''}${p.note ? ' · ' + p.note : ''}`, 0, p.amount);
+                });
                 rets.forEach(r => {
                     const td = r.at ? new Date(r.at) : d;
                     R(td, 'ret', inv, `↩ ${sl.opening ? 'Бараа буцааж авсан' : 'Буцаалт'}: ${itemsTxt(r.items)}${r.reason ? ' — ' + r.reason : ''}`, 0, r.amount);
@@ -8714,7 +9110,7 @@
             set('sbCartCount', cart.length);
             set('sbBookingCount', bookingsList.filter(b => b.status === 'new').length);
             set('sbDiagCount', diagnosticsList.filter(d => d.status === 'done').length);
-            set('sbCreditCount', salesData.filter(s => s.isCredit && s.status === 'credit_unpaid').length);
+            set('sbCreditCount', salesData.filter(s => s.isCredit && !s.isAdvance && s.status === 'credit_unpaid').length);
         }
 
         let dashTimer = null;
@@ -8744,7 +9140,7 @@
             const tSum = sumTotal(tList), ySum = sumTotal(yList), mSum = sumTotal(mList), pmSum = sumTotal(pmList);
             const change = (a, b) => b ? Math.round((a - b) / b * 100) : null;
             const chg = (v, label) => v === null ? `<span>${label}</span>` : `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</span> ${label}`;
-            const credits = salesData.filter(sl => sl.isCredit && sl.status === 'credit_unpaid');
+            const credits = salesData.filter(sl => sl.isCredit && !sl.isAdvance && sl.status === 'credit_unpaid');
             const creditSum = credits.reduce((a, sl) => a + (Number(sl.creditRemaining) || 0), 0);
             const todayISO = localISODate(now);
             const todayBookings = bookingsList.filter(b => b.date === todayISO && !bkClosed(b)).sort((a, b) => String(a.time).localeCompare(String(b.time)));
