@@ -5699,6 +5699,22 @@
             out.rows.forEach(r => { r.amount = orgNum(r.amount); const k = [r.day, r.amount, r.acct || normKey(r.memo).slice(0, 40)].join('|'), n = (seen.get(k) || 0) + 1; seen.set(k, n); r.bankKey = k + '|' + n; });
             return out;
         }
+        // Гараар өөрөөр хуваасан төлөлт (жишээ нь 15 + 5 саяыг нэг 20 сая гэж, эсвэл борлуулах үеийн урьдчилгаагаар) бүртгэсэн бол давхар оруулахаас сэргийлнэ
+        function biSubset(list, target) {
+            const go = (i, left, pick) => left === 0 ? pick : left < 0 || i >= list.length ? null : go(i + 1, left - list[i].amount, [...pick, list[i]]) || go(i + 1, left, pick);
+            return list.length <= 14 ? go(0, target, []) : null;
+        }
+        function biFlagSplit(cid) {
+            const near = (a, b) => Math.abs(new Date(a) - new Date(b)) <= 7 * 864e5, open = r => r.state === 'new' || r.state === 'nodebt', mark = r => { r.state = 'dup'; r.on = false; };
+            const hand = orgPayGroups(cid).filter(g => !g.bankKey).map(g => ({ day: localISODate(new Date(g.at)), amount: g.amount }));
+            salesData.filter(x => x.customerId === cid && x.isCredit && !x.opening && x.status !== 'returned').forEach(x => {
+                const first = orgNum(x.advancePaid) - (x.payments || []).reduce((a, p) => a + orgNum(p.amount), 0) + (x.returns || []).reduce((a, r) => a + orgNum(r.refund), 0);
+                if (first > 0) hand.push({ day: localISODate(saleDate(x)), amount: first });
+            });
+            const rows = biRows.filter(r => r.cid === cid);
+            hand.forEach(h => (biSubset(rows.filter(r => open(r) && near(r.day, h.day)), h.amount) || []).forEach(mark));
+            rows.filter(open).forEach(r => { if (biSubset(hand.filter(h => near(r.day, h.day)), r.amount)) mark(r); });
+        }
         function biClassify(r, kind) {
             const c = r.cid ? customers.find(x => x.id === r.cid) : null;
             const used = salesData.some(s => (s.payments || []).some(p => p.bankKey === r.bankKey));
@@ -5724,6 +5740,7 @@
                     biKind = P.kind;
                     P.rows.forEach(r => { const c = r.org ? biOrgByName(r.org) : biOrgByAcct(r.acct); r.cid = c ? c.id : ''; biClassify(r, biKind); });
                     biRows = P.rows.filter(r => r.org || r.cid); biOther = P.rows.filter(r => !r.org && !r.cid); biSummary = P.summary; biHistory = P.history;
+                    new Set(biRows.map(r => r.cid).filter(Boolean)).forEach(biFlagSplit);
                     document.getElementById('biBank').value = ORG_METHODS[P.bank];
                     renderBankImport();
                 } catch (err) { alert('Файлыг уншиж чадсангүй: ' + err.message); }
@@ -5754,8 +5771,8 @@
             if (q.length < 3) { box.innerHTML = ''; return; }
             box.innerHTML = '<table><tbody>' + biOther.map((r, i) => ({ r, i })).filter(({ r }) => normKey(r.memo + ' ' + r.acct + ' ' + r.amount).includes(q)).slice(0, 30).map(({ r, i }) => `<tr><td><small>${esc(r.day)}</small></td><td class="num"><b>${money(r.amount)}₮</b></td><td style="font-size:0.8rem;">${esc(r.memo)}</td><td><select onchange="biTake(${i}, this.value)">${biOrgOptions('')}</select></td></tr>`).join('') + '</tbody></table>';
         }
-        function biAssign(i, cid) { biRows[i].cid = cid; biRows[i].manual = true; biClassify(biRows[i], biKind); renderBankImport(); }
-        function biTake(i, cid) { if (!cid) return; const [r] = biOther.splice(i, 1); r.cid = cid; r.manual = true; biClassify(r, biKind); biRows.push(r); renderBankImport(); }
+        function biAssign(i, cid) { biRows[i].cid = cid; biRows[i].manual = true; biClassify(biRows[i], biKind); if (cid) biFlagSplit(cid); renderBankImport(); }
+        function biTake(i, cid) { if (!cid) return; const [r] = biOther.splice(i, 1); r.cid = cid; r.manual = true; biClassify(r, biKind); biRows.push(r); biFlagSplit(cid); renderBankImport(); }
         function biSaveLabel() {
             const on = biRows.filter(r => r.on && r.cid), b = document.getElementById('biSave');
             b.style.display = on.length ? 'block' : 'none'; b.textContent = `${on.length} төлөлт, ${money(on.reduce((a, r) => a + r.amount, 0))}₮ бүртгэх`;
