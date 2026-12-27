@@ -914,6 +914,28 @@
                 </div>
             </div>
 
+            <!-- 5а. БАЙГУУЛЛАГЫН АВЛАГА: нэг байгууллага = нэг мөр -->
+            <div class="card" data-page="credit">
+                <div class="card-header">
+                    <h2><i class="fa-solid fa-building" style="color:var(--accent-blue);"></i> Байгууллагын авлага</h2>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button class="btn-sm btn-primary admin-only" style="display:none;" onclick="openBankImport()"><i class="fa-solid fa-building-columns"></i> Хуулгаар тулгах</button>
+                        <button class="btn-sm btn-excel" onclick="exportOrgReceivables(this)"><i class="fa-solid fa-file-excel"></i> Бүгдийг татах</button>
+                    </div>
+                </div>
+                <div id="orgStats" class="rep-stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-bottom:8px;"></div>
+                <div style="display:flex; gap:8px; margin-bottom:8px;">
+                    <input type="text" id="orgSearch" placeholder="Байгууллага хайх" oninput="renderOrgReceivables()">
+                    <select id="orgFilter" onchange="renderOrgReceivables()" style="width:auto;"><option value="open">Тооцоотой</option><option value="all">Бүгд</option></select>
+                </div>
+                <div class="rep-table-wrap" style="min-height:0; max-height:60vh; overflow:auto;">
+                    <table>
+                        <thead><tr><th>Байгууллага</th><th class="num">Эхний авлага</th><th class="num">Зээлээр авсан</th><th class="num">Төлсөн</th><th class="num">Буцаасан</th><th class="num">Үлдэгдэл</th><th>Сүүлийн төлөлт</th><th>Үйлдэл</th></tr></thead>
+                        <tbody id="orgRows"></tbody>
+                    </table>
+                </div>
+            </div>
+
             <!-- 5. ЗЭЭЛИЙН АВЛАГЫН ХЯНАЛТ -->
             <div class="card span-6" data-page="credit">
                 <div class="card-header">
@@ -1555,12 +1577,13 @@
             <hr style="margin: 14px 0; border: none; border-top: 1px solid var(--border);">
             <div style="max-height: 320px; overflow-y: auto;" id="categoryManageList"></div>
             <hr style="margin: 14px 0; border: none; border-top: 1px solid var(--border);">
-            <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); width:100%;" onclick="importSalesforceCatalog()">⬇ Salesforce-оос амортизаторын бараа, гаражуудыг оруулах</button>
+            <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); width:100%;" onclick="importSalesforceCatalog()">⬇ Salesforce-оос амортизаторын барааг оруулах</button>
             <small style="display:block; color:var(--text-muted); margin-top:6px;">Нэг удаа хийнэ. Аль хэдийн байгаа нэртэй бараа, харилцагчийг давхар оруулахгүй. Үлдэгдэл 0 — тооллогоор оруулна.</small>
             <button class="btn-sm" style="background:var(--input-bg); color:var(--text-main); border:1px solid var(--border); width:100%; margin-top:10px;" onclick="document.getElementById('sfHistFile').click()">⬇ Salesforce борлуулалтын түүх оруулах (.json файл)</button>
             <input type="file" id="sfHistFile" accept=".json,application/json" style="display:none;" onchange="importSfHistory(this.files[0]); this.value='';">
             <div id="sfHistProgress" style="font-size:0.8rem; color:var(--text-muted); margin-top:4px;"></div>
-            <button class="btn-sm" style="background:var(--input-bg); color:var(--warning); border:1px solid var(--warning); width:100%; margin-top:10px;" onclick="importGarageOpeningBalances()">⬇ Гаражуудын эхний авлагыг оруулах (Drive «Report», шалгаагүй)</button>
+            <button class="btn-sm" style="background:var(--input-bg); color:var(--warning); border:1px solid var(--warning); width:100%; margin-top:10px;" onclick="document.getElementById('orgFile').click()">⬇ Байгууллагын жагсаалт, эхний авлагыг файлаас оруулах</button>
+            <input type="file" id="orgFile" accept=".xlsx,.xls" style="display:none;" onchange="importOrgFile(this.files[0]); this.value='';">
         </div>
     </div>
 
@@ -1615,6 +1638,65 @@
             <div class="form-group"><label>Машин, улсын дугаар:</label><input type="text" id="mbCar" maxlength="80" placeholder="Toyota Prius, 1234 УБН"></div>
             <div class="form-group"><label>Үйлчилгээ:</label><textarea id="mbService" rows="2" maxlength="280" placeholder="M100 5W30 4л + шүүлтүүр"></textarea></div>
             <button class="btn-brand" id="mbSaveBtn" style="width:100%; padding:12px; margin-top:6px;" onclick="saveManualBooking()">Захиалга хадгалах</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="orgPayModal" style="z-index:2250;">
+        <div class="modal">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-money-bill-wave"></i> Байгууллагын төлөлт — <span id="opName"></span></h2>
+                <button onclick="document.getElementById('orgPayModal').style.display='none'" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Төлсөн дүн (₮)</label><input type="number" id="opAmount" min="1" oninput="renderOrgPayPreview()"></div>
+                <div class="form-group"><label>Мөнгө орсон огноо</label><input type="date" id="opDate"></div>
+            </div>
+            <div class="flex-grid">
+                <div class="form-group"><label>Хаана орсон</label><select id="opMethod"></select></div>
+                <div class="form-group"><label>Тайлбар</label><input type="text" id="opNote" maxlength="200"></div>
+            </div>
+            <div id="opPreview" style="background:var(--input-bg); padding:10px; border-radius:8px; font-size:0.85rem;"></div>
+            <button class="btn-brand" id="opSave" style="width:100%; padding:12px; margin-top:10px;" onclick="saveOrgPayment()">Хадгалах</button>
+            <div id="opHistory" style="font-size:0.82rem; margin-top:12px; max-height:28vh; overflow:auto;"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="orgHistModal" style="z-index:2150;">
+        <div class="modal" style="max-width:1080px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-clock-rotate-left"></i> Зээл, төлөлтийн түүх — <span id="ohName"></span></h2>
+                <button onclick="document.getElementById('orgHistModal').style.display='none'" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                <input type="date" id="ohFrom" style="width:auto;" onchange="renderOrgHistory()"><span>–</span><input type="date" id="ohTo" style="width:auto;" onchange="renderOrgHistory()">
+                <span style="flex:1;"></span>
+                <button class="btn-sm btn-excel" onclick="exportOrgHistory()"><i class="fa-solid fa-file-excel"></i> Excel татах</button>
+            </div>
+            <div id="ohStats" class="rep-stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-bottom:10px;"></div>
+            <div style="max-height:62vh; overflow:auto;">
+                <b>Зээлийн түүх (авсан бараа)</b>
+                <table><thead><tr><th>Огноо</th><th>Баримт</th><th>Бараа × тоо</th><th>Төлбөр</th><th class="num">Дүн</th></tr></thead><tbody id="ohGoods"></tbody></table>
+                <b style="display:block; margin-top:16px;">Төлөлтийн түүх</b>
+                <table><thead><tr><th>Огноо</th><th>Орсон данс</th><th>Гүйлгээний утга</th><th>Тулгалт</th><th class="num">Дүн</th></tr></thead><tbody id="ohPays"></tbody></table>
+                <div id="ohLink" style="margin-top:14px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="bankImportModal" style="z-index:2250;">
+        <div class="modal" style="max-width:1080px;">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-building-columns"></i> Банкны хуулгаар тулгах</h2>
+                <button onclick="document.getElementById('bankImportModal').style.display='none'" style="background:none; color:var(--text-muted); font-size:1.2rem; cursor:pointer;">&times;</button>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+                <input type="file" id="biFile" accept=".xlsx,.xls" onchange="biLoadFile(this)" style="max-width:340px;">
+                <select id="biBank" style="width:auto;"></select>
+            </div>
+            <small style="display:block; color:var(--text-muted); margin-bottom:8px;">Банкны хуулга (.xlsx), «Байгууллагын төлбөрийн тулгалт» эсвэл залруулгын файлыг сонгоно. Файл зөвхөн энэ төхөөрөмж дээр уншигдана. Таны сонгож баталсан мөр л бүртгэгдэнэ.</small>
+            <div id="biBody" style="max-height:60vh; overflow:auto;"></div>
+            <button class="btn-brand" id="biSave" style="width:100%; padding:12px; margin-top:10px; display:none;" onclick="biConfirm()"></button>
+            <button class="btn-sm btn-ghost" id="biHist" style="width:100%; padding:10px; margin-top:8px; display:none;" onclick="biSaveHistory()"></button>
         </div>
     </div>
 
@@ -3738,26 +3820,23 @@
                     <button class="btn-danger btn-sm" onclick="deleteCategory('${c.id}')"><i class="fa-solid fa-trash"></i></button></div>`);
             }
         }
-        // Salesforce-оос татсан амортизаторын бараа (тос, иж бүрдэл «set»-ийг оруулаагүй) ба гаражууд
-        const SF_CATALOG = {"products":[{"n":"RX450h GYL15 FRT RH","c":"Амортизатор","p":299000,"sf":"a025i00000aknEC"},{"n":"Highlander FRT RH","c":"Амортизатор","p":299000,"sf":"a025i00000aknED"},{"n":"Highlander RR LH","c":"Амортизатор","p":299000,"sf":"a025i00000aknEE"},{"n":"Camry 50 RR RH","c":"Амортизатор","p":240000,"sf":"a025i00000aknEG"},{"n":"Harrier(MHU38) FRT RH MG 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknEK"},{"n":"Harrier(MHU38) RR LH 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknEL"},{"n":"RX450h GYL15 FRT LH","c":"Амортизатор","p":299000,"sf":"a025i00000aknEM"},{"n":"Camry 50 FRT RH","c":"Амортизатор","p":240000,"sf":"a025i00000aknEN"},{"n":"Prius 20 FRT LH","c":"Амортизатор","p":200000,"sf":"a025i00000aknEO"},{"n":"Prius 20 FRT RH","c":"Амортизатор","p":200000,"sf":"a025i00000aknEP"},{"n":"Rav4 Vanguard Резин","c":"Сэлбэг","p":15000,"sf":"a025i00000aknEQ"},{"n":"Наклад RX450, Harrier урд /ADT342190/","c":"Сэлбэг","p":198000,"sf":"a025i00000aknEW"},{"n":"Harrier SPRING RR R/L","c":"Пүрш","p":179000,"sf":"a025i00000aknEX"},{"n":"RX450h SPRING RR R/L","c":"Пүрш","p":189000,"sf":"a025i00000aknEY"},{"n":"Harrier FRT MOUNT 48609-48020","c":"Сэлбэг","p":95000,"sf":"a025i00000aknEZ"},{"n":"Harrier RR MOUNT 48750-48040","c":"Сэлбэг","p":95000,"sf":"a025i00000aknEa"},{"n":"SAI, LEXUS HS250h FRT LH","c":"Амортизатор","p":210000,"sf":"a025i00000aknEc"},{"n":"SAI, LEXUS HS250h FRT RH","c":"Амортизатор","p":210000,"sf":"a025i00000aknEd"},{"n":"SAI, LEXUS HS250h RR R/L","c":"Амортизатор","p":210000,"sf":"a025i00000aknEe"},{"n":"Sonata 7 FRT RH","c":"Сэлбэг","p":130000,"sf":"a025i00000aknEf"},{"n":"Sonata 7 FRT LH","c":"Сэлбэг","p":130000,"sf":"a025i00000aknEg"},{"n":"Sonata 7 RR R/L","c":"Амортизатор","p":100000,"sf":"a025i00000aknEh"},{"n":"Harrier rezin FRT","c":"Сэлбэг","p":15000,"sf":"a025i00000aknEl"},{"n":"Mount bearing Rx450, Rav4, Estima 48619-42010","c":"Сэлбэг","p":95000,"sf":"a025i00000aknEm"},{"n":"Air force cuddle","c":"Сэлбэг","p":230000,"sf":"a025i00000aknEn"},{"n":"Lexus NX200t, 300h","c":"Амортизатор","p":275000,"sf":"a025i00000aknEp"},{"n":"Rav4 MOUNT FRT 48609-42020","c":"Сэлбэг","p":95000,"sf":"a025i00000aknEr"},{"n":"Наклад Landcruiser 200 урд /ADT342175/","c":"Сэлбэг","p":220000,"sf":"a025i00000aknEs"},{"n":"Наклад Landcruiser 200 хойд /ADT342176/","c":"Сэлбэг","p":176000,"sf":"a025i00000aknEt"},{"n":"Harrier(MHU38) FRT LH MG 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknEv"},{"n":"Harrier(MHU38) RR RH 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknEw"},{"n":"Harrier(ACU30)2WD RR RH","c":"Амортизатор","p":275000,"sf":"a025i00000aknEx"},{"n":"Harrier(ACU30)2WD RR LH","c":"Амортизатор","p":275000,"sf":"a025i00000aknEy"},{"n":"Highlander FRT LH","c":"Амортизатор","p":299000,"sf":"a025i00000aknEz"},{"n":"Highlander RR RH","c":"Амортизатор","p":299000,"sf":"a025i00000aknF0"},{"n":"Camry 50 RR LH","c":"Амортизатор","p":240000,"sf":"a025i00000aknF1"},{"n":"Prius 20 RR R/L","c":"Амортизатор","p":180000,"sf":"a025i00000aknF2"},{"n":"Harrier SPRING FRT R/L","c":"Пүрш","p":179000,"sf":"a025i00000aknF3"},{"n":"RX450h SPRING FRT R","c":"Пүрш","p":189000,"sf":"a025i00000aknF4"},{"n":"Prius 30 FRT LH","c":"Амортизатор","p":200000,"sf":"a025i00000aknF5"},{"n":"Prius 30 FRT RH","c":"Амортизатор","p":200000,"sf":"a025i00000aknF6"},{"n":"Prius 30 RR R/L","c":"Амортизатор","p":180000,"sf":"a025i00000aknF7"},{"n":"Harrier SPRING FTR R/L 2400сс","c":"Пүрш","p":179000,"sf":"a025i00000aknF8"},{"n":"RAV4 Vanguard FRT RH","c":"Амортизатор","p":240000,"sf":"a025i00000aknF9"},{"n":"Harrier MCU35 RR RH 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknFA"},{"n":"Harrier MCU35 RR LH 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknFB"},{"n":"RX450h GYL15 RR R/L","c":"Амортизатор","p":299000,"sf":"a025i00000aknFC"},{"n":"RAV4 Vanguard FRT LH","c":"Амортизатор","p":240000,"sf":"a025i00000aknFD"},{"n":"RAV4 Vanguard RR R/L","c":"Амортизатор","p":240000,"sf":"a025i00000aknFE"},{"n":"Camry 50 FRT LH","c":"Амортизатор","p":240000,"sf":"a025i00000cJzPt"},{"n":"Harrier(CBA ACU30)2WD RR RH","c":"Амортизатор","p":275000,"sf":"a025i00000cJzdM"},{"n":"RX450h SPRING FRT L","c":"Пүрш","p":189000,"sf":"a025i00000cJzlK"},{"n":"Alphard 10 FRT RH","c":"Амортизатор","p":275000,"sf":"a025i00000cK2do"},{"n":"Alphard 10 FRT LH","c":"Амортизатор","p":275000,"sf":"a025i00000cK2em"},{"n":"Alphard 20 FRT RH","c":"Амортизатор","p":275000,"sf":"a025i00000cK2en"},{"n":"Alphard 20 FRT LH","c":"Амортизатор","p":275000,"sf":"a025i00000cK2eo"},{"n":"Alphard 10 RR R/L","c":"Амортизатор","p":275000,"sf":"a025i00000cK2gT"},{"n":"Alphard 20 RR R/L","c":"Амортизатор","p":275000,"sf":"a025i00000cK2hq"},{"n":"RAV4 SPRING FRT R/L","c":"Пүрш","p":179000,"sf":"a025i00000cKFlc"},{"n":"RAV4 SPRING RR R/L","c":"Пүрш","p":179000,"sf":"a025i00000cKHx2"},{"n":"Тэнхлэг тохиргоо 30","c":"Амортизатор үйлчилгээ","p":30000,"sf":"a025i00000dDN4V"},{"n":"Harrier(CBA ACU30)2WD RR LH","c":"Амортизатор","p":275000,"sf":"a025i00000dxrTV"},{"n":"RX450 FRT mount 48609-48060","c":"Сэлбэг","p":95000,"sf":"a025i00000dxrdV"},{"n":"Салон агаах шүүгч Harrier","c":"Сэлбэг","p":30000,"sf":"a025i00000fBWLq"},{"n":"мотор агаар шүүгч Harrier","c":"Сэлбэг","p":15000,"sf":"a025i00000fBWMK"},{"n":"маслын шүүр harrier","c":"Сэлбэг","p":30000,"sf":"a025i00000fBWPn"},{"n":"Маслын шүүр RX","c":"Сэлбэг","p":30000,"sf":"a025i00000fBWPo"},{"n":"harrier наклад хойд","c":"Сэлбэг","p":140000,"sf":"a025i00000fBWRf"},{"n":"мотор агаар шүүгч Sai P-41 Vanguard","c":"Сэлбэг","p":20000,"sf":"a025i00000fBWTf"},{"n":"Наклад урд","c":"Сэлбэг","p":160000,"sf":"a025i00000fBWWt"},{"n":"оношилгоо","c":"Амортизатор үйлчилгээ","p":15000,"sf":"a025i00000fCNWy"},{"n":"Хуучин пүрш","c":"Сэлбэг","p":179000,"sf":"a025i00000fCQxf"},{"n":"Шаариг","c":"Сэлбэг","p":35000,"sf":"a025i00000fCRGV"},{"n":"Суурь резин","c":"Сэлбэг","p":65000,"sf":"a025i00000fCRyw"},{"n":"LC-200 570","c":"Сэлбэг","p":50000,"sf":"a025i00000fCS5n"},{"n":"Harrier Пүршний суурь резин","c":"Сэлбэг","p":60000,"sf":"a025i00000fCcGU"},{"n":"Мотор агаар шүүгч RX","c":"Сэлбэг","p":30000,"sf":"a025i00000fCciC"},{"n":"L300 агаар шүүгч","c":"Сэлбэг","p":25000,"sf":"a025i00000fCcng"},{"n":"TSI-MCU30F доод тавагны резин хойд","c":"Сэлбэг","p":60000,"sf":"a025i00000fCcnh"},{"n":"PM2.5 агаар шүүгч","c":"Сэлбэг","p":25000,"sf":"a025i00000fCcrT"},{"n":"RX хойд мөөм","c":"Сэлбэг","p":300000,"sf":"a025i00000fCcyy"},{"n":"Уранган Экспо","c":"Амортизатор үйлчилгээ","p":90000,"sf":"a025i00000fCtCv"},{"n":"HKS шүүр","c":"Сэлбэг","p":60000,"sf":"a025i00000fCtKy"},{"n":"Хайлш өндөрлөгөө","c":"Сэлбэг","p":25000,"sf":"a025i00000fEvVy"},{"n":"Масло шүүр 38020","c":"Сэлбэг","p":10000,"sf":"a025i00000fEwBV"},{"n":"Lexus NX200t, 300h(AYZ1) MG FRT LH","c":"Амортизатор","p":275000,"sf":"a025i00000fExiy"},{"n":"Lexus NX200t, 300h(AYZ1) MG RR L/R","c":"Амортизатор","p":275000,"sf":"a025i00000fEyZa"},{"n":"Lexus NX200t, 300h(AYZ1) MG FRT RH","c":"Амортизатор","p":275000,"sf":"a025i00000fEyn7"},{"n":"Harrier 60 (ZSU6) MG FRT RH","c":"Амортизатор","p":275000,"sf":"a025i00000fEyrZ"},{"n":"Harrier 60 (ZSU6) MG FRT LH","c":"Амортизатор","p":275000,"sf":"a025i00000fEytP"},{"n":"Harrier 60 (ZSU6) MG RR L/R","c":"Амортизатор","p":275000,"sf":"a025i00000fEyyZ"},{"n":"Тэнхлэг тохиргоо","c":"Амортизатор үйлчилгээ","p":50000,"sf":"a025i00000gTOKm"},{"n":"Масло шүүр 10001","c":"Сэлбэг","p":10000,"sf":"a025i00000gTOXq"},{"n":"Сэвчээ","c":"Сэлбэг","p":60000,"sf":"a025i00000gTP1s"},{"n":"Гүпэр түгжээ","c":"Сэлбэг","p":0,"sf":"a025i00000gTP6Y"},{"n":"Гүпэр пүрш","c":"Сэлбэг","p":0,"sf":"a025i00000gTP6n"},{"n":"RX дунд таваг","c":"Сэлбэг","p":50000,"sf":"a025i00000gUxdw"},{"n":"rizen shagai ixee nemsen","c":"Сэлбэг","p":15000,"sf":"a025i00000gV78d"},{"n":"Салон агаар шүүгч P-10 20 land","c":"Сэлбэг","p":15000,"sf":"a025i00000gWL8r"},{"n":"Prius 41 FRT RH","c":"Амортизатор","p":210000,"sf":"a025i00000gWyb5"},{"n":"Prius 41 FRT LH","c":"Амортизатор","p":210000,"sf":"a025i00000gWych"},{"n":"Prius 41 RR R/L","c":"Амортизатор","p":210000,"sf":"a025i00000gWyeY"},{"n":"Lexus 450 GYL25 FRT LH","c":"Амортизатор","p":339000,"sf":"a025i00000gWz5e"},{"n":"Lexus 450 GYL 25 FRT RH","c":"Амортизатор","p":339000,"sf":"a025i00000gWz7f"},{"n":"Lexus 450 GYL 25 RR/ L/R","c":"Амортизатор","p":339000,"sf":"a025i00000gWzGT"},{"n":"Camry 50 LONG RR RH","c":"Амортизатор","p":249000,"sf":"a025i00000gX05P"},{"n":"Camry 50 LONG FRT LH","c":"Амортизатор","p":249000,"sf":"a025i00000gX05t"},{"n":"Camry 50 LONG FRT RH","c":"Амортизатор","p":249000,"sf":"a025i00000gX0Gq"},{"n":"Camry 50 LONG RR LH","c":"Амортизатор","p":249000,"sf":"a025i00000gX0HA"},{"n":"солих үйлчилгээ, оношилгоо","c":"Амортизатор үйлчилгээ","p":25000,"sf":"a025i00000hl8X5"},{"n":"Harrier шүүр 90915","c":"Сэлбэг","p":10000,"sf":"a025i00000hm2G7"},{"n":"Масло шүүр 37010","c":"Сэлбэг","p":10000,"sf":"a025i00000hm2GC"},{"n":"Масло шүүр 31090","c":"Сэлбэг","p":10000,"sf":"a025i00000hm2GH"},{"n":"Масло шүүр 31080","c":"Сэлбэг","p":10000,"sf":"a025i00000hm2GW"},{"n":"Crown 210","c":"Амортизатор","p":2000000,"sf":"a025i00000i0sQh"},{"n":"Rezin rav , P30 Sai","c":"Сэлбэг","p":15000,"sf":"a025i00000i1Htg"},{"n":"Rezin Harrier RR","c":"Сэлбэг","p":15000,"sf":"a025i00000i1HuE"},{"n":"Завин гар","c":"Сэлбэг","p":300000,"sf":"a025i00000jaxHP"},{"n":"Хэвтээ тэнцүүлэгч","c":"Сэлбэг","p":450000,"sf":"a025i00000jaxHi"},{"n":"Босоо тэнцүүлэгч","c":"Сэлбэг","p":30000,"sf":"a02J3000004Pcs2"},{"n":"Босоо тэнцүүлэгч RAV4,prius30, 60harrier","c":"Сэлбэг","p":30000,"sf":"a02J3000004PlG5"},{"n":"Акумлятор Voltex / 45AH L /","c":"Сэлбэг","p":184000,"sf":"a02J30000076Kmz"},{"n":"Акумлятор Voltex / 45AH R /","c":"Сэлбэг","p":184000,"sf":"a02J30000076Kn0"},{"n":"Акумлятор Voltex / 60AH L /","c":"Сэлбэг","p":230000,"sf":"a02J30000076KrK"},{"n":"Салон агаар шүүгч P-30 40 41 sai harrier","c":"Сэлбэг","p":20000,"sf":"a02J30000076UT1"},{"n":"MO-703","c":"Сэлбэг","p":10000,"sf":"a02J300000ACEwr"},{"n":"Yokoso агаар шүүгч","c":"Сэлбэг","p":25000,"sf":"a02J300000AEWRT"},{"n":"Yokoso масло шүүр","c":"Сэлбэг","p":18000,"sf":"a02J300000AEWSW"},{"n":"Yokoso 87138-06060","c":"Сэлбэг","p":25000,"sf":"a02J300000CSiRu"},{"n":"RS-R RUNS Landcruiser VJA300 2inch UP KIT","c":"Амортизатор","p":9800000,"sf":"a02Q800000C1Hvx"},{"n":"шил арчигч шингэн","c":"Сэлбэг","p":7000,"sf":"a02Q800000CWMT9"},{"n":"Резин","c":"Сэлбэг","p":10000,"sf":"a02Q800000CgK6f"},{"n":"Harrier SPRING RR-R/L2400cc","c":"Пүрш","p":179000,"sf":"a02Q800000GCSfF"},{"n":"Yokoso LC300 17801-52020 мотор шүүгч","c":"Сэлбэг","p":65000,"sf":"a02Q800000GWq3v"},{"n":"Yokoso LC20017801-38030 мотор шүүгч","c":"Сэлбэг","p":65000,"sf":"a02Q800000GX2Hx"},{"n":"Prius 50 RR L/R","c":"Амортизатор","p":210000,"sf":"a02Q800000HzkU1"},{"n":"Prius 50,51 FRT RH","c":"Амортизатор","p":210000,"sf":"a02Q800000Hzv4P"},{"n":"Prius 50,51 FRT LH","c":"Амортизатор","p":210000,"sf":"a02Q800000HzvXR"},{"n":"Carbon түлхүүрний оосор","c":"Сэлбэг","p":30000,"sf":"a02Q800000VN5Er"},{"n":"Yokoso 48050 Cabin Filter","c":"Сэлбэг","p":28000,"sf":"a02Q800000Yr9sn"},{"n":"Yokoso 28010 Cabin Filter","c":"Сэлбэг","p":25000,"sf":"a02Q800000YrDEr"},{"n":"Yokoso Air filter 37021, 45031","c":"Сэлбэг","p":25000,"sf":"a02Q800000YrE9J"}],"partners":[{"n":"ТЛ моторс","ph":"96110788","note":"Нягтлан:  96110788 · РД: 6238343","sf":"0015i0000143m19"},{"n":"Чанар Авто сервис","ph":"99069031","note":"Нягтлан: Солонго 99069031","sf":"0015i0000143mLB"},{"n":"Содон автомаркет Эрдэнэт хот","ph":"","note":"","sf":"0015i0000143mLp"},{"n":"UB Авто сэрвис","ph":"88044000","note":"Менежер:  88044000 · Нягтлан:  88044015","sf":"0015i0000143mMd"},{"n":"GAN GARAGE","ph":"99295086","note":"Нягтлан: ЦОЛМОН 99295086","sf":"0015i0000143mMe"},{"n":"Загсүүжинговь Өмнөговь Хурд","ph":"99665140","note":"Нягтлан:  99665140 · РД: 3618587","sf":"0015i0000143mMx"},{"n":"АНАНД АВТО СЕРВИС","ph":"95029504","note":"Нягтлан:  95029504","sf":"0015i0000143mN7"},{"n":"Уранган Экспо","ph":"","note":"","sf":"0015i000014mUpO"},{"n":"Moty's","ph":"","note":"Хөдөлгүүрийн тосны бүртгэл","sf":"0015i000015hIlm"},{"n":"GYL16-15","ph":"","note":"burtgel","sf":"0015i000015hLgz"},{"n":"Авто Экспо","ph":"","note":"","sf":"0015i000015jpbl"},{"n":"V8 Auto service","ph":"","note":"","sf":"0015i000017efUN"},{"n":"PRIUS CENTER HYBRID CENTER","ph":"91217557","note":"Менежер: Төгсжаргал 91217557 · Нягтлан: Отгончимэг 99089583","sf":"0015i000017fWPW"},{"n":"Анар авто сервис","ph":"95207580","note":"Менежер: Сэлбэг хариуцсан 95207580","sf":"0015i000017fZvb"},{"n":"V8 Моторс","ph":"","note":"","sf":"0015i000017felQ"},{"n":"TORUS intertaiment","ph":"","note":"","sf":"0015i000017gMWo"},{"n":"Ихээ","ph":"","note":"Нягтлан: Инженер","sf":"0015i00001998Jo"},{"n":"АКУМА","ph":"","note":"","sf":"0015i000019AFI1"},{"n":"AKUMA Төв салбар","ph":"80199261","note":"Менежер: Болорчимэг 80199261","sf":"0015i00001BTi3g"},{"n":"AKUMA Чулуун овоо салбар","ph":"99767655","note":"Менежер: Мөнгөнцэцэг 99767655","sf":"0015i00001BTiS2"},{"n":"AKUMA Баянбүрд салбар","ph":"99854370","note":"Менежер: Ганцэцэг 99854370","sf":"0015i00001BTieV"},{"n":"AKUMA 5н шар салбар","ph":"89409944","note":"Менежер:  89409944","sf":"0015i00001BTihP"},{"n":"AKUMA 32 салбар","ph":"86323003","note":"Менежер: Болортуяа 86323003","sf":"0015i00001BTikd"},{"n":"AKUMA 16 салбар","ph":"80703003","note":"Менежер:  80703003","sf":"0015i00001BTiu6"},{"n":"BROS Auto service","ph":"94094001","note":"Менежер:  94094001","sf":"0015i00001DYfM5"},{"n":"UB auto sansar","ph":"90748888","note":"Менежер:  90748888","sf":"0015i00001DYpNy"},{"n":"Kharkhorin","ph":"86071828","note":"Нягтлан: Эрдэнэчимэг 86071828","sf":"0015i00001DZoyH"},{"n":"PRIUS Center Амгалан салбар","ph":"86006060","note":"Менежер:  86006060","sf":"001J3000002tJQH"},{"n":"PRIUS Center Гандан салбар","ph":"","note":"","sf":"001J3000002tJRP"},{"n":"Digital garage","ph":"89896396","note":"Менежер:  89896396","sf":"001J3000004JuUM"},{"n":"Эрдэнэт граж","ph":"99039089","note":"Менежер: Мягмарсүрэн 99039089","sf":"001J3000004JuUg"},{"n":"Prius center Энх тайван салбар","ph":"94802871","note":"Менежер:  94802871","sf":"001J3000004KG0h"},{"n":"Авто Баярт Сервис","ph":"","note":"","sf":"001J3000005txu9"},{"n":"Mark","ph":"","note":"Dugui 10shirheg avsan.","sf":"001J3000005wIl5"},{"n":"Master Auto","ph":"88881152","note":"Менежер:  88881152","sf":"001J3000005wJwM"},{"n":"AKUMA 22 Салбар","ph":"99129250","note":"Менежер: Мягмардорж 99129250","sf":"001J30000090wyV"},{"n":"9963","ph":"","note":"","sf":"001J30000091fPw"},{"n":"Шагай","ph":"","note":"","sf":"001J30000091haW"},{"n":"Хэнмэдэх","ph":"","note":"","sf":"001J30000091huu"},{"n":"Сутайнбуянт зах","ph":"80099500","note":"Менежер: Батзаяа 80099500","sf":"001J30000091iX7"},{"n":"Аагий зурагчин","ph":"98118700","note":"Нягтлан:  98118700","sf":"001J300000Aeojq"},{"n":"Level printer","ph":"","note":"","sf":"001J300000Aetqr"},{"n":"Batzaya","ph":"","note":"","sf":"001J300000BSHQa"},{"n":"Бямбасайхан","ph":"","note":"","sf":"001J300000BSc0s"},{"n":"Төгөлдөр Drift","ph":"","note":"","sf":"001J300000BSrdr"},{"n":"Yokoso","ph":"88881815","note":"Менежер:  88881815   99055344","sf":"001J300000BTQfD"},{"n":"888 Autoservice","ph":"","note":"Баталгааны хуудас 0025501-0025600","sf":"001J300000BV4j7"},{"n":"RSR company Japan","ph":"","note":"","sf":"001Q800000VuXaZ"},{"n":"Ихбаяр","ph":"","note":"","sf":"001Q800000VueNV"},{"n":"Өвөрхангай Арвайхээр","ph":"","note":"","sf":"001Q800000WEJrZ"},{"n":"Yokohama Tire Mongolia","ph":"","note":"","sf":"001Q800000WEQhr"},{"n":"Global electronics","ph":"95029432","note":"Менежер: Г. Нарангэрэл 95029432 · Нягтлан:  99905282 · РД: РД:5132568","sf":"001Q800000aYobx"},{"n":"Itgel auto service","ph":"11344090","note":"Менежер:  11344090 · Моншибасаки ХХК","sf":"001Q800000alfRB"},{"n":"Сутай Буянт Салбар","ph":"80048245","note":"Нягтлан: Сарангэрэл 80048245","sf":"001Q800000f32ld"},{"n":"Сэлэнгэ салбар","ph":"","note":"","sf":"001Q800000gcsvM"},{"n":"Дархан салбар","ph":"","note":"","sf":"001Q800000gdDbV"},{"n":"ARKHANGAI GOLD auto","ph":"","note":"","sf":"001Q800000me5oa"},{"n":"Erdenebayr ah","ph":"","note":"","sf":"001Q800000oY1Y0"},{"n":"supra","ph":"","note":"","sf":"001Q800000oYb8P"},{"n":"BATKHANKHORUM","ph":"80059500","note":"Нягтлан: Otgonchimeg 80059500 · РД: 8367914","sf":"001Q800000obrjm"},{"n":"Баянхонгор Их Богд","ph":"","note":"","sf":"001Q800000zR1mW"},{"n":"Лхагвадорж","ph":"","note":"","sf":"001Q800001ju10d"}]};
+        // Salesforce-оос татсан амортизаторын бараа (тос, иж бүрдэл «set»-ийг оруулаагүй)
+        const SF_CATALOG = {"products":[{"n":"RX450h GYL15 FRT RH","c":"Амортизатор","p":299000,"sf":"a025i00000aknEC"},{"n":"Highlander FRT RH","c":"Амортизатор","p":299000,"sf":"a025i00000aknED"},{"n":"Highlander RR LH","c":"Амортизатор","p":299000,"sf":"a025i00000aknEE"},{"n":"Camry 50 RR RH","c":"Амортизатор","p":240000,"sf":"a025i00000aknEG"},{"n":"Harrier(MHU38) FRT RH MG 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknEK"},{"n":"Harrier(MHU38) RR LH 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknEL"},{"n":"RX450h GYL15 FRT LH","c":"Амортизатор","p":299000,"sf":"a025i00000aknEM"},{"n":"Camry 50 FRT RH","c":"Амортизатор","p":240000,"sf":"a025i00000aknEN"},{"n":"Prius 20 FRT LH","c":"Амортизатор","p":200000,"sf":"a025i00000aknEO"},{"n":"Prius 20 FRT RH","c":"Амортизатор","p":200000,"sf":"a025i00000aknEP"},{"n":"Rav4 Vanguard Резин","c":"Сэлбэг","p":15000,"sf":"a025i00000aknEQ"},{"n":"Наклад RX450, Harrier урд /ADT342190/","c":"Сэлбэг","p":198000,"sf":"a025i00000aknEW"},{"n":"Harrier SPRING RR R/L","c":"Пүрш","p":179000,"sf":"a025i00000aknEX"},{"n":"RX450h SPRING RR R/L","c":"Пүрш","p":189000,"sf":"a025i00000aknEY"},{"n":"Harrier FRT MOUNT 48609-48020","c":"Сэлбэг","p":95000,"sf":"a025i00000aknEZ"},{"n":"Harrier RR MOUNT 48750-48040","c":"Сэлбэг","p":95000,"sf":"a025i00000aknEa"},{"n":"SAI, LEXUS HS250h FRT LH","c":"Амортизатор","p":210000,"sf":"a025i00000aknEc"},{"n":"SAI, LEXUS HS250h FRT RH","c":"Амортизатор","p":210000,"sf":"a025i00000aknEd"},{"n":"SAI, LEXUS HS250h RR R/L","c":"Амортизатор","p":210000,"sf":"a025i00000aknEe"},{"n":"Sonata 7 FRT RH","c":"Сэлбэг","p":130000,"sf":"a025i00000aknEf"},{"n":"Sonata 7 FRT LH","c":"Сэлбэг","p":130000,"sf":"a025i00000aknEg"},{"n":"Sonata 7 RR R/L","c":"Амортизатор","p":100000,"sf":"a025i00000aknEh"},{"n":"Harrier rezin FRT","c":"Сэлбэг","p":15000,"sf":"a025i00000aknEl"},{"n":"Mount bearing Rx450, Rav4, Estima 48619-42010","c":"Сэлбэг","p":95000,"sf":"a025i00000aknEm"},{"n":"Air force cuddle","c":"Сэлбэг","p":230000,"sf":"a025i00000aknEn"},{"n":"Lexus NX200t, 300h","c":"Амортизатор","p":275000,"sf":"a025i00000aknEp"},{"n":"Rav4 MOUNT FRT 48609-42020","c":"Сэлбэг","p":95000,"sf":"a025i00000aknEr"},{"n":"Наклад Landcruiser 200 урд /ADT342175/","c":"Сэлбэг","p":220000,"sf":"a025i00000aknEs"},{"n":"Наклад Landcruiser 200 хойд /ADT342176/","c":"Сэлбэг","p":176000,"sf":"a025i00000aknEt"},{"n":"Harrier(MHU38) FRT LH MG 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknEv"},{"n":"Harrier(MHU38) RR RH 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknEw"},{"n":"Harrier(ACU30)2WD RR RH","c":"Амортизатор","p":275000,"sf":"a025i00000aknEx"},{"n":"Harrier(ACU30)2WD RR LH","c":"Амортизатор","p":275000,"sf":"a025i00000aknEy"},{"n":"Highlander FRT LH","c":"Амортизатор","p":299000,"sf":"a025i00000aknEz"},{"n":"Highlander RR RH","c":"Амортизатор","p":299000,"sf":"a025i00000aknF0"},{"n":"Camry 50 RR LH","c":"Амортизатор","p":240000,"sf":"a025i00000aknF1"},{"n":"Prius 20 RR R/L","c":"Амортизатор","p":180000,"sf":"a025i00000aknF2"},{"n":"Harrier SPRING FRT R/L","c":"Пүрш","p":179000,"sf":"a025i00000aknF3"},{"n":"RX450h SPRING FRT R","c":"Пүрш","p":189000,"sf":"a025i00000aknF4"},{"n":"Prius 30 FRT LH","c":"Амортизатор","p":200000,"sf":"a025i00000aknF5"},{"n":"Prius 30 FRT RH","c":"Амортизатор","p":200000,"sf":"a025i00000aknF6"},{"n":"Prius 30 RR R/L","c":"Амортизатор","p":180000,"sf":"a025i00000aknF7"},{"n":"Harrier SPRING FTR R/L 2400сс","c":"Пүрш","p":179000,"sf":"a025i00000aknF8"},{"n":"RAV4 Vanguard FRT RH","c":"Амортизатор","p":240000,"sf":"a025i00000aknF9"},{"n":"Harrier MCU35 RR RH 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknFA"},{"n":"Harrier MCU35 RR LH 4WD","c":"Амортизатор","p":275000,"sf":"a025i00000aknFB"},{"n":"RX450h GYL15 RR R/L","c":"Амортизатор","p":299000,"sf":"a025i00000aknFC"},{"n":"RAV4 Vanguard FRT LH","c":"Амортизатор","p":240000,"sf":"a025i00000aknFD"},{"n":"RAV4 Vanguard RR R/L","c":"Амортизатор","p":240000,"sf":"a025i00000aknFE"},{"n":"Camry 50 FRT LH","c":"Амортизатор","p":240000,"sf":"a025i00000cJzPt"},{"n":"Harrier(CBA ACU30)2WD RR RH","c":"Амортизатор","p":275000,"sf":"a025i00000cJzdM"},{"n":"RX450h SPRING FRT L","c":"Пүрш","p":189000,"sf":"a025i00000cJzlK"},{"n":"Alphard 10 FRT RH","c":"Амортизатор","p":275000,"sf":"a025i00000cK2do"},{"n":"Alphard 10 FRT LH","c":"Амортизатор","p":275000,"sf":"a025i00000cK2em"},{"n":"Alphard 20 FRT RH","c":"Амортизатор","p":275000,"sf":"a025i00000cK2en"},{"n":"Alphard 20 FRT LH","c":"Амортизатор","p":275000,"sf":"a025i00000cK2eo"},{"n":"Alphard 10 RR R/L","c":"Амортизатор","p":275000,"sf":"a025i00000cK2gT"},{"n":"Alphard 20 RR R/L","c":"Амортизатор","p":275000,"sf":"a025i00000cK2hq"},{"n":"RAV4 SPRING FRT R/L","c":"Пүрш","p":179000,"sf":"a025i00000cKFlc"},{"n":"RAV4 SPRING RR R/L","c":"Пүрш","p":179000,"sf":"a025i00000cKHx2"},{"n":"Тэнхлэг тохиргоо 30","c":"Амортизатор үйлчилгээ","p":30000,"sf":"a025i00000dDN4V"},{"n":"Harrier(CBA ACU30)2WD RR LH","c":"Амортизатор","p":275000,"sf":"a025i00000dxrTV"},{"n":"RX450 FRT mount 48609-48060","c":"Сэлбэг","p":95000,"sf":"a025i00000dxrdV"},{"n":"Салон агаах шүүгч Harrier","c":"Сэлбэг","p":30000,"sf":"a025i00000fBWLq"},{"n":"мотор агаар шүүгч Harrier","c":"Сэлбэг","p":15000,"sf":"a025i00000fBWMK"},{"n":"маслын шүүр harrier","c":"Сэлбэг","p":30000,"sf":"a025i00000fBWPn"},{"n":"Маслын шүүр RX","c":"Сэлбэг","p":30000,"sf":"a025i00000fBWPo"},{"n":"harrier наклад хойд","c":"Сэлбэг","p":140000,"sf":"a025i00000fBWRf"},{"n":"мотор агаар шүүгч Sai P-41 Vanguard","c":"Сэлбэг","p":20000,"sf":"a025i00000fBWTf"},{"n":"Наклад урд","c":"Сэлбэг","p":160000,"sf":"a025i00000fBWWt"},{"n":"оношилгоо","c":"Амортизатор үйлчилгээ","p":15000,"sf":"a025i00000fCNWy"},{"n":"Хуучин пүрш","c":"Сэлбэг","p":179000,"sf":"a025i00000fCQxf"},{"n":"Шаариг","c":"Сэлбэг","p":35000,"sf":"a025i00000fCRGV"},{"n":"Суурь резин","c":"Сэлбэг","p":65000,"sf":"a025i00000fCRyw"},{"n":"LC-200 570","c":"Сэлбэг","p":50000,"sf":"a025i00000fCS5n"},{"n":"Harrier Пүршний суурь резин","c":"Сэлбэг","p":60000,"sf":"a025i00000fCcGU"},{"n":"Мотор агаар шүүгч RX","c":"Сэлбэг","p":30000,"sf":"a025i00000fCciC"},{"n":"L300 агаар шүүгч","c":"Сэлбэг","p":25000,"sf":"a025i00000fCcng"},{"n":"TSI-MCU30F доод тавагны резин хойд","c":"Сэлбэг","p":60000,"sf":"a025i00000fCcnh"},{"n":"PM2.5 агаар шүүгч","c":"Сэлбэг","p":25000,"sf":"a025i00000fCcrT"},{"n":"RX хойд мөөм","c":"Сэлбэг","p":300000,"sf":"a025i00000fCcyy"},{"n":"Уранган Экспо","c":"Амортизатор үйлчилгээ","p":90000,"sf":"a025i00000fCtCv"},{"n":"HKS шүүр","c":"Сэлбэг","p":60000,"sf":"a025i00000fCtKy"},{"n":"Хайлш өндөрлөгөө","c":"Сэлбэг","p":25000,"sf":"a025i00000fEvVy"},{"n":"Масло шүүр 38020","c":"Сэлбэг","p":10000,"sf":"a025i00000fEwBV"},{"n":"Lexus NX200t, 300h(AYZ1) MG FRT LH","c":"Амортизатор","p":275000,"sf":"a025i00000fExiy"},{"n":"Lexus NX200t, 300h(AYZ1) MG RR L/R","c":"Амортизатор","p":275000,"sf":"a025i00000fEyZa"},{"n":"Lexus NX200t, 300h(AYZ1) MG FRT RH","c":"Амортизатор","p":275000,"sf":"a025i00000fEyn7"},{"n":"Harrier 60 (ZSU6) MG FRT RH","c":"Амортизатор","p":275000,"sf":"a025i00000fEyrZ"},{"n":"Harrier 60 (ZSU6) MG FRT LH","c":"Амортизатор","p":275000,"sf":"a025i00000fEytP"},{"n":"Harrier 60 (ZSU6) MG RR L/R","c":"Амортизатор","p":275000,"sf":"a025i00000fEyyZ"},{"n":"Тэнхлэг тохиргоо","c":"Амортизатор үйлчилгээ","p":50000,"sf":"a025i00000gTOKm"},{"n":"Масло шүүр 10001","c":"Сэлбэг","p":10000,"sf":"a025i00000gTOXq"},{"n":"Сэвчээ","c":"Сэлбэг","p":60000,"sf":"a025i00000gTP1s"},{"n":"Гүпэр түгжээ","c":"Сэлбэг","p":0,"sf":"a025i00000gTP6Y"},{"n":"Гүпэр пүрш","c":"Сэлбэг","p":0,"sf":"a025i00000gTP6n"},{"n":"RX дунд таваг","c":"Сэлбэг","p":50000,"sf":"a025i00000gUxdw"},{"n":"rizen shagai ixee nemsen","c":"Сэлбэг","p":15000,"sf":"a025i00000gV78d"},{"n":"Салон агаар шүүгч P-10 20 land","c":"Сэлбэг","p":15000,"sf":"a025i00000gWL8r"},{"n":"Prius 41 FRT RH","c":"Амортизатор","p":210000,"sf":"a025i00000gWyb5"},{"n":"Prius 41 FRT LH","c":"Амортизатор","p":210000,"sf":"a025i00000gWych"},{"n":"Prius 41 RR R/L","c":"Амортизатор","p":210000,"sf":"a025i00000gWyeY"},{"n":"Lexus 450 GYL25 FRT LH","c":"Амортизатор","p":339000,"sf":"a025i00000gWz5e"},{"n":"Lexus 450 GYL 25 FRT RH","c":"Амортизатор","p":339000,"sf":"a025i00000gWz7f"},{"n":"Lexus 450 GYL 25 RR/ L/R","c":"Амортизатор","p":339000,"sf":"a025i00000gWzGT"},{"n":"Camry 50 LONG RR RH","c":"Амортизатор","p":249000,"sf":"a025i00000gX05P"},{"n":"Camry 50 LONG FRT LH","c":"Амортизатор","p":249000,"sf":"a025i00000gX05t"},{"n":"Camry 50 LONG FRT RH","c":"Амортизатор","p":249000,"sf":"a025i00000gX0Gq"},{"n":"Camry 50 LONG RR LH","c":"Амортизатор","p":249000,"sf":"a025i00000gX0HA"},{"n":"солих үйлчилгээ, оношилгоо","c":"Амортизатор үйлчилгээ","p":25000,"sf":"a025i00000hl8X5"},{"n":"Harrier шүүр 90915","c":"Сэлбэг","p":10000,"sf":"a025i00000hm2G7"},{"n":"Масло шүүр 37010","c":"Сэлбэг","p":10000,"sf":"a025i00000hm2GC"},{"n":"Масло шүүр 31090","c":"Сэлбэг","p":10000,"sf":"a025i00000hm2GH"},{"n":"Масло шүүр 31080","c":"Сэлбэг","p":10000,"sf":"a025i00000hm2GW"},{"n":"Crown 210","c":"Амортизатор","p":2000000,"sf":"a025i00000i0sQh"},{"n":"Rezin rav , P30 Sai","c":"Сэлбэг","p":15000,"sf":"a025i00000i1Htg"},{"n":"Rezin Harrier RR","c":"Сэлбэг","p":15000,"sf":"a025i00000i1HuE"},{"n":"Завин гар","c":"Сэлбэг","p":300000,"sf":"a025i00000jaxHP"},{"n":"Хэвтээ тэнцүүлэгч","c":"Сэлбэг","p":450000,"sf":"a025i00000jaxHi"},{"n":"Босоо тэнцүүлэгч","c":"Сэлбэг","p":30000,"sf":"a02J3000004Pcs2"},{"n":"Босоо тэнцүүлэгч RAV4,prius30, 60harrier","c":"Сэлбэг","p":30000,"sf":"a02J3000004PlG5"},{"n":"Акумлятор Voltex / 45AH L /","c":"Сэлбэг","p":184000,"sf":"a02J30000076Kmz"},{"n":"Акумлятор Voltex / 45AH R /","c":"Сэлбэг","p":184000,"sf":"a02J30000076Kn0"},{"n":"Акумлятор Voltex / 60AH L /","c":"Сэлбэг","p":230000,"sf":"a02J30000076KrK"},{"n":"Салон агаар шүүгч P-30 40 41 sai harrier","c":"Сэлбэг","p":20000,"sf":"a02J30000076UT1"},{"n":"MO-703","c":"Сэлбэг","p":10000,"sf":"a02J300000ACEwr"},{"n":"Yokoso агаар шүүгч","c":"Сэлбэг","p":25000,"sf":"a02J300000AEWRT"},{"n":"Yokoso масло шүүр","c":"Сэлбэг","p":18000,"sf":"a02J300000AEWSW"},{"n":"Yokoso 87138-06060","c":"Сэлбэг","p":25000,"sf":"a02J300000CSiRu"},{"n":"RS-R RUNS Landcruiser VJA300 2inch UP KIT","c":"Амортизатор","p":9800000,"sf":"a02Q800000C1Hvx"},{"n":"шил арчигч шингэн","c":"Сэлбэг","p":7000,"sf":"a02Q800000CWMT9"},{"n":"Резин","c":"Сэлбэг","p":10000,"sf":"a02Q800000CgK6f"},{"n":"Harrier SPRING RR-R/L2400cc","c":"Пүрш","p":179000,"sf":"a02Q800000GCSfF"},{"n":"Yokoso LC300 17801-52020 мотор шүүгч","c":"Сэлбэг","p":65000,"sf":"a02Q800000GWq3v"},{"n":"Yokoso LC20017801-38030 мотор шүүгч","c":"Сэлбэг","p":65000,"sf":"a02Q800000GX2Hx"},{"n":"Prius 50 RR L/R","c":"Амортизатор","p":210000,"sf":"a02Q800000HzkU1"},{"n":"Prius 50,51 FRT RH","c":"Амортизатор","p":210000,"sf":"a02Q800000Hzv4P"},{"n":"Prius 50,51 FRT LH","c":"Амортизатор","p":210000,"sf":"a02Q800000HzvXR"},{"n":"Carbon түлхүүрний оосор","c":"Сэлбэг","p":30000,"sf":"a02Q800000VN5Er"},{"n":"Yokoso 48050 Cabin Filter","c":"Сэлбэг","p":28000,"sf":"a02Q800000Yr9sn"},{"n":"Yokoso 28010 Cabin Filter","c":"Сэлбэг","p":25000,"sf":"a02Q800000YrDEr"},{"n":"Yokoso Air filter 37021, 45031","c":"Сэлбэг","p":25000,"sf":"a02Q800000YrE9J"}]};
         const SF_CATS = { 'Амортизатор': { line: 'shock', warrantyKm: 10000, service: false }, 'Пүрш': { line: 'shock', warrantyKm: 0, warrantyMonths: 12, service: false }, 'Сэлбэг': { line: 'shock', warrantyKm: 0, service: false }, 'Амортизатор үйлчилгээ': { line: 'shock', warrantyKm: 0, service: true } };
         async function importSalesforceCatalog() {
             if (currentUserRole !== 'admin') return alert('Зөвхөн Менежерт эрх байна!');
             const have = new Set(inventory.map(p => normKey(p.name)));
             const prods = SF_CATALOG.products.filter(p => !have.has(normKey(p.n)));
-            const haveC = new Set(customers.map(c => normKey(c.name)));
-            const parts = SF_CATALOG.partners.filter(p => !haveC.has(normKey(p.n)));
             const newCats = Object.keys(SF_CATS).filter(n => !categories.some(c => c.name === n));
-            if (!prods.length && !parts.length && !newCats.length) return alert('Бүгд аль хэдийн орсон байна.');
-            if (!confirm(`Оруулах:\n• ${newCats.length} шинэ ангилал (${newCats.join(', ') || '—'})\n• ${prods.length} бараа (үлдэгдэл 0)\n• ${parts.length} гараж/байгууллага\n\nҮргэлжлүүлэх үү?`)) return;
+            if (!prods.length && !newCats.length) return alert('Бүгд аль хэдийн орсон байна.');
+            if (!confirm(`Оруулах:\n• ${newCats.length} шинэ ангилал (${newCats.join(', ') || '—'})\n• ${prods.length} бараа (үлдэгдэл 0)\n\nҮргэлжлүүлэх үү?`)) return;
             try {
                 const ops = [];
                 newCats.forEach(n => ops.push(b => b.set(db.collection('categories').doc(), { name: n, ...SF_CATS[n] })));
                 prods.forEach(p => ops.push(b => b.set(db.collection('inventory').doc(), { name: p.n, category: p.c, packingType: 'piece', boxSize: 1, price: p.p, stock: 0, sfId: p.sf, createdBy: currentUserEmail })));
-                parts.forEach(p => ops.push(b => b.set(db.collection('customers').doc(), { type: 'Байгууллага', name: p.n, phone: p.ph, carNo: '', note: p.note, sfId: p.sf, createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() })));
                 for (let i = 0; i < ops.length; i += 400) { const b = db.batch(); ops.slice(i, i + 400).forEach(f => f(b)); await b.commit(); }
-                logAudit('sf_import', `Salesforce: ${newCats.length} ангилал, ${prods.length} бараа, ${parts.length} харилцагч оруулав`);
-                alert(`Амжилттай! ${prods.length} бараа, ${parts.length} харилцагч орлоо.\nДараагийн алхам: «Бараа хүлээн авах» → Тооллого (3 — Амортизатор).`);
+                logAudit('sf_import', `Salesforce: ${newCats.length} ангилал, ${prods.length} бараа оруулав`);
+                alert(`Амжилттай! ${prods.length} бараа орлоо.\nДараагийн алхам: «Бараа хүлээн авах» → Тооллого (3 — Амортизатор).`);
             } catch (e) { alert('Алдаа: ' + e.message); }
         }
         async function updateCategory(id, field, value) {
@@ -4057,7 +4136,7 @@
             document.getElementById('cpHistory').innerHTML = st.list.length ? st.list.map(sl => `
                 <tr>
                     <td><small>${esc(sl.date || '')}</small><br><small style="color:var(--text-muted);">${esc(sl.invoiceNum || '')}</small></td>
-                    <td style="font-size:0.82rem;">${sl.opening ? `📂 <b>Эхний авлага</b> ${fmtMoney(sl.openingAmount)}${sl.status === 'credit_unpaid' ? '' : ' — төлөгдсөн'}` : ''}${(sl.items || []).map(it => `${esc(it.name)} × ${esc(it.qty)}${it.discountPercent ? ` <small style="color:var(--text-muted);">(-${esc(it.discountPercent)}%)</small>` : ''}${wText(it) && sl.status !== 'returned' ? ` <small style="color:${wExpired(it, lastKm) ? 'var(--text-muted)' : 'var(--success)'};">🛡️ ${esc(wText(it).replace('Баталгаа: ', ''))}${wExpired(it, lastKm) ? ' (дууссан)' : ''}</small>` : ''}`).join('<br>') || '—'}${sl.notes ? `<br><small style="color:var(--text-muted);">📝 ${esc(sl.notes)}</small>` : ''}${retNoteHtml(sl)}</td>
+                    <td style="font-size:0.82rem;">${sl.isAdvance ? `💰 <b>Урьдчилгаа</b>, үлдсэн ${fmtMoney(-(Number(sl.creditRemaining) || 0))}` : sl.opening ? `📂 <b>Эхний авлага</b> ${fmtMoney(sl.openingAmount)}${sl.status === 'credit_unpaid' ? '' : ' — төлөгдсөн'}` : ''}${(sl.items || []).map(it => `${esc(it.name)} × ${esc(it.qty)}${it.discountPercent ? ` <small style="color:var(--text-muted);">(-${esc(it.discountPercent)}%)</small>` : ''}${wText(it) && sl.status !== 'returned' ? ` <small style="color:${wExpired(it, lastKm) ? 'var(--text-muted)' : 'var(--success)'};">🛡️ ${esc(wText(it).replace('Баталгаа: ', ''))}${wExpired(it, lastKm) ? ' (дууссан)' : ''}</small>` : ''}`).join('<br>') || '—'}${sl.notes ? `<br><small style="color:var(--text-muted);">📝 ${esc(sl.notes)}</small>` : ''}${retNoteHtml(sl)}</td>
                     <td><small>${esc(sl.km && sl.km !== 'Бичигдээгүй' ? sl.km : '—')}</small></td>
                     <td><small>${esc(sl.paymentMethod || '')}${sl.isCredit && sl.status === 'credit_unpaid' ? '<br><span style="color:var(--warning);">Зээл: ' + fmtMoney(sl.creditRemaining) + '</span>' : (sl.isCredit && sl.status !== 'returned' ? '<br><span style="color:var(--success);">✅ Зээл төлөгдсөн</span>' : '')}</small></td>
                     <td style="text-align:right; font-weight:700;">${fmtMoney(sl.total)}${sl.vat ? '<br><span class="vat-badge">НӨАТ</span>' : ''}</td>
@@ -4979,7 +5058,8 @@
             const list = document.getElementById('creditSalesList');
             if (!list) return;
             list.innerHTML = '';
-            const activeCredits = salesData.filter(s => s.isCredit && s.status === 'credit_unpaid');
+            renderOrgReceivables();
+            const activeCredits = salesData.filter(s => s.isCredit && !s.isAdvance && s.status === 'credit_unpaid');
             const todayStr = new Date().toISOString().slice(0, 10);
             const isOver = s => !s.opening && s.dueDate && s.dueDate < todayStr;
             activeCredits.sort((a, b) => (isOver(b) - isOver(a)) || (b.creditRemaining || 0) - (a.creditRemaining || 0));
@@ -5029,30 +5109,46 @@
                 openCustomerProfile(c.id);
             } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
         }
-        // Google Drive «Report» → «2026 year» хуудасны үлдэгдэл (2026/11/28). Хэрэглэгч дараа нь шалгана.
-        const GARAGE_OPENING = [{"n":"PRIUS CENTER HYBRID CENTER","a":21561200,"src":"Prius center"},{"n":"BROS Auto service","a":16725500,"src":"Bros auto service"},{"n":"GAN GARAGE","a":7580160,"src":"GAN GARAGE"},{"n":"Kharkhorin","a":55237350,"src":"Kharkhorin"},{"n":"Level printer","a":4882263,"src":"Level printer"},{"n":"Master Auto","a":2297550,"src":"Master Auto"},{"n":"UB Авто сэрвис","a":49883200,"src":"UB  auto"},{"n":"Анар авто сервис","a":2886600,"src":"Анар авто сервис"},{"n":"Загсүүжинговь Өмнөговь Хурд","a":9100800,"src":"Загсүүжинговь"},{"n":"Өвөрхангай Арвайхээр","a":43320300,"src":"Өвөрхангай Арвайхээр"},{"n":"ТЛ моторс","a":42009150,"src":"ТЛ моторс"},{"n":"Чанар Авто сервис","a":37082500,"src":"Чанар Авто сервис"},{"n":"Эрдэнэт граж","a":10404000,"src":"Эрдэнэт граж"},{"n":"Хэнтий Auto service","a":4056500,"src":"Хэнтий- Auto service"},{"n":"Yokohama Tire Mongolia","a":15118000,"src":"Yokohama Tire Mongolia"},{"n":"Сутай Буянт Салбар","a":10245500,"src":"Сутай буянт"},{"n":"Дархан салбар","a":25222400,"src":"Дархан салбар"},{"n":"ARKHANGAI GOLD auto","a":5689600,"src":"ARKHANGAI GOLD auto"},{"n":"Баянхонгор Их Богд","a":1078500,"src":"Баянхонгор"}];
-        async function importGarageOpeningBalances() {
+        // ===== БАЙГУУЛЛАГЫН ФАЙЛ: жагсаалт, эхний авлагыг менежерийн сонгосон Excel-ээс уншиж Firebase-д хадгална =====
+        // Репо нээлттэй тул харилцагчийн нэр, утас, өрийг кодод хэзээ ч бичихгүй.
+        // Баганууд: Нэр, Утас, Тэмдэглэл, Salesforce ID, Report дахь нэр, Salesforce нэрс (; таслалтай), Эхний авлага, Авлагын огноо
+        async function importOrgFile(file) {
             if (currentUserRole !== 'admin') return alert('Зөвхөн Менежерт эрх байна!');
-            const done = new Set(salesData.filter(x => x.opening && x.openingSource === 'drive-report-2026').map(x => x.customerId));
-            const plan = GARAGE_OPENING.map(g => ({ g, c: customers.find(c => normKey(c.name) === normKey(g.n)) })).filter(x => !(x.c && done.has(x.c.id)));
-            if (!plan.length) return alert('Бүгд аль хэдийн орсон байна.');
-            const total = plan.reduce((a, x) => a + x.g.a, 0), missing = plan.filter(x => !x.c).length;
-            if (!confirm(`${plan.length} гаражийн эхний авлага, нийт ${total.toLocaleString()}₮ оруулах уу?\n(Шалгаагүй гэж тэмдэглэнэ.${missing ? ` Касс дээр бүртгэлгүй ${missing} гаражийг шинээр бүртгэнэ.` : ''})`)) return;
+            if (!file) return;
+            let rows;
             try {
-                const b = db.batch(), now = new Date();
-                plan.forEach(({ g, c }, i) => {
-                    let cid = c && c.id, cname = c ? c.name : g.n;
-                    if (!c) { const r = db.collection('customers').doc(); cid = r.id; b.set(r, { type: 'Байгууллага', name: g.n, phone: '', carNo: '', note: '', createdBy: currentUserEmail, createdAt: firebase.firestore.FieldValue.serverTimestamp() }); }
-                    b.set(db.collection('sales').doc(), {
-                        opening: true, openingSource: 'drive-report-2026', openingVerified: false, invoiceNum: 'OPEN-' + (Date.now() + i).toString().slice(-6), date: now.toLocaleString('mn-MN'), timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-                        paymentMethod: 'Эхний авлага', docType: 'OPENING', customer: cname, customerId: cid, phone: (c && c.phone) || '', carNo: '',
-                        items: [], subTotal: 0, discount: 0, total: 0, openingAmount: g.a, isCredit: true, advancePaid: 0, creditRemaining: g.a, dueDate: '',
-                        notes: `Шалгаагүй — Drive «Report» (${g.src}), 2026/11/28`, status: 'credit_unpaid', soldBy: currentUserEmail
-                    });
+                const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+                rows = wb.SheetNames.flatMap(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: '' })).filter(r => String(r['Нэр'] || '').trim());
+            } catch (e) { return alert('Файл уншигдсангүй: ' + e.message); }
+            if (!rows.length) return alert('«Нэр» баганатай мөр олдсонгүй.');
+            const str = (r, k) => String(r[k] == null ? '' : r[k]).trim(), list = v => v.split(';').map(x => x.trim()).filter(Boolean);
+            const done = new Set(salesData.filter(x => x.opening && x.openingSource === 'drive-report-2026').map(x => x.customerId));
+            const seen = new Set(), plan = [];
+            rows.forEach(r => {
+                const n = str(r, 'Нэр'); if (seen.has(normKey(n))) return; seen.add(normKey(n));
+                const c = customers.find(x => normKey(x.name) === normKey(n)), amt = Math.round(Number(str(r, 'Эхний авлага').replace(/[\s,₮]/g, ''))) || 0;
+                const add = (k, v) => v.filter(x => !((c && c[k]) || []).includes(x));
+                plan.push({ r, n, c, rep: add('reportNames', list(str(r, 'Report дахь нэр'))), sf: add('sfPartners', list(str(r, 'Salesforce нэрс'))), amt: amt > 0 && !(c && done.has(c.id)) ? amt : 0 });
+            });
+            const fresh = plan.filter(x => !x.c), open = plan.filter(x => x.amt), link = plan.filter(x => x.c && (x.rep.length || x.sf.length)), total = open.reduce((a, x) => a + x.amt, 0);
+            if (!fresh.length && !open.length && !link.length) return alert('Бүгд аль хэдийн орсон байна.');
+            if (!confirm(`Оруулах:\n• ${fresh.length} шинэ байгууллага\n• ${link.length} байгууллагын нэрийн холбоос\n• ${open.length} эхний авлага, нийт ${total.toLocaleString()}₮ (шалгаагүй гэж тэмдэглэнэ)\n\nҮргэлжлүүлэх үү?`)) return;
+            try {
+                const ops = [], FV = firebase.firestore.FieldValue, now = new Date();
+                plan.forEach(({ r, n, c, rep, sf, amt }, i) => {
+                    const ref = c ? db.collection('customers').doc(c.id) : db.collection('customers').doc(), phone = c ? c.phone || '' : str(r, 'Утас');
+                    if (!c) ops.push(b => b.set(ref, { type: 'Байгууллага', name: n, phone, carNo: '', note: str(r, 'Тэмдэглэл'), sfId: str(r, 'Salesforce ID'), reportNames: rep, sfPartners: sf, createdBy: currentUserEmail, createdAt: FV.serverTimestamp() }));
+                    else if (rep.length || sf.length) ops.push(b => b.update(ref, { ...(rep.length ? { reportNames: FV.arrayUnion(...rep) } : {}), ...(sf.length ? { sfPartners: FV.arrayUnion(...sf) } : {}) }));
+                    if (amt) ops.push(b => b.set(db.collection('sales').doc(), {
+                        opening: true, openingSource: 'drive-report-2026', openingVerified: false, invoiceNum: 'OPEN-' + (Date.now() + i).toString().slice(-6), date: now.toLocaleString('mn-MN'), timestamp: FV.serverTimestamp(),
+                        paymentMethod: 'Эхний авлага', docType: 'OPENING', customer: c ? c.name : n, customerId: ref.id, phone, carNo: '',
+                        items: [], subTotal: 0, discount: 0, total: 0, openingAmount: amt, isCredit: true, advancePaid: 0, creditRemaining: amt, dueDate: '',
+                        notes: `Шалгаагүй — Drive «Report» (${str(r, 'Report дахь нэр') || n}), ${str(r, 'Авлагын огноо')}`, status: 'credit_unpaid', soldBy: currentUserEmail
+                    }));
                 });
-                await b.commit();
-                logAudit('opening_receivable_import', `Гаражуудын эхний авлага: ${plan.length} гараж, ${total.toLocaleString()}₮ (Drive Report, шалгаагүй)`);
-                alert(`Орлоо: ${plan.length} гараж, ${total.toLocaleString()}₮. «Зээл» хэсэгт «Шалгаагүй» гэж харагдана.`);
+                for (let i = 0; i < ops.length; i += 400) { const b = db.batch(); ops.slice(i, i + 400).forEach(f => f(b)); await b.commit(); }
+                logAudit('org_file_import', `Файлаас: ${fresh.length} шинэ байгууллага, ${link.length} холбоос, ${open.length} эхний авлага ${total.toLocaleString()}₮`);
+                alert(`Орлоо: ${fresh.length} шинэ байгууллага, ${open.length} эхний авлага, ${total.toLocaleString()}₮.`);
             } catch (e) { alert('Алдаа: ' + e.message); }
         }
         // ===== SALESFORCE ТҮҮХ: тусдаа sfSales цуглуулга — касс ачаалахад уншигдахгүй, хэрэгтэй үед л татна =====
@@ -5231,6 +5327,531 @@
             logAudit('credit_payment', `Зээлийн төлөлт: ${sale.customer || ''} (${sale.carNo || ''}) ${payAmount.toLocaleString()}₮ ${payment.method}, үлдэгдэл ${newRemaining.toLocaleString()}₮`);
             alert(paidOff ? 'Зээл бүрэн төлөгдлөө! Зээлийн самбараас хасагдаж, төлөлтийн жагсаалтад орлоо.' : `Төлөлт бүртгэгдлээ. Үлдэгдэл: ${newRemaining.toLocaleString()}₮`);
             closePayCreditModal();
+        }
+
+        // ===== БАЙГУУЛЛАГЫН АВЛАГА =====
+        // Өр = sales баримтуудын creditRemaining (эхний авлага + зээлийн борлуулалт). Тусдаа давхар бүртгэл үүсгэхгүй.
+        // Нэг төлөлт хамгийн хуучин өрөөс эхлэн хуваагдана (FIFO); хэсгүүд нь ижил groupId-тай.
+        // Илүү төлсөн мөнгө isAdvance баримт болно: opening=true тул орлогод орохгүй, creditRemaining нь хасах тоо.
+        const ORG_METHODS = ['Хаан банк (хувь данс)', 'ХХБ (компани)', 'Голомт (компани)', 'Бусад данс', 'Бэлэн', 'Бартер'];
+        const orgNum = v => Math.round(Number(v) || 0);
+        let orgPayCid = null, biRows = [], biOther = [];
+
+        function orgDocs(cid) { return salesData.filter(s => s.isCredit && s.customerId === cid && s.status !== 'returned'); }
+        function orgDebts(cid) {
+            return orgDocs(cid).filter(s => !s.isAdvance && orgNum(s.creditRemaining) > 0)
+                .sort((a, b) => (b.opening ? 1 : 0) - (a.opening ? 1 : 0) || saleDate(a) - saleDate(b));
+        }
+        function orgAdvances(cid) { return orgDocs(cid).filter(s => s.isAdvance && orgNum(s.creditRemaining) < 0).sort((a, b) => saleDate(a) - saleDate(b)); }
+        function orgSummary(c) {
+            const docs = orgDocs(c.id), L = customerLedger(c, false);
+            const openings = docs.filter(s => s.opening);
+            const pays = docs.flatMap(s => s.payments || []).filter(p => !p.fromAdvance);
+            const last = pays.map(p => p.at).filter(Boolean).sort().pop();
+            const opening = openings.reduce((a, s) => a + orgNum(s.openingAmount), 0);
+            return { c, opening, taken: L.taken - opening, paid: L.paid, returned: L.returned - L.refunded, bal: L.bal, last,
+                debt: orgDebts(c.id).reduce((a, s) => a + orgNum(s.creditRemaining), 0), adv: Math.abs(orgAdvances(c.id).reduce((a, s) => a + orgNum(s.creditRemaining), 0)),
+                unverified: openings.some(s => s.openingVerified === false) };
+        }
+        function orgList() {
+            const withDocs = new Set(salesData.filter(s => s.isCredit && s.customerId).map(s => s.customerId));
+            return customers.filter(c => c.type === 'Байгууллага' && withDocs.has(c.id)).map(orgSummary).sort((a, b) => b.bal - a.bal);
+        }
+        function renderOrgReceivables() {
+            const body = document.getElementById('orgRows'); if (!body) return;
+            const all = orgList(), q = normKey(document.getElementById('orgSearch').value), f = document.getElementById('orgFilter').value;
+            const sum = k => all.reduce((a, x) => a + x[k], 0);
+            const tile = (k, v, s, col) => `<div class="rep-stat"><div class="k">${k}</div><div class="v" style="color:${col};">${money(v)}₮</div><div class="s">${s}</div></div>`;
+            document.getElementById('orgStats').innerHTML = tile('Авах авлага', sum('debt'), `${all.filter(x => x.debt > 0).length} байгууллага`, 'var(--warning)')
+                + tile('Урьдчилж төлсөн', sum('adv'), `${all.filter(x => x.adv > 0).length} байгууллага`, 'var(--accent-blue)')
+                + tile('Нийт төлсөн', sum('paid'), 'энэ системд бүртгэснээр', 'var(--success)');
+            const isAdm = currentUserRole === 'admin';
+            const rows = all.filter(x => (f === 'all' || x.debt || x.adv) && (!q || normKey(x.c.name).includes(q)));
+            body.innerHTML = rows.map(x => `<tr>
+                <td><strong>${esc(x.c.name || '')}</strong>${x.unverified ? ` <span class="chip warn" ${isAdm ? `style="cursor:pointer;" title="Эхний авлагыг зөв гэж батлах" onclick="verifyOrgOpening('${esc(x.c.id)}')"` : ''}>Шалгаагүй</span>` : ''}${x.c.contractStatus === 'cancelled' ? ' <span class="chip bad">Гэрээ цуцалсан</span>' : ''}<div class="meta">${esc(x.c.phone || '')}</div></td>
+                <td class="num">${money(x.opening)}</td><td class="num">${money(x.taken)}</td><td class="num" style="color:var(--success);">${money(x.paid)}</td><td class="num">${money(x.returned)}</td>
+                <td class="num"><strong style="color:${x.bal > 0 ? 'var(--warning)' : 'var(--success)'};">${money(x.bal)}₮</strong>${x.adv && x.debt ? `<div class="meta">өр ${money(x.debt)} · урьдчилгаа ${money(x.adv)}</div>` : x.adv ? '<div class="meta">урьдчилгаа</div>' : ''}</td>
+                <td><small>${x.last ? localISODate(new Date(x.last)) : '—'}</small></td>
+                <td><div class="acts"><button class="btn-sm btn-excel" onclick="openOrgPay('${esc(x.c.id)}')">Төлөлт</button>${x.adv && x.debt ? `<button class="btn-sm btn-ghost" onclick="applyOrgAdvance('${esc(x.c.id)}')">Урьдчилгаанаас суутгах</button>` : ''}<button class="btn-sm btn-ghost" onclick="openOrgHistory('${esc(x.c.id)}')">Түүх</button><button class="btn-sm btn-ghost" title="Тооцооны хуудас" onclick="openCustomerLedger('${esc(x.c.id)}')">📄</button></div></td></tr>`).join('')
+                || '<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Тооцоотой байгууллага алга.</td></tr>';
+        }
+        // ---------- Зээлийн түүх, төлөлтийн түүх (байгууллага тус бүрээр) ----------
+        // Salesforce-д салбар бүр тусдаа харилцагч байсныг нэг байгууллагад нэгтгэнэ. Холбоосыг customers.sfPartners-т хадгална (кодод нэр бичихгүй)
+        let orgSf = null, orgHistCid = null;
+        // Salesforce түүхээс зөвхөн байгууллагын баримтыг нэг удаа татна
+        async function loadOrgSf() {
+            if (!orgSf) orgSf = (await db.collection('sfSales').where('partner', '>', '').get()).docs.map(d => d.data()).filter(x => x.partner);
+            return orgSf;
+        }
+        function orgSfKeys(c) {
+            return new Set([c.name, ...(c.sfPartners || [])].map(normKey));
+        }
+        function orgHistory(c, from, to) {
+            const inR = d => (!from || d >= from) && (!to || d <= to), keys = orgSfKeys(c), goods = [], pays = [];
+            (orgSf || []).filter(x => keys.has(normKey(x.partner))).forEach(x => {
+                const dead = x.status === 'returned' || x.status === 'warranty';
+                goods.push({ day: String(x.date || '').slice(0, 10), doc: x.inv || '', src: 'Salesforce', branch: normKey(x.partner) === normKey(c.name) ? '' : x.partner,
+                    items: (x.items || []).map(i => ({ n: i.n, q: Number(i.q) || 0 })), pay: x.status === 'returned' ? 'Буцаагдсан' : x.status === 'warranty' ? 'Сольсон' : x.status === 'credit' ? 'Зээл' : x.payment || '', credit: x.status === 'credit', amount: dead ? 0 : orgNum(x.total) });
+            });
+            salesData.filter(s => s.customerId === c.id && !s.opening).forEach(s => {
+                const back = (s.returns || []).reduce((a, r) => a + orgNum(r.amount), 0);
+                goods.push({ day: localISODate(saleDate(s)), doc: s.invoiceNum || '', src: 'Касс', branch: '', items: (s.items || []).map(i => ({ n: i.name, q: Number(i.qty) || 0 })),
+                    pay: s.status === 'returned' ? 'Буцаагдсан' : s.status === 'warranty' ? 'Сольсон' : (s.isCredit ? 'Зээл' : s.paymentMethod || '') + (back ? `, буцаалт ${money(back)}₮` : ''), credit: !!s.isCredit && s.status !== 'returned', amount: s.status === 'returned' ? 0 : orgNum(s.total) });
+            });
+            // Нөхөж бүртгэсэн, Salesforce түүхэнд байхгүй зээл
+            const inSf = new Set(goods.map(x => normKey(x.doc)));
+            salesData.filter(s => s.customerId === c.id && s.corrKey && !s.isAdvance && !inSf.has(normKey(s.corrRef))).forEach(s => goods.push({ day: s.corrDay, doc: s.corrRef, src: 'Залруулга', branch: '', items: [], pay: 'Зээл', credit: true, amount: orgNum(s.openingAmount) }));
+            // Кассад төлөлт болж бүртгэгдсэн гүйлгээг өмнөх түүхээс давхар харуулахгүй
+            const booked = orgPayGroups(c.id).map(g => ({ day: localISODate(new Date(g.at)), amount: g.amount }));
+            const isBooked = p => { const i = booked.findIndex(g => g.amount === orgNum(p.amount) && (p.at.length === 7 ? g.day.startsWith(p.at) : Math.abs(new Date(g.day) - new Date(p.at)) <= 3 * 864e5)); if (i >= 0) booked.splice(i, 1); return i >= 0; };
+            (c.payHistory || []).filter(p => !isBooked(p)).forEach(p => pays.push({ day: p.at, bank: p.bank, memo: p.memo || '', check: p.state || '', amount: orgNum(p.amount), past: true }));
+            orgPayGroups(c.id).forEach(g => pays.push({ day: localISODate(new Date(g.at)), bank: g.method || '', memo: g.note, check: g.bankKey ? 'Хуулгаар' : 'Гараар', amount: g.amount, past: false }));
+            // Борлуулах үед өгсөн урьдчилгаа
+            salesData.filter(s => s.customerId === c.id && s.isCredit && !s.opening && s.status !== 'returned').forEach(s => {
+                const later = (s.payments || []).reduce((a, p) => a + orgNum(p.amount), 0), ref = (s.returns || []).reduce((a, r) => a + orgNum(r.refund), 0), first = orgNum(s.advancePaid) - later + ref;
+                if (first > 0) pays.push({ day: localISODate(saleDate(s)), bank: s.paymentMethod && !s.paymentMethod.includes('Зээл') ? s.paymentMethod : 'Касс', memo: `${s.invoiceNum || ''} урьдчилгаа`, check: 'Касс', amount: first, past: false });
+            });
+            // Зөвхөн сар нь мэдэгдэж байгаа төлөлтийг (YYYY-MM) сарын хүрээгээр шүүнэ
+            const payIn = d => d.length === 7 ? (!from || d >= from.slice(0, 7)) && (!to || d <= to.slice(0, 7)) : inR(d);
+            const desc = (a, b) => b.day.localeCompare(a.day);
+            return { goods: goods.filter(x => inR(x.day)).sort(desc), pays: pays.filter(x => payIn(x.day)).sort(desc) };
+        }
+        async function openOrgHistory(cid) {
+            const c = customers.find(x => x.id === cid); if (!c) return;
+            orgHistCid = cid;
+            document.getElementById('ohName').textContent = c.name || '';
+            document.getElementById('ohFrom').value = ''; document.getElementById('ohTo').value = '';
+            document.getElementById('ohGoods').innerHTML = '<tr><td colspan="5">Ачаалж байна...</td></tr>'; document.getElementById('ohPays').innerHTML = '';
+            document.getElementById('orgHistModal').style.display = 'flex';
+            try { await loadOrgSf(); } catch (e) { alert('Salesforce түүх уншигдсангүй, зөвхөн кассын бүртгэл харагдана: ' + e.message); }
+            if (orgHistCid === cid) renderOrgHistory();
+        }
+        function orgHistNow() { return { c: customers.find(x => x.id === orgHistCid), from: document.getElementById('ohFrom').value, to: document.getElementById('ohTo').value }; }
+        function renderOrgHistory() {
+            const { c, from, to } = orgHistNow(); if (!c) return;
+            const H = orgHistory(c, from, to), S = orgSummary(c), credit = H.goods.filter(x => x.credit), sum = a => a.reduce((t, x) => t + x.amount, 0);
+            const tile = (k, v, sub, col) => `<div class="rep-stat"><div class="k">${k}</div><div class="v" style="color:${col};">${money(v)}₮</div><div class="s">${sub}</div></div>`;
+            document.getElementById('ohStats').innerHTML = tile('Зээлээр авсан', sum(credit), `${credit.length} баримт`, 'var(--warning)') + tile('Төлсөн', sum(H.pays), `${H.pays.length} төлөлт`, 'var(--success)') + tile('Одоогийн үлдэгдэл', S.bal, 'өнөөдрийн байдлаар', S.bal > 0 ? 'var(--warning)' : 'var(--success)');
+            document.getElementById('ohGoods').innerHTML = H.goods.map(x => `<tr><td style="white-space:nowrap;"><small>${esc(x.day)}</small></td><td><small>${esc(x.doc)}</small><div class="meta">${x.src}${x.branch ? ' · ' + esc(x.branch) : ''}</div></td><td style="font-size:0.82rem;">${x.items.map(i => `${esc(i.n)} × ${esc(i.q)}`).join('<br>') || '—'}</td><td><small>${esc(x.pay)}</small></td><td class="num"><b>${money(x.amount)}₮</b></td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Авсан бараа алга.</td></tr>';
+            document.getElementById('ohPays').innerHTML = H.pays.map(x => `<tr><td style="white-space:nowrap;"><small>${esc(x.day)}</small></td><td><small>${esc(x.bank)}</small></td><td style="font-size:0.8rem;">${esc(x.memo)}</td><td><small>${esc(x.check)}${x.past ? '<div class="meta">эхний авлагад тооцсон</div>' : ''}</small></td><td class="num"><b style="color:var(--success);">${money(x.amount)}₮</b></td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Төлөлт алга.</td></tr>';
+            const taken = new Set(customers.filter(x => x.type === 'Байгууллага').flatMap(x => [...orgSfKeys(x)]));
+            const free = [...new Set((orgSf || []).map(x => x.partner))].filter(n => !taken.has(normKey(n))).sort();
+            document.getElementById('ohLink').innerHTML = currentUserRole === 'admin' && free.length ? `<small>Salesforce-ийн өөр нэрийг энэ байгууллагад холбох: </small><select style="width:auto;" onchange="linkOrgSf(this.value)"><option value="">— сонгох —</option>${free.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : '';
+        }
+        async function linkOrgSf(name) {
+            const c = customers.find(x => x.id === orgHistCid); if (!name || !c || !confirm(`Salesforce-ийн «${name}» нэрийг ${c.name}-д холбох уу?`)) return;
+            try { await db.collection('customers').doc(c.id).update({ sfPartners: firebase.firestore.FieldValue.arrayUnion(name) }); logAudit('org_sf_link', `${c.name} ← Salesforce: ${name}`); setTimeout(renderOrgHistory, 300); }
+            catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
+        }
+        function orgHistSheets(list, from, to) {
+            const G = [], P = [];
+            list.forEach(c => {
+                const H = orgHistory(c, from, to);
+                H.goods.forEach(x => (x.items.length ? x.items : [{ n: '', q: '' }]).forEach((i, k) => G.push({ 'Байгууллага': c.name || '', 'Салбар': x.branch, 'Огноо': x.day, 'Баримт': x.doc, 'Эх үүсвэр': x.src, 'Бараа': i.n, 'Тоо': i.q, 'Төлбөр': x.pay, 'Баримтын дүн': k ? '' : x.amount })));
+                H.pays.forEach(x => P.push({ 'Байгууллага': c.name || '', 'Огноо': x.day, 'Дүн': x.amount, 'Орсон данс': x.bank, 'Гүйлгээний утга': x.memo, 'Тулгалт': x.check, 'Эхний авлагад тооцсон': x.past ? 'Тийм' : 'Үгүй' }));
+            });
+            return [['Зээлийн түүх', G, [28, 24, 12, 15, 11, 38, 7, 14, 15]], ['Төлөлтийн түүх', P, [28, 12, 15, 22, 55, 18, 14]]];
+        }
+        function orgBalanceSheet(list) {
+            return ['Үлдэгдэл', list.map(x => ({ 'Байгууллага': x.c.name || '', 'Утас': x.c.phone || '', 'Эхний авлага': x.opening, 'Зээлээр авсан': x.taken, 'Төлсөн': x.paid, 'Буцаасан': x.returned, 'Үлдэгдэл': x.bal, 'Сүүлийн төлөлт': x.last ? localISODate(new Date(x.last)) : '', 'Эхний авлага шалгасан': x.unverified ? 'Үгүй' : 'Тийм' })), [30, 12, 15, 15, 15, 13, 15, 14, 12]];
+        }
+        function orgSaveBook(sheets, file) {
+            const wb = XLSX.utils.book_new();
+            sheets.forEach(([name, rows, w]) => { const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ 'Мэдээлэл': 'Бүртгэл алга' }]); ws['!cols'] = w.map(x => ({ wch: x })); XLSX.utils.book_append_sheet(wb, ws, name); });
+            XLSX.writeFile(wb, file);
+        }
+        function exportOrgHistory() {
+            const { c, from, to } = orgHistNow(); if (!c) return;
+            orgSaveBook([orgBalanceSheet([orgSummary(c)]), ...orgHistSheets([c], from, to)], `Tuuh_${String(c.name || '').replace(/[\\/:*?"<>|\s]+/g, '_')}_${localISODate(new Date())}.xlsx`);
+        }
+        async function exportOrgReceivables(btn) {
+            btn.disabled = true;
+            try { await loadOrgSf(); } catch (e) { alert('Salesforce түүх уншигдсангүй, зөвхөн кассын бүртгэл татагдана: ' + e.message); }
+            const list = orgList(); orgSaveBook([orgBalanceSheet(list), ...orgHistSheets(list.map(x => x.c), '', '')], `Baiguullagiin_avlaga_${localISODate(new Date())}.xlsx`);
+            btn.disabled = false;
+        }
+        async function biSaveHistory() {
+            const by = new Map(), miss = new Set();
+            biHistory.forEach(h => { const c = biOrgByName(h.org); if (!c) { miss.add(h.org); return; } const { org, ...x } = h; by.set(c.id, [...(by.get(c.id) || []), x]); });
+            if (!by.size) return alert('Кассад бүртгэлтэй байгууллага олдсонгүй.');
+            if (!confirm(`${by.size} байгууллагын өмнөх төлөлтийн түүхийг хадгалах уу? Үлдэгдэл өөрчлөгдөхгүй.`)) return;
+            try {
+                const b = db.batch(); by.forEach((v, id) => b.update(db.collection('customers').doc(id), { payHistory: v }));
+                await b.commit(); logAudit('org_pay_history', `Төлөлтийн түүх: ${by.size} байгууллага`);
+                alert(`Хадгаллаа.${miss.size ? `\n\nКассад олдоогүй: ${[...miss].join(', ')}` : ''}`);
+            } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
+        }
+        async function verifyOrgOpening(cid) {
+            const c = customers.find(x => x.id === cid), docs = orgDocs(cid).filter(s => s.opening && s.openingVerified === false);
+            if (currentUserRole !== 'admin' || !c || !docs.length) return;
+            const total = docs.reduce((a, s) => a + orgNum(s.openingAmount), 0);
+            if (!confirm(`${c.name}: эхний авлага ${money(total)}₮ зөв гэж батлах уу?`)) return;
+            try {
+                const b = db.batch(); docs.forEach(s => b.update(db.collection('sales').doc(s.id), { openingVerified: true, openingVerifiedBy: currentUserEmail, openingVerifiedAt: new Date().toISOString() }));
+                await b.commit(); logAudit('opening_receivable_verify', `Эхний авлага баталсан: ${c.name} ${money(total)}₮`);
+            } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
+        }
+
+        // Дүнг хуучин өрөөс нь эхлэн хуваарилна. docs: [{ id, creditRemaining }]
+        function allocateOrgPayment(docs, amount) {
+            let left = orgNum(amount); const parts = [];
+            docs.forEach(s => { const x = Math.min(left, Math.max(0, orgNum(s.creditRemaining))); if (x > 0) { parts.push({ id: s.id, amount: x }); left -= x; } });
+            return { parts, advance: left };
+        }
+        const orgPayDate = iso => new Date(iso + 'T12:00:00').toISOString();
+        // Бүх бичилт нэг transaction-д: дутуу хадгалагдахгүй, давхар дарахад хуучин үлдэгдэл ашиглахгүй
+        async function recordOrgPayment(c, p) {
+            const amount = orgNum(p.amount); if (!(amount > 0)) throw new Error('Дүн буруу');
+            const refs = orgDebts(c.id).map(s => db.collection('sales').doc(s.id)), advRef = db.collection('sales').doc();
+            const now = new Date(), groupId = 'OP-' + advRef.id;
+            const base = { method: p.method || '', date: new Date(p.at).toLocaleDateString('mn-MN'), at: p.at, by: currentUserEmail, recordedAt: now.toISOString(), groupId, note: String(p.note || '').slice(0, 200) };
+            if (p.bankKey) base.bankKey = p.bankKey;
+            if (p.srcKey) base.srcKey = p.srcKey;
+            const advance = await db.runTransaction(async tx => {
+                const docs = [];
+                for (const r of refs) { const d = await tx.get(r); if (d.exists && d.data().status === 'credit_unpaid') docs.push({ id: d.id, ref: r, ...d.data() }); }
+                const al = allocateOrgPayment(docs, amount);
+                al.parts.forEach(x => {
+                    const s = docs.find(d => d.id === x.id), rem = orgNum(s.creditRemaining) - x.amount;
+                    const u = { advancePaid: (Number(s.advancePaid) || 0) + x.amount, creditRemaining: rem, status: rem > 0 ? 'credit_unpaid' : 'completed', payments: [...(s.payments || []), { ...base, amount: x.amount, remainingAfter: rem }] };
+                    if (rem <= 0) u.creditPaidAt = now.toISOString();
+                    tx.update(s.ref, u);
+                });
+                if (al.advance > 0) tx.set(advRef, orgAdvanceDoc(c, { openingAmount: 0, advancePaid: al.advance, creditRemaining: -al.advance, payments: [{ ...base, amount: al.advance, remainingAfter: 0 }], notes: 'Илүү төлөлт' }));
+                return al.advance;
+            });
+            logAudit('org_payment', `Байгууллагын төлөлт: ${c.name} ${money(amount)}₮ ${base.method} ${p.at.slice(0, 10)}${advance ? `, үүнээс урьдчилгаа ${money(advance)}₮` : ''}`);
+            return advance;
+        }
+        function orgAdvanceDoc(c, extra) {
+            const now = new Date();
+            return Object.assign({
+                opening: true, isAdvance: true, invoiceNum: 'ADV-' + Date.now().toString().slice(-6), date: now.toLocaleString('mn-MN'), timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                paymentMethod: 'Урьдчилгаа', docType: 'OPENING', customer: c.name || '', customerId: c.id, phone: c.phone || '', carNo: '',
+                items: [], subTotal: 0, discount: 0, total: 0, isCredit: true, dueDate: '', status: 'credit_unpaid', soldBy: currentUserEmail
+            }, extra);
+        }
+        async function applyOrgAdvance(cid) {
+            const c = customers.find(x => x.id === cid), advs = orgAdvances(cid), debts = orgDebts(cid);
+            if (!c || !advs.length || !debts.length) return;
+            const sumA = -advs.reduce((a, s) => a + orgNum(s.creditRemaining), 0), sumD = debts.reduce((a, s) => a + orgNum(s.creditRemaining), 0);
+            if (!confirm(`${c.name}: урьдчилгаа ${money(sumA)}₮-өөс ${money(Math.min(sumA, sumD))}₮-ийг өрөнд суутгах уу?`)) return;
+            const col = db.collection('sales'), now = new Date(), groupId = 'AP-' + col.doc().id;
+            const base = { method: 'Урьдчилгаанаас', date: now.toLocaleDateString('mn-MN'), at: now.toISOString(), by: currentUserEmail, recordedAt: now.toISOString(), groupId, fromAdvance: true };
+            try {
+                const used = await db.runTransaction(async tx => {
+                    const get = async list => { const out = []; for (const s of list) { const d = await tx.get(col.doc(s.id)); if (d.exists && d.data().status === 'credit_unpaid') out.push({ id: d.id, ...d.data() }); } return out; };
+                    const A = await get(advs), D = await get(debts);
+                    const total = Math.min(-A.reduce((a, s) => a + orgNum(s.creditRemaining), 0), D.reduce((a, s) => a + orgNum(s.creditRemaining), 0));
+                    if (!(total > 0)) throw new Error('Суутгах дүн үлдээгүй байна.');
+                    allocateOrgPayment(D, total).parts.forEach(x => {
+                        const s = D.find(d => d.id === x.id), rem = orgNum(s.creditRemaining) - x.amount;
+                        const u = { advancePaid: (Number(s.advancePaid) || 0) + x.amount, creditRemaining: rem, status: rem > 0 ? 'credit_unpaid' : 'completed', payments: [...(s.payments || []), { ...base, amount: x.amount, remainingAfter: rem }] };
+                        if (rem <= 0) u.creditPaidAt = now.toISOString();
+                        tx.update(col.doc(x.id), u);
+                    });
+                    let left = total;
+                    A.forEach(s => {
+                        const x = Math.min(left, -orgNum(s.creditRemaining)); if (!(x > 0)) return; left -= x;
+                        const rem = orgNum(s.creditRemaining) + x;
+                        tx.update(col.doc(s.id), { advancePaid: (Number(s.advancePaid) || 0) - x, creditRemaining: rem, status: rem < 0 ? 'credit_unpaid' : 'completed', payments: [...(s.payments || []), { ...base, amount: -x, remainingAfter: 0 }] });
+                    });
+                    return total;
+                });
+                logAudit('org_advance_apply', `Урьдчилгаанаас суутгав: ${c.name} ${money(used)}₮`);
+            } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
+        }
+
+        function orgPayGroups(cid) {
+            const m = new Map();
+            orgDocs(cid).forEach(s => (s.payments || []).forEach(p => {
+                if (p.fromAdvance) return;
+                const k = p.groupId || s.id + '|' + p.at, g = m.get(k) || { key: k, undoable: !!p.groupId, amount: 0, at: p.at, method: p.method, note: p.note || '', docs: [], bankKey: p.bankKey || '' };
+                g.amount += orgNum(p.amount); g.docs.push(s.invoiceNum || ''); m.set(k, g);
+            }));
+            return [...m.values()].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+        }
+        function openOrgPay(cid) {
+            const c = customers.find(x => x.id === cid); if (!c) return;
+            orgPayCid = cid;
+            document.getElementById('opName').textContent = c.name || '';
+            document.getElementById('opAmount').value = '';
+            document.getElementById('opDate').value = localISODate(new Date()); document.getElementById('opDate').max = localISODate(new Date());
+            document.getElementById('opMethod').innerHTML = ORG_METHODS.map(m => `<option>${m}</option>`).join('');
+            document.getElementById('opNote').value = '';
+            renderOrgPayPreview(); renderOrgPayHistory();
+            document.getElementById('orgPayModal').style.display = 'flex';
+        }
+        function renderOrgPayPreview() {
+            const docs = orgDebts(orgPayCid), al = allocateOrgPayment(docs, document.getElementById('opAmount').value), by = new Map(al.parts.map(x => [x.id, x.amount]));
+            document.getElementById('opPreview').innerHTML = (docs.length ? docs.map(s => `<div style="display:flex; justify-content:space-between; gap:8px;"><span>${s.opening ? '📂 Эхний авлага' : esc(s.invoiceNum || '')} · ${localISODate(saleDate(s))}</span><span>${money(s.creditRemaining)}₮${by.has(s.id) ? ` → <b>${money(orgNum(s.creditRemaining) - by.get(s.id))}₮</b>` : ''}</span></div>`).join('') : 'Төлөгдөөгүй өр алга.')
+                + (al.advance > 0 ? `<div style="color:var(--accent-blue); margin-top:6px;">Урьдчилгаа болж үлдэнэ: <b>${money(al.advance)}₮</b></div>` : '');
+        }
+        function renderOrgPayHistory() {
+            const g = orgPayGroups(orgPayCid);
+            document.getElementById('opHistory').innerHTML = g.length ? '<b>Бүртгэсэн төлөлт</b>' + g.map(x => `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid var(--border);"><span>${localISODate(new Date(x.at))} · ${esc(x.method || '')}${x.note ? ' · ' + esc(x.note) : ''}</span><span style="white-space:nowrap;"><b>${money(x.amount)}₮</b>${x.undoable && currentUserRole === 'admin' ? ` <button class="btn-sm btn-ghost danger" title="Буруу бүртгэсэн бол цуцлах" onclick="undoOrgPayment('${esc(x.key)}')">✕</button>` : ''}</span></div>`).join('') : '';
+        }
+        async function saveOrgPayment() {
+            const c = customers.find(x => x.id === orgPayCid), amount = orgNum(document.getElementById('opAmount').value), day = document.getElementById('opDate').value;
+            if (!c || !(amount > 0)) return alert('Дүнгээ зөв оруулна уу.');
+            if (!day || day > localISODate(new Date())) return alert('Огноогоо зөв сонгоно уу.');
+            const dup = biFindDuplicate(c.id, amount, day);
+            if (dup && !confirm(`${localISODate(new Date(dup.at))}-нд ижил дүнтэй төлөлт бүртгэгдсэн байна. Дахин бүртгэх үү?`)) return;
+            const btn = document.getElementById('opSave'); btn.disabled = true;
+            try {
+                const adv = await recordOrgPayment(c, { amount, at: orgPayDate(day), method: document.getElementById('opMethod').value, note: document.getElementById('opNote').value.trim() });
+                document.getElementById('orgPayModal').style.display = 'none';
+                alert(`Төлөлт бүртгэгдлээ.${adv ? ` Урьдчилгаа: ${money(adv)}₮` : ''}`);
+            } catch (e) { alert('Хадгалж чадсангүй: ' + e.message); }
+            btn.disabled = false;
+        }
+        async function undoOrgPayment(groupId) {
+            if (currentUserRole !== 'admin') return;
+            const c = customers.find(x => x.id === orgPayCid), docs = orgDocs(orgPayCid).filter(s => (s.payments || []).some(p => p.groupId === groupId)); if (!docs.length) return;
+            const amt = docs.reduce((a, s) => a + s.payments.filter(p => p.groupId === groupId).reduce((b, p) => b + orgNum(p.amount), 0), 0);
+            if (!confirm(`${c.name}: ${money(amt)}₮ төлөлтийг цуцлах уу? Өр буцаж нэмэгдэнэ.`)) return;
+            const col = db.collection('sales');
+            try {
+                await db.runTransaction(async tx => {
+                    const cur = [];
+                    for (const s of docs) { const d = await tx.get(col.doc(s.id)); if (d.exists) cur.push({ id: d.id, ...d.data() }); }
+                    cur.forEach(s => {
+                        const mine = (s.payments || []).filter(p => p.groupId === groupId), x = mine.reduce((a, p) => a + orgNum(p.amount), 0), rest = s.payments.filter(p => p.groupId !== groupId);
+                        if (s.isAdvance) {
+                            if (rest.length) throw new Error('Энэ төлөлтийн урьдчилгааг аль хэдийн өрөнд суутгасан тул цуцлах боломжгүй.');
+                            tx.delete(col.doc(s.id)); return;
+                        }
+                        if (s.status === 'returned') throw new Error('Буцаагдсан баримтын төлөлтийг цуцлах боломжгүй.');
+                        tx.update(col.doc(s.id), { payments: rest, advancePaid: Math.max(0, (Number(s.advancePaid) || 0) - x), creditRemaining: orgNum(s.creditRemaining) + x, status: 'credit_unpaid', creditPaidAt: firebase.firestore.FieldValue.delete() });
+                    });
+                });
+                logAudit('org_payment_undo', `Байгууллагын төлөлт цуцлав: ${c.name} ${money(amt)}₮`);
+                document.getElementById('orgPayModal').style.display = 'none';
+            } catch (e) { alert('Цуцалж чадсангүй: ' + e.message); }
+        }
+
+        // ---------- Банкны хуулга / тулгалтын файл ----------
+        const biAcct = v => String(v ?? '').replace(/\D/g, '');
+        const biAmt = v => typeof v === 'number' ? v : (Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0);
+        function biDay(v) {
+            if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return d ? `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}` : ''; }
+            const m = String(v ?? '').match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+        }
+        // Файл дахь нэр → кассын харилцагч: нэрээр, customers.reportNames-ээр, эсвэл эхний авлагын тайлбар дахь Report-ийн нэрээр
+        function biOrgByName(name) {
+            const k = normKey(name); if (!k) return null;
+            const s = () => salesData.find(x => x.opening && x.customerId && (String(x.notes || '').match(/Drive «Report» \((.+?)\),/) || []).slice(1).some(n => normKey(n) === k));
+            return customers.find(c => normKey(c.name) === k) || customers.find(c => (c.reportNames || []).some(n => normKey(n) === k)) || customers.find(c => c.id === (s() || {}).customerId) || null;
+        }
+        const biOrgByAcct = a => a ? customers.find(c => (c.bankAccounts || []).includes(a)) || null : null;
+        // Эхний авлагын үлдэгдэлд орсон байж болох хугацаа: түүнээс өмнөх хуулгын мөрийг автоматаар сонгохгүй
+        const ORG_OPENING_ASOF = '2026-11-28';
+        function biFindDuplicate(cid, amount, day) {
+            return orgPayGroups(cid).find(g => g.amount === amount && Math.abs(new Date(localISODate(new Date(g.at))) - new Date(day)) <= 3 * 864e5) || null;
+        }
+        // ХХБ-ны хэвлэмэл хуулга: хуудас бүрд багана шилждэг тул хоосон бус нүднүүдийн дарааллаар уншина
+        // [огноо, теллер, орлого, зарлага, ханш, (данс), (нэр), (үлдэгдэл), (утга), (гараар нэмсэн тэмдэглэл)]
+        function biParseTdb(A, out) {
+            out.bank = 1;
+            A.forEach(r => {
+                const v = r.filter(x => x !== '' && x != null), day = biDay(v[0]);
+                if (v.length < 6 || !day || !/^\d+\s*-\s*\d+$/.test(String(v[1]).trim())) return;
+                const amount = orgNum(biAmt(v[2])); if (!(amount > 0)) return;
+                const rest = v.slice(5).map(x => String(x).trim()), a = /^\d{8,}$/.test(rest[0]) ? rest[0] : '', memo = rest.filter(x => !/^-?[\d,.]+$/.test(x)).join(' · ');
+                // Дундын данснаас ирсэн бол илгээгчийн данс утга дотор бичигддэг: (5009464286-НЭР)-> ...
+                const m = memo.match(/\((\d{8,})-[^)]*\)\s*->/);
+                out.rows.push({ org: '', day, amount, memo, acct: m ? m[1] : biAcct(a) });
+            });
+        }
+        // Тулгалтын файлын «Тулгалт» хуудас: Report-д бүртгэгдсэн төлөлтүүд. Эхний авлагад аль хэдийн хасагдсан тул зөвхөн түүх болно
+        function biParseHistory(A) {
+            const h = A.findIndex(r => r[0] === 'Байгууллага'); if (h < 0) return [];
+            const col = n => A[h].findIndex(x => String(x).trim() === n), c = { ym: col('Он-сар'), amt: col('Бүртгэсэн дүн'), note: col('Таны тэмдэглэл'), st: col('Төлөв'), bamt: col('Хуулгын дүн'), day: col('Хуулгын огноо'), memo: col('Гүйлгээний утга'), src: col('Файл / мөр') };
+            if (c.ym < 0 || c.amt < 0) return [];
+            const g = (r, k) => c[k] < 0 ? '' : r[c[k]];
+            return A.slice(h + 1).filter(r => r[0] && biAmt(g(r, 'amt'))).map(r => {
+                const src = String(g(r, 'src')), note = String(g(r, 'note'));
+                const bank = /ХХБ/.test(src) ? 1 : /Голомт/.test(src) ? 2 : src ? 0 : /tdb/i.test(note) ? 1 : /golomt/i.test(note) ? 2 : /duka/i.test(note) ? 0 : -1;
+                return { org: String(r[0]), at: biDay(g(r, 'day')) || String(g(r, 'ym')), amount: orgNum(biAmt(g(r, 'amt'))), bank: bank < 0 ? 'Тодорхойгүй' : ORG_METHODS[bank], state: String(g(r, 'st')), memo: String(g(r, 'memo') || note).slice(0, 200) };
+            });
+        }
+        // Залруулгын файл: хуулга, Salesforce, касс гурвын зөрүү. Мөр бүр нэг бодит баримт эсвэл гүйлгээ.
+        // «Залруулга»: Байгууллага, Огноо, Төрөл (Зээл / Төлөлт / Залруулга), Дүн, Данс, Харьцсан данс, Эх баримт, Тайлбар
+        // «Үлдэгдэл»: Байгууллага, Байх ёстой үлдэгдэл
+        function biParseCorrections(A, B, out) {
+            const cols = (T, re) => { const h = T.findIndex(r => r.some(x => String(x).trim() === 'Байгууллага')), H = T[h] || []; return { h, at: Object.fromEntries(Object.entries(re).map(([k, v]) => [k, H.findIndex(x => v.test(String(x).trim()))])) }; };
+            const { h, at } = cols(A, { org: /^Байгууллага$/, day: /^Огноо/, type: /^Төрөл/, amt: /^Дүн/, bank: /^Данс/, acct: /^Харьцсан данс/, ref: /^Эх баримт/, memo: /^Тайлбар/ });
+            if (h < 0 || [at.org, at.day, at.type, at.amt, at.ref].some(x => x < 0)) throw new Error('«Залруулга» хуудсанд Байгууллага, Огноо, Төрөл, Дүн, Эх баримт багана байх ёстой.');
+            const bad = [];
+            A.slice(h + 1).forEach((r, i) => {
+                const g = k => at[k] < 0 ? '' : String(r[at[k]]).trim(), org = g('org'); if (!org || org === 'Нийт') return;
+                const day = biDay(r[at.day]), amount = orgNum(biAmt(r[at.amt])), type = g('type').toLowerCase(), ref = g('ref');
+                if (!day || !amount || !ref || !['зээл', 'төлөлт', 'залруулга'].includes(type) || (amount < 0 && type !== 'залруулга')) return bad.push(h + i + 2);
+                if (type === 'төлөлт') out.rows.push({ org, day, amount, acct: biAcct(r[at.acct]), memo: [g('memo'), ref].filter(Boolean).join(' · '), srcKey: 'corr|' + normKey(ref), method: /хаан/i.test(g('bank')) ? ORG_METHODS[0] : /ххб|tdb/i.test(g('bank')) ? ORG_METHODS[1] : /голомт|golomt/i.test(g('bank')) ? ORG_METHODS[2] : /бэлэн/i.test(g('bank')) ? ORG_METHODS[4] : /бартер/i.test(g('bank')) ? ORG_METHODS[5] : ORG_METHODS[3] });
+                else out.adj.push({ org, day, amount, type, ref, memo: g('memo'), key: [type, normKey(ref), normKey(org)].join('|') });
+            });
+            if (bad.length) throw new Error(`«Залруулга» хуудасны ${bad.slice(0, 10).join(', ')}-р мөр дутуу эсвэл буруу. Юу ч бүртгээгүй.`);
+            const refs = [...out.adj.map(x => x.key), ...out.rows.map(x => x.srcKey)], twice = refs.find((k, i) => refs.indexOf(k) !== i);
+            if (twice) throw new Error(`«Эх баримт» давхардсан: ${twice.split('|')[1]}. Юу ч бүртгээгүй.`);
+            const b = cols(B, { org: /^Байгууллага$/, bal: /^Байх ёстой үлдэгдэл/ });
+            if (b.h >= 0 && b.at.bal >= 0) B.slice(b.h + 1).forEach(r => { const o = String(r[b.at.org]).trim(); if (o && o !== 'Нийт' && r[b.at.bal] !== '') out.expect.push({ org: o, bal: orgNum(biAmt(r[b.at.bal])) }); });
+        }
+        // Зээл, залруулга: эхний авлагад нэмнэ. Орлого, барааны үлдэгдэлд нөлөөлөхгүй. 12/01-ээс хойшхи борлуулалтыг кассаар л бүртгэнэ
+        function biClassifyAdj(x) {
+            const c = biOrgByName(x.org), docs = c ? orgDocs(c.id) : []; x.cid = c ? c.id : '';
+            const sf = (orgSf || []).find(d => d.inv && normKey(d.inv) === normKey(x.ref));
+            x.sf = x.type !== 'зээл' || !orgSf ? '' : !sf ? 'Salesforce түүхэнд алга' : ['returned', 'warranty'].includes(sf.status) ? 'Salesforce-д буцаагдсан/сольсон' : orgNum(sf.total) !== x.amount ? `Salesforce-д ${money(sf.total)}₮` : '';
+            x.state = !c ? 'noorg' : salesData.some(d => d.corrKey === x.key) ? 'done' : x.type === 'зээл' && x.day > '2026-11-30' ? 'late' : docs.some(d => d.opening && !d.isAdvance && !d.corrKey && orgNum(d.openingAmount) === x.amount) ? 'dup' : x.sf && x.sf !== 'Salesforce түүхэнд алга' ? 'check' : 'new';
+            x.on = x.state === 'new';
+        }
+        async function biSaveAdj(x) {
+            const c = customers.find(k => k.id === x.cid), ref = db.collection('sales').doc('corr-' + x.key.replace(/[^\p{L}\p{N}|]/gu, '_'));
+            const doc = Object.assign(orgAdvanceDoc(c, { openingAmount: x.amount, advancePaid: 0, creditRemaining: x.amount, corrKey: x.key, corrRef: x.ref, corrDay: x.day, timestamp: firebase.firestore.Timestamp.fromDate(new Date(ORG_OPENING_ASOF + 'T23:59:00')), notes: `Залруулга: ${x.ref}, ${x.day}${x.memo ? ', ' + x.memo : ''}`.slice(0, 300) }),
+                x.amount > 0 ? { isAdvance: false, invoiceNum: x.type === 'зээл' ? x.ref : 'OPEN-' + Date.now().toString().slice(-6), paymentMethod: 'Эхний авлага' } : {});
+            await db.runTransaction(async tx => { if ((await tx.get(ref)).exists) throw new Error('аль хэдийн бүртгэсэн'); tx.set(ref, doc); });
+            logAudit('org_correction', `${c.name}: ${x.type} ${x.amount > 0 ? '+' : ''}${money(x.amount)}₮ (${x.ref})`);
+        }
+        function renderBiExpect() {
+            const box = document.getElementById('biExpect'); if (!box) return;
+            const T = biExpect.map(e => {
+                const c = biOrgByName(e.org); if (!c) return { e };
+                const now = orgSummary(c).bal, add = biAdj.filter(x => x.on && x.cid === c.id).reduce((a, x) => a + x.amount, 0), pay = biRows.filter(r => r.on && r.cid === c.id).reduce((a, r) => a + r.amount, 0);
+                return { e, now, add, pay, after: now + add - pay };
+            });
+            box.innerHTML = T.length ? `<b>Залруулгын дараах үлдэгдэл</b><table><thead><tr><th>Байгууллага</th><th class="num">Касст одоо</th><th class="num">Нэмэх</th><th class="num">Төлөлт</th><th class="num">Дараа нь</th><th class="num">Байх ёстой</th><th></th></tr></thead><tbody>` + T.map(t => `<tr><td>${esc(t.e.org)}</td>${t.now === undefined ? '<td colspan="3">Касст бүртгэлгүй</td><td></td>' : `<td class="num">${money(t.now)}</td><td class="num">${money(t.add)}</td><td class="num">${money(t.pay)}</td><td class="num"><b>${money(t.after)}</b></td>`}<td class="num">${money(t.e.bal)}</td><td>${t.after === t.e.bal ? '<span class="chip ok">Таарсан</span>' : `<span class="chip bad">Зөрүү ${t.now === undefined ? '' : money(t.after - t.e.bal)}</span>`}</td></tr>`).join('') + '</tbody></table>' : '';
+        }
+        function biParse(wb) {
+            const out = { rows: [], adj: [], expect: [], history: [], bank: 0, kind: '' };
+            const get = n => wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }) : null;
+            const miss = get('Бүртгэлд ороогүй');
+            if (get('Залруулга')) { out.kind = 'corr'; biParseCorrections(get('Залруулга'), get('Үлдэгдэл') || [], out); }
+            else if (miss) {
+                out.kind = 'tulgalt';
+                const h = miss.findIndex(r => r[0] === 'Байгууллага');
+                miss.slice(h + 1).forEach(r => { if (r[0] && biDay(r[1]) && biAmt(r[2]) > 0) out.rows.push({ org: String(r[0]), day: biDay(r[1]), amount: biAmt(r[2]), memo: String(r[3] || ''), acct: biAcct(r[4]) }); });
+                out.history = biParseHistory(get('Тулгалт') || []);
+            } else {
+                out.kind = 'bank';
+                for (const n of wb.SheetNames) {
+                    const A = get(n);
+                    // ХХБ: хуучин хэвлэмэлд багана шилждэг, шинэ татаж авсан файлд толгойтойгоо таардаг
+                    const tdb = A.some(r => r.some(x => String(x).trim() === 'Теллер'));
+                    if (tdb && A.some(r => r.some(x => /^\d{3}\s+-\s+\d+$/.test(String(x).trim())))) { biParseTdb(A, out); continue; }
+                    if (tdb) out.bank = 1;
+                    const h = A.findIndex(r => r.some(x => /огноо/i.test(x)) && r.some(x => /кредит|орлого/i.test(x)));
+                    if (h < 0) continue;
+                    if (A.slice(0, h).some(r => /ДАНСНЫ ХУУЛГА/.test(r.join(' ')))) out.bank = 2;
+                    const col = re => A[h].findIndex(x => re.test(String(x))), cD = col(/огноо/i), cC = col(/кредит|орлого/i), cM = col(/утга/i), cA = col(/харьцсан\s*данс\s*$/i), nN = col(/дансны\s*нэр/i), cN = nN < 0 && tdb && cA >= 0 ? cA + 1 : nN;
+                    A.slice(h + 1).forEach(r => { const day = biDay(r[cD]), amount = biAmt(r[cC]); if (day && amount > 0) out.rows.push({ org: '', day, amount: orgNum(amount), memo: [cN < 0 ? '' : r[cN], cM < 0 ? '' : r[cM]].filter(Boolean).join(' · '), acct: cA < 0 ? '' : biAcct(r[cA]) }); });
+                }
+            }
+            // Ижил өдөр, дүн, данстай мөр олон байж болох тул дугаарлана
+            const seen = new Map();
+            out.rows.forEach(r => { r.amount = orgNum(r.amount); const k = [r.day, r.amount, r.acct || normKey(r.memo).slice(0, 40)].join('|'), n = (seen.get(k) || 0) + 1; seen.set(k, n); r.bankKey = k + '|' + n; });
+            return out;
+        }
+        // Гараар өөрөөр хуваасан төлөлт (жишээ нь 15 + 5 саяыг нэг 20 сая гэж, эсвэл борлуулах үеийн урьдчилгаагаар) бүртгэсэн бол давхар оруулахаас сэргийлнэ
+        function biSubset(list, target) {
+            const go = (i, left, pick) => left === 0 ? pick : left < 0 || i >= list.length ? null : go(i + 1, left - list[i].amount, [...pick, list[i]]) || go(i + 1, left, pick);
+            return list.length <= 14 ? go(0, target, []) : null;
+        }
+        function biFlagSplit(cid) {
+            const near = (a, b) => Math.abs(new Date(a) - new Date(b)) <= 7 * 864e5, open = r => r.state === 'new' || r.state === 'nodebt', mark = r => { r.state = 'dup'; r.on = false; };
+            const hand = orgPayGroups(cid).filter(g => !g.bankKey).map(g => ({ day: localISODate(new Date(g.at)), amount: g.amount }));
+            salesData.filter(x => x.customerId === cid && x.isCredit && !x.opening && x.status !== 'returned').forEach(x => {
+                const first = orgNum(x.advancePaid) - (x.payments || []).reduce((a, p) => a + orgNum(p.amount), 0) + (x.returns || []).reduce((a, r) => a + orgNum(r.refund), 0);
+                if (first > 0) hand.push({ day: localISODate(saleDate(x)), amount: first });
+            });
+            const rows = biRows.filter(r => r.cid === cid);
+            hand.forEach(h => (biSubset(rows.filter(r => open(r) && near(r.day, h.day)), h.amount) || []).forEach(mark));
+            // Эхний авлагын өмнөх гүйлгээг кассад хожим нь гараар хаасан бол огноо нь хол зөрнө: дүнгээр нь таних
+            rows.filter(r => open(r) && r.day <= ORG_OPENING_ASOF && hand.some(h => h.amount === r.amount && h.day >= r.day)).forEach(mark);
+            rows.filter(open).forEach(r => { if (biSubset(hand.filter(h => near(r.day, h.day)), r.amount)) mark(r); });
+        }
+        function biClassify(r, kind) {
+            const c = r.cid ? customers.find(x => x.id === r.cid) : null;
+            const used = salesData.some(s => (s.payments || []).some(p => p.bankKey === r.bankKey || (r.srcKey && p.srcKey === r.srcKey)));
+            const past = c && kind !== 'corr' && (c.payHistory || []).some(p => p.amount === r.amount && (p.at.length === 7 ? r.day.startsWith(p.at) : Math.abs(new Date(p.at) - new Date(r.day)) <= 3 * 864e5));
+            r.state = !c ? 'noorg' : used ? 'done' : past ? 'hist' : biFindDuplicate(c.id, r.amount, r.day) ? 'dup' : kind === 'bank' && r.day <= ORG_OPENING_ASOF ? 'old' : !orgDebts(c.id).length ? 'nodebt' : 'new';
+            r.on = r.state === 'new';
+        }
+        function openBankImport() {
+            if (currentUserRole !== 'admin') return;
+            biRows = []; biOther = []; biHistory = []; biAdj = []; biExpect = []; biSaveLabel();
+            document.getElementById('biBank').innerHTML = ORG_METHODS.slice(0, 4).map(m => `<option>${m}</option>`).join('');
+            document.getElementById('biFile').value = ''; document.getElementById('biBody').innerHTML = ''; document.getElementById('biSave').style.display = 'none';
+            document.getElementById('bankImportModal').style.display = 'flex';
+        }
+        let biKind = '', biHistory = [], biAdj = [], biExpect = [];
+        function biLoadFile(inp) {
+            const f = inp.files[0]; if (!f) return;
+            const rd = new FileReader();
+            rd.onload = async e => {
+                try {
+                    const P = biParse(XLSX.read(new Uint8Array(e.target.result), { type: 'array' }));
+                    if (!P.rows.length && !P.adj.length) return alert('Энэ файлаас орлогын мөр олдсонгүй. «Огноо» ба «Кредит» (эсвэл «Орлого») баганатай хуулга байх ёстой.');
+                    biKind = P.kind; biAdj = P.adj; biExpect = P.expect;
+                    if (biAdj.length) { try { await loadOrgSf(); } catch (err) { alert('Salesforce түүхтэй тулгаж чадсангүй: ' + err.message); } biAdj.forEach(biClassifyAdj); }
+                    P.rows.forEach(r => { const c = r.org ? biOrgByName(r.org) : biOrgByAcct(r.acct); r.cid = c ? c.id : ''; biClassify(r, biKind); });
+                    biRows = P.rows.filter(r => r.org || r.cid); biOther = P.rows.filter(r => !r.org && !r.cid); biHistory = P.history;
+                    new Set(biRows.map(r => r.cid).filter(Boolean)).forEach(biFlagSplit);
+                    document.getElementById('biBank').value = ORG_METHODS[P.bank];
+                    renderBankImport();
+                } catch (err) { alert('Файлыг уншиж чадсангүй: ' + err.message); }
+            };
+            rd.readAsArrayBuffer(f);
+        }
+        function biOrgOptions(sel) {
+            return '<option value="">— байгууллага сонгох —</option>' + customers.filter(c => c.type === 'Байгууллага').sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'mn')).map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.name || '')}</option>`).join('');
+        }
+        const BI_STATE = { new: ['ok', 'Шинэ'], done: ['', 'Бүртгэсэн'], dup: ['warn', 'Ижил төлөлт бий'], old: ['warn', 'Эхний авлагад орсон байж магадгүй'], nodebt: ['warn', 'Өр алга, урьдчилгаа болно'], noorg: ['bad', 'Байгууллага сонгоно'], hist: ['', 'Түүхэнд бий'], late: ['bad', 'Кассаар борлуулалт бүртгэнэ'], check: ['warn', 'Шалгах'] };
+        function renderBankImport() {
+            const lock = r => ['done', 'noorg', 'hist'].includes(r.state);
+            const rows = biRows.map((r, i) => `<tr><td><input type="checkbox" style="width:auto;" ${r.on ? 'checked' : ''} ${lock(r) ? 'disabled' : ''} onchange="biRows[${i}].on=this.checked; biSaveLabel()"></td><td><small>${esc(r.day)}</small></td>
+                <td><select onchange="biAssign(${i}, this.value)" ${r.state === 'done' ? 'disabled' : ''}>${biOrgOptions(r.cid)}</select>${!r.cid && r.org ? `<div class="meta">файлд: ${esc(r.org)}</div>` : ''}</td>
+                <td class="num"><b>${money(r.amount)}₮</b></td><td style="font-size:0.8rem;">${esc(r.memo)}</td><td><span class="chip ${BI_STATE[r.state][0]}">${BI_STATE[r.state][1]}</span></td></tr>`).join('');
+            const adj = biAdj.map((x, i) => `<tr><td><input type="checkbox" style="width:auto;" ${x.on ? 'checked' : ''} ${['done', 'noorg', 'late'].includes(x.state) ? 'disabled' : ''} onchange="biAdj[${i}].on=this.checked; biSaveLabel()"></td><td><small>${esc(x.day)}</small></td><td>${esc(x.org)}</td><td>${esc(x.type)}</td><td><small>${esc(x.ref)}</small></td><td class="num"><b>${money(x.amount)}₮</b></td><td style="font-size:0.8rem;">${esc([x.memo, x.sf].filter(Boolean).join(' · '))}</td><td><span class="chip ${BI_STATE[x.state][0]}">${x.state === 'dup' ? 'Ижил авлага бий' : BI_STATE[x.state][1]}</span></td></tr>`).join('');
+            document.getElementById('biBody').innerHTML = '<div id="biExpect" style="margin-bottom:14px;"></div>' + (adj ? `<b>Дутуу зээл, залруулга</b><table><thead><tr><th></th><th>Огноо</th><th>Байгууллага</th><th>Төрөл</th><th>Эх баримт</th><th class="num">Дүн</th><th>Тайлбар</th><th>Төлөв</th></tr></thead><tbody>${adj}</tbody></table><b style="display:block; margin-top:14px;">Дутуу төлөлт</b>` : '') + `<table><thead><tr><th></th><th>Огноо</th><th>Байгууллага</th><th class="num">Дүн</th><th>Гүйлгээний утга</th><th>Төлөв</th></tr></thead><tbody>${rows || '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">Танигдсан байгууллагын төлөлт алга. Доороос хайж оноогоорой.</td></tr>'}</tbody></table>`
+                + (biOther.length ? `<div style="margin-top:14px;"><b>Танигдаагүй орлого (${biOther.length})</b><input type="text" id="biQ" placeholder="Утга, данс, дүнгээр хайх" oninput="renderBiOther()" style="margin:6px 0;"><div id="biOther"></div></div>` : '');
+            biSaveLabel();
+        }
+        function renderBiOther() {
+            const q = normKey(document.getElementById('biQ').value), box = document.getElementById('biOther');
+            if (q.length < 3) { box.innerHTML = ''; return; }
+            box.innerHTML = '<table><tbody>' + biOther.map((r, i) => ({ r, i })).filter(({ r }) => normKey(r.memo + ' ' + r.acct + ' ' + r.amount).includes(q)).slice(0, 30).map(({ r, i }) => `<tr><td><small>${esc(r.day)}</small></td><td class="num"><b>${money(r.amount)}₮</b></td><td style="font-size:0.8rem;">${esc(r.memo)}</td><td><select onchange="biTake(${i}, this.value)">${biOrgOptions('')}</select></td></tr>`).join('') + '</tbody></table>';
+        }
+        function biAssign(i, cid) { biRows[i].cid = cid; biRows[i].manual = true; biClassify(biRows[i], biKind); if (cid) biFlagSplit(cid); renderBankImport(); }
+        function biTake(i, cid) { if (!cid) return; const [r] = biOther.splice(i, 1); r.cid = cid; r.manual = true; biClassify(r, biKind); biRows.push(r); biFlagSplit(cid); renderBankImport(); }
+        function biSaveLabel() {
+            const on = biRows.filter(r => r.on && r.cid), b = document.getElementById('biSave');
+            const add = biAdj.filter(x => x.on);
+            b.style.display = on.length || add.length ? 'block' : 'none'; b.textContent = `${add.length ? `${add.length} зээл/залруулга, ${money(add.reduce((a, x) => a + x.amount, 0))}₮ · ` : ''}${on.length} төлөлт, ${money(on.reduce((a, r) => a + r.amount, 0))}₮ бүртгэх`;
+            renderBiExpect();
+            const H = document.getElementById('biHist'); H.style.display = biHistory.length ? 'block' : 'none'; H.textContent = `Өмнөх төлөлтийн түүх хадгалах (${biHistory.length} төлөлт, үлдэгдэлд нөлөөлөхгүй)`;
+        }
+        async function biConfirm() {
+            const on = biRows.filter(r => r.on && r.cid).sort((a, b) => a.day.localeCompare(b.day)), add = biAdj.filter(x => x.on && x.cid).sort((a, b) => b.amount - a.amount); if (!on.length && !add.length) return;
+            if (!confirm(`${add.length ? `${add.length} зээл/залруулга, нийт ${money(add.reduce((a, x) => a + x.amount, 0))}₮\n` : ''}${on.length} төлөлт, нийт ${money(on.reduce((a, r) => a + r.amount, 0))}₮ бүртгэх үү?`)) return;
+            const btn = document.getElementById('biSave'), method = document.getElementById('biBank').value; btn.disabled = true;
+            let ok = 0, okAdj = 0, err = '';
+            // Эхлээд дутуу зээлийг нэмнэ: төлөлт хамгийн хуучин өрөөс нь зөв хасагдана
+            for (const x of add) {
+                btn.textContent = `Залруулж байна: ${okAdj + 1} / ${add.length}`;
+                try { await biSaveAdj(x); x.state = 'done'; x.on = false; okAdj++; } catch (e) { err = `${x.org} ${x.ref}: ${e.message}`; break; }
+            }
+            if (okAdj) await new Promise(r => setTimeout(r, 400));
+            for (const r of err ? [] : on) {
+                const c = customers.find(x => x.id === r.cid);
+                btn.textContent = `Бүртгэж байна: ${ok + 1} / ${on.length}`;
+                try {
+                    await recordOrgPayment(c, { amount: r.amount, at: orgPayDate(r.day), method: r.method || method, note: r.memo, bankKey: r.bankKey, srcKey: r.srcKey });
+                    r.state = 'done'; r.on = false; ok++;
+                } catch (e) { err = `${c.name} ${r.day}: ${e.message}`; break; }
+                // Дансыг санаж, дараагийн хуулгад автоматаар танина. Нэг данс олон байгууллагад хамаарахгүй
+                if (r.acct && !biOrgByAcct(r.acct)) { try { await db.collection('customers').doc(c.id).update({ bankAccounts: firebase.firestore.FieldValue.arrayUnion(r.acct) }); } catch (e) { console.warn('bankAccounts:', e); } }
+            }
+            btn.disabled = false; renderBankImport();
+            alert(`${okAdj ? `${okAdj} зээл/залруулга, ` : ''}${ok} төлөлт бүртгэгдлээ.${err ? `\n\nЗогссон: ${err}` : ''}`);
         }
 
         // Бүх зээлийн төлөлтийн жагсаалт
@@ -5582,7 +6203,9 @@
                 const d = saleDate(sl), inv = sl.invoiceNum || '', rets = sl.returns || [], pays = sl.payments || [];
                 const retSum = rets.reduce((a, r) => a + (Number(r.amount) || 0), 0), refSum = rets.reduce((a, r) => a + (Number(r.refund) || 0), 0), paySum = pays.reduce((a, p) => a + (Number(p.amount) || 0), 0);
                 const full = sl.status === 'returned';
-                if (sl.opening) R(d, 'open', inv, `📂 Эхний авлага${sl.notes ? ' — ' + sl.notes : ''}`, sl.openingAmount, 0);
+                if (sl.isAdvance) { if (Number(sl.openingAmount)) R(d, 'open', inv, `💰 Эхний урьдчилгаа${sl.notes ? ' — ' + sl.notes : ''}`, sl.openingAmount, 0); }
+                else if (sl.corrKey && sl.corrRef === inv) R(d, 'open', inv, `Зээлээр авсан — ${sl.corrDay}`, sl.openingAmount, 0), rows[rows.length - 1].corr = sl.corrDay || '-';
+                else if (sl.opening) R(d, 'open', inv, `📂 Эхний авлага${sl.notes ? ' — ' + sl.notes : ''}`, sl.openingAmount, 0);
                 else {
                     const cur = full ? (Number(sl.originalTotal) || 0) : (Number(sl.total) || 0), gross = cur + retSum;
                     const rb = retQtyBy(sl), names = (sl.items || []).map(i => `${i.name} × ${(Number(i.qty) || 0) + (rb[i.id] || 0)}`);
@@ -5596,13 +6219,20 @@
                         if (Number(sl.refundAmount)) R(td, 'refund', inv, 'Буцааж өгсөн мөнгө', sl.refundAmount, 0);
                     }
                 }
-                pays.forEach(p => R(p.at ? new Date(p.at) : d, 'pay', inv, `💵 Төлөлт (${p.method || ''})`, 0, p.amount));
+                pays.forEach(p => {
+                    // Эхний авлага бүртгэхээс өмнө төлсөн бол эхний авлагын дараа, бодит огноотой нь харуулна
+                    const at = p.at ? new Date(p.at) : d, early = sl.opening && !sl.isAdvance && at < d;
+                    R(early ? new Date(d.getTime() + 1) : at, 'pay', inv, `💵 Төлөлт (${p.method || ''})${early ? ' — мөнгө орсон ' + localISODate(at) : ''}${p.note ? ' · ' + p.note : ''}`, 0, p.amount);
+                });
                 rets.forEach(r => {
                     const td = r.at ? new Date(r.at) : d;
                     R(td, 'ret', inv, `↩ ${sl.opening ? 'Бараа буцааж авсан' : 'Буцаалт'}: ${itemsTxt(r.items)}${r.reason ? ' — ' + r.reason : ''}`, 0, r.amount);
                     if (Number(r.refund)) R(td, 'refund', inv, 'Буцааж өгсөн мөнгө', r.refund, 0);
                 });
             });
+            // Нөхөж бүртгэсэн зээлийг эхний авлагын дараа, бодит огнооны дарааллаар харуулна
+            const base = Math.max(0, ...rows.filter(r => r.type === 'open' && !r.corr).map(r => r.t.getTime()));
+            rows.filter(r => r.corr).sort((a, b) => a.corr.localeCompare(b.corr)).forEach((r, i) => { r.t = new Date(base ? base + 1 + i / 1000 : r.t.getTime()); r.type = 'open'; });
             rows.sort((a, b) => (a.t - b.t) || (ORD[a.type] - ORD[b.type]));
             let bal = 0; rows.forEach(r => { bal += r.debit - r.credit; r.bal = bal; });
             const sum = k => rows.reduce((a, r) => a + r[k], 0);
@@ -8714,7 +9344,7 @@
             set('sbCartCount', cart.length);
             set('sbBookingCount', bookingsList.filter(b => b.status === 'new').length);
             set('sbDiagCount', diagnosticsList.filter(d => d.status === 'done').length);
-            set('sbCreditCount', salesData.filter(s => s.isCredit && s.status === 'credit_unpaid').length);
+            set('sbCreditCount', salesData.filter(s => s.isCredit && !s.isAdvance && s.status === 'credit_unpaid').length);
         }
 
         let dashTimer = null;
@@ -8744,7 +9374,7 @@
             const tSum = sumTotal(tList), ySum = sumTotal(yList), mSum = sumTotal(mList), pmSum = sumTotal(pmList);
             const change = (a, b) => b ? Math.round((a - b) / b * 100) : null;
             const chg = (v, label) => v === null ? `<span>${label}</span>` : `<span class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}%</span> ${label}`;
-            const credits = salesData.filter(sl => sl.isCredit && sl.status === 'credit_unpaid');
+            const credits = salesData.filter(sl => sl.isCredit && !sl.isAdvance && sl.status === 'credit_unpaid');
             const creditSum = credits.reduce((a, sl) => a + (Number(sl.creditRemaining) || 0), 0);
             const todayISO = localISODate(now);
             const todayBookings = bookingsList.filter(b => b.date === todayISO && !bkClosed(b)).sort((a, b) => String(a.time).localeCompare(String(b.time)));
