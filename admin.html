@@ -5366,14 +5366,17 @@
                 + tile('Урьдчилж төлсөн', sum('adv'), `${all.filter(x => x.adv > 0).length} байгууллага`, 'var(--accent-blue)')
                 + tile('Нийт төлсөн', sum('paid'), 'энэ системд бүртгэснээр', 'var(--success)');
             const isAdm = currentUserRole === 'admin';
-            const rows = all.filter(x => (f === 'all' || x.debt || x.adv) && (!q || normKey(x.c.name).includes(q)));
+            // Хайх үед болон «Бүгд» дээр зээлийн бүртгэлгүй байгууллага ч харагдана
+            const has = new Set(all.map(x => x.c.id)), hit = c => [c.name, c.phone, c.note, ...(c.reportNames || [])].some(v => normKey(v).includes(q));
+            const rest = q || f === 'all' ? customers.filter(c => c.type === 'Байгууллага' && !has.has(c.id)).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'mn')).map(orgSummary) : [];
+            const rows = [...all, ...rest].filter(x => q ? hit(x.c) : f === 'all' || x.debt || x.adv);
             body.innerHTML = rows.map(x => `<tr>
                 <td><strong>${esc(x.c.name || '')}</strong>${x.unverified ? ` <span class="chip warn" ${isAdm ? `style="cursor:pointer;" title="Эхний авлагыг зөв гэж батлах" onclick="verifyOrgOpening('${esc(x.c.id)}')"` : ''}>Шалгаагүй</span>` : ''}${x.c.contractStatus === 'cancelled' ? ' <span class="chip bad">Гэрээ цуцалсан</span>' : ''}<div class="meta">${esc(x.c.phone || '')}</div></td>
                 <td class="num">${money(x.opening)}</td><td class="num">${money(x.taken)}</td><td class="num" style="color:var(--success);">${money(x.paid)}</td><td class="num">${money(x.returned)}</td>
                 <td class="num"><strong style="color:${x.bal > 0 ? 'var(--warning)' : 'var(--success)'};">${money(x.bal)}₮</strong>${x.adv && x.debt ? `<div class="meta">өр ${money(x.debt)} · урьдчилгаа ${money(x.adv)}</div>` : x.adv ? '<div class="meta">урьдчилгаа</div>' : ''}</td>
                 <td><small>${x.last ? localISODate(new Date(x.last)) : '—'}</small></td>
                 <td><div class="acts"><button class="btn-sm btn-excel" onclick="openOrgPay('${esc(x.c.id)}')">Төлөлт</button>${x.adv && x.debt ? `<button class="btn-sm btn-ghost" onclick="applyOrgAdvance('${esc(x.c.id)}')">Урьдчилгаанаас суутгах</button>` : ''}<button class="btn-sm btn-ghost" onclick="openOrgHistory('${esc(x.c.id)}')">Түүх</button><button class="btn-sm btn-ghost" title="Тооцооны хуудас" onclick="openCustomerLedger('${esc(x.c.id)}')">📄</button></div></td></tr>`).join('')
-                || '<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Тооцоотой байгууллага алга.</td></tr>';
+                || `<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">${q ? 'Ийм нэртэй байгууллага алга.' : 'Тооцоотой байгууллага алга.'}</td></tr>`;
         }
         // ---------- Зээлийн түүх, төлөлтийн түүх (байгууллага тус бүрээр) ----------
         // Salesforce-д салбар бүр тусдаа харилцагч байсныг нэг байгууллагад нэгтгэнэ. Холбоосыг customers.sfPartners-т хадгална (кодод нэр бичихгүй)
@@ -5704,6 +5707,16 @@
             x.state = !c ? 'noorg' : salesData.some(d => d.corrKey === x.key) ? 'done' : x.type === 'зээл' && x.day > '2026-11-30' ? 'late' : docs.some(d => d.opening && !d.isAdvance && !d.corrKey && orgNum(d.openingAmount) === x.amount) ? 'dup' : x.sf && x.sf !== 'Salesforce түүхэнд алга' ? 'check' : 'new';
             x.on = x.state === 'new';
         }
+        // Файл дахь нэр кассын нэрээс өөр бол нэг удаа холбоно: дараа нь өөрөө танина
+        async function biLinkOrg(i, cid) {
+            const name = biAdj[i].org, c = customers.find(x => x.id === cid); if (!c || !confirm(`Файл дахь «${name}» бол кассын «${c.name}» мөн үү?`)) return renderBankImport();
+            try { await db.collection('customers').doc(cid).update({ reportNames: firebase.firestore.FieldValue.arrayUnion(name) }); } catch (e) { return alert('Хадгалж чадсангүй: ' + e.message); }
+            logAudit('org_name_link', `${c.name} ← ${name}`);
+            c.reportNames = [...new Set([...(c.reportNames || []), name])];
+            biAdj.filter(x => x.org === name).forEach(biClassifyAdj);
+            biRows.filter(r => r.org === name && r.state !== 'done').forEach(r => { r.cid = cid; biClassify(r, biKind); });
+            biFlagSplit(cid); renderBankImport();
+        }
         async function biSaveAdj(x) {
             const c = customers.find(k => k.id === x.cid), ref = db.collection('sales').doc('corr-' + x.key.replace(/[^\p{L}\p{N}|]/gu, '_'));
             const doc = Object.assign(orgAdvanceDoc(c, { openingAmount: x.amount, advancePaid: 0, creditRemaining: x.amount, corrKey: x.key, corrRef: x.ref, corrDay: x.day, timestamp: firebase.firestore.Timestamp.fromDate(new Date(ORG_OPENING_ASOF + 'T23:59:00')), notes: `Залруулга: ${x.ref}, ${x.day}${x.memo ? ', ' + x.memo : ''}`.slice(0, 300) }),
@@ -5773,7 +5786,7 @@
             const used = salesData.some(s => (s.payments || []).some(p => p.bankKey === r.bankKey || (r.srcKey && p.srcKey === r.srcKey)));
             const past = c && kind !== 'corr' && (c.payHistory || []).some(p => p.amount === r.amount && (p.at.length === 7 ? r.day.startsWith(p.at) : Math.abs(new Date(p.at) - new Date(r.day)) <= 3 * 864e5));
             r.state = !c ? 'noorg' : used ? 'done' : past ? 'hist' : biFindDuplicate(c.id, r.amount, r.day) ? 'dup' : kind === 'bank' && r.day <= ORG_OPENING_ASOF ? 'old' : !orgDebts(c.id).length ? 'nodebt' : 'new';
-            r.on = r.state === 'new';
+            r.on = r.state === 'new' || (kind === 'corr' && r.state === 'nodebt');
         }
         function openBankImport() {
             if (currentUserRole !== 'admin') return;
@@ -5810,7 +5823,7 @@
             const rows = biRows.map((r, i) => `<tr><td><input type="checkbox" style="width:auto;" ${r.on ? 'checked' : ''} ${lock(r) ? 'disabled' : ''} onchange="biRows[${i}].on=this.checked; biSaveLabel()"></td><td><small>${esc(r.day)}</small></td>
                 <td><select onchange="biAssign(${i}, this.value)" ${r.state === 'done' ? 'disabled' : ''}>${biOrgOptions(r.cid)}</select>${!r.cid && r.org ? `<div class="meta">файлд: ${esc(r.org)}</div>` : ''}</td>
                 <td class="num"><b>${money(r.amount)}₮</b></td><td style="font-size:0.8rem;">${esc(r.memo)}</td><td><span class="chip ${BI_STATE[r.state][0]}">${BI_STATE[r.state][1]}</span></td></tr>`).join('');
-            const adj = biAdj.map((x, i) => `<tr><td><input type="checkbox" style="width:auto;" ${x.on ? 'checked' : ''} ${['done', 'noorg', 'late'].includes(x.state) ? 'disabled' : ''} onchange="biAdj[${i}].on=this.checked; biSaveLabel()"></td><td><small>${esc(x.day)}</small></td><td>${esc(x.org)}</td><td>${esc(x.type)}</td><td><small>${esc(x.ref)}</small></td><td class="num"><b>${money(x.amount)}₮</b></td><td style="font-size:0.8rem;">${esc([x.memo, x.sf].filter(Boolean).join(' · '))}</td><td><span class="chip ${BI_STATE[x.state][0]}">${x.state === 'dup' ? 'Ижил авлага бий' : BI_STATE[x.state][1]}</span></td></tr>`).join('');
+            const adj = biAdj.map((x, i) => `<tr><td><input type="checkbox" style="width:auto;" ${x.on ? 'checked' : ''} ${['done', 'noorg', 'late'].includes(x.state) ? 'disabled' : ''} onchange="biAdj[${i}].on=this.checked; biSaveLabel()"></td><td><small>${esc(x.day)}</small></td><td>${esc(x.org)}${x.cid ? '' : `<br><select onchange="biLinkOrg(${i}, this.value)">${biOrgOptions('')}</select>`}</td><td>${esc(x.type)}</td><td><small>${esc(x.ref)}</small></td><td class="num"><b>${money(x.amount)}₮</b></td><td style="font-size:0.8rem;">${esc([x.memo, x.sf].filter(Boolean).join(' · '))}</td><td><span class="chip ${BI_STATE[x.state][0]}">${x.state === 'dup' ? 'Ижил авлага бий' : BI_STATE[x.state][1]}</span></td></tr>`).join('');
             document.getElementById('biBody').innerHTML = '<div id="biExpect" style="margin-bottom:14px;"></div>' + (adj ? `<b>Дутуу зээл, залруулга</b><table><thead><tr><th></th><th>Огноо</th><th>Байгууллага</th><th>Төрөл</th><th>Эх баримт</th><th class="num">Дүн</th><th>Тайлбар</th><th>Төлөв</th></tr></thead><tbody>${adj}</tbody></table><b style="display:block; margin-top:14px;">Дутуу төлөлт</b>` : '') + `<table><thead><tr><th></th><th>Огноо</th><th>Байгууллага</th><th class="num">Дүн</th><th>Гүйлгээний утга</th><th>Төлөв</th></tr></thead><tbody>${rows || '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">Танигдсан байгууллагын төлөлт алга. Доороос хайж оноогоорой.</td></tr>'}</tbody></table>`
                 + (biOther.length ? `<div style="margin-top:14px;"><b>Танигдаагүй орлого (${biOther.length})</b><input type="text" id="biQ" placeholder="Утга, данс, дүнгээр хайх" oninput="renderBiOther()" style="margin:6px 0;"><div id="biOther"></div></div>` : '');
             biSaveLabel();
