@@ -5713,6 +5713,8 @@
             });
             const rows = biRows.filter(r => r.cid === cid);
             hand.forEach(h => (biSubset(rows.filter(r => open(r) && near(r.day, h.day)), h.amount) || []).forEach(mark));
+            // Эхний авлагын өмнөх гүйлгээг кассад хожим нь гараар хаасан бол огноо нь хол зөрнө: дүнгээр нь таних
+            rows.filter(r => open(r) && r.day <= ORG_OPENING_ASOF && hand.some(h => h.amount === r.amount && h.day >= r.day)).forEach(mark);
             rows.filter(open).forEach(r => { if (biSubset(hand.filter(h => near(r.day, h.day)), r.amount)) mark(r); });
         }
         function biClassify(r, kind) {
