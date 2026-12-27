@@ -5401,6 +5401,8 @@
                 goods.push({ day: localISODate(saleDate(s)), doc: s.invoiceNum || '', src: 'Касс', branch: '', items: (s.items || []).map(i => ({ n: i.name, q: Number(i.qty) || 0 })),
                     pay: s.status === 'returned' ? 'Буцаагдсан' : s.status === 'warranty' ? 'Сольсон' : (s.isCredit ? 'Зээл' : s.paymentMethod || '') + (back ? `, буцаалт ${money(back)}₮` : ''), credit: !!s.isCredit && s.status !== 'returned', amount: s.status === 'returned' ? 0 : orgNum(s.total) });
             });
+            // Эхний авлагаас буцаасан бараа
+            salesData.filter(s => s.customerId === c.id && s.opening).forEach(s => (s.returns || []).forEach(r => goods.push({ day: localISODate(new Date(r.at)), doc: s.invoiceNum || '', src: 'Касс', branch: '', items: (r.items || []).map(i => ({ n: i.name, q: Number(i.qty) || 0 })), pay: 'Буцаалт', credit: false, amount: -orgNum(r.amount) })));
             // Нөхөж бүртгэсэн, Salesforce түүхэнд байхгүй зээл
             const inSf = new Set(goods.map(x => normKey(x.doc)));
             salesData.filter(s => s.customerId === c.id && s.corrKey && !s.isAdvance && !inSf.has(normKey(s.corrRef))).forEach(s => goods.push({ day: s.corrDay, doc: s.corrRef, src: 'Залруулга', branch: '', items: [], pay: 'Зээл', credit: true, amount: orgNum(s.openingAmount) }));
@@ -5679,7 +5681,7 @@
             });
         }
         // Залруулгын файл: хуулга, Salesforce, касс гурвын зөрүү. Мөр бүр нэг бодит баримт эсвэл гүйлгээ.
-        // «Залруулга»: Байгууллага, Огноо, Төрөл (Зээл / Төлөлт / Залруулга), Дүн, Данс, Харьцсан данс, Эх баримт, Тайлбар
+        // «Залруулга»: Байгууллага, Огноо, Төрөл (Зээл / Төлөлт / Буцаалт / Залруулга), Дүн, Данс, Харьцсан данс, Эх баримт, Тайлбар
         // «Үлдэгдэл»: Байгууллага, Байх ёстой үлдэгдэл
         function biParseCorrections(A, B, out) {
             const cols = (T, re) => { const h = T.findIndex(r => r.some(x => String(x).trim() === 'Байгууллага')), H = T[h] || []; return { h, at: Object.fromEntries(Object.entries(re).map(([k, v]) => [k, H.findIndex(x => v.test(String(x).trim()))])) }; };
@@ -5689,9 +5691,9 @@
             A.slice(h + 1).forEach((r, i) => {
                 const g = k => at[k] < 0 ? '' : String(r[at[k]]).trim(), org = g('org'); if (!org || org === 'Нийт') return;
                 const day = biDay(r[at.day]), amount = orgNum(biAmt(r[at.amt])), type = g('type').toLowerCase(), ref = g('ref');
-                if (!day || !amount || !ref || !['зээл', 'төлөлт', 'залруулга'].includes(type) || (amount < 0 && type !== 'залруулга')) return bad.push(h + i + 2);
+                if (!day || !amount || !ref || !['зээл', 'төлөлт', 'буцаалт', 'залруулга'].includes(type) || (amount < 0 && type !== 'залруулга')) return bad.push(h + i + 2);
                 if (type === 'төлөлт') out.rows.push({ org, day, amount, acct: biAcct(r[at.acct]), memo: [g('memo'), ref].filter(Boolean).join(' · '), srcKey: 'corr|' + normKey(ref), method: /хаан/i.test(g('bank')) ? ORG_METHODS[0] : /ххб|tdb/i.test(g('bank')) ? ORG_METHODS[1] : /голомт|golomt/i.test(g('bank')) ? ORG_METHODS[2] : /бэлэн/i.test(g('bank')) ? ORG_METHODS[4] : /бартер/i.test(g('bank')) ? ORG_METHODS[5] : ORG_METHODS[3] });
-                else out.adj.push({ org, day, amount, type, ref, memo: g('memo'), key: [type, normKey(ref), normKey(org)].join('|') });
+                else out.adj.push({ org, day, amount: type === 'буцаалт' ? -amount : amount, type, ref, memo: g('memo'), key: [type, normKey(ref), normKey(org)].join('|') });
             });
             if (bad.length) throw new Error(`«Залруулга» хуудасны ${bad.slice(0, 10).join(', ')}-р мөр дутуу эсвэл буруу. Юу ч бүртгээгүй.`);
             const refs = [...out.adj.map(x => x.key), ...out.rows.map(x => x.srcKey)], twice = refs.find((k, i) => refs.indexOf(k) !== i);
@@ -5704,7 +5706,7 @@
             const c = biOrgByName(x.org), docs = c ? orgDocs(c.id) : []; x.cid = c ? c.id : '';
             const sf = (orgSf || []).find(d => d.inv && normKey(d.inv) === normKey(x.ref));
             x.sf = x.type !== 'зээл' || !orgSf ? '' : !sf ? 'Salesforce түүхэнд алга' : ['returned', 'warranty'].includes(sf.status) ? 'Salesforce-д буцаагдсан/сольсон' : orgNum(sf.total) !== x.amount ? `Salesforce-д ${money(sf.total)}₮` : '';
-            x.state = !c ? 'noorg' : salesData.some(d => d.corrKey === x.key) ? 'done' : x.type === 'зээл' && x.day > '2026-11-30' ? 'late' : docs.some(d => d.opening && !d.isAdvance && !d.corrKey && orgNum(d.openingAmount) === x.amount) ? 'dup' : x.sf && x.sf !== 'Salesforce түүхэнд алга' ? 'check' : 'new';
+            x.state = !c ? 'noorg' : salesData.some(d => d.corrKey === x.key || (d.returns || []).some(r => r.srcKey === x.key)) ? 'done' : x.type === 'зээл' && x.day > '2026-11-30' ? 'late' : docs.some(d => d.opening && !d.isAdvance && !d.corrKey && orgNum(d.openingAmount) === x.amount) ? 'dup' : x.sf && x.sf !== 'Salesforce түүхэнд алга' ? 'check' : 'new';
             x.on = x.state === 'new';
         }
         // Файл дахь нэр кассын нэрээс өөр бол нэг удаа холбоно: дараа нь өөрөө танина
@@ -5717,7 +5719,23 @@
             biRows.filter(r => r.org === name && r.state !== 'done').forEach(r => { r.cid = cid; biClassify(r, biKind); });
             biFlagSplit(cid); renderBankImport();
         }
+        // Өмнө нь буцаасан бараа: эхний авлагаас буцаалтаар хасна. Төлөлт биш, барааны үлдэгдэлд нөлөөлөхгүй
+        async function biSaveReturn(x) {
+            const c = customers.find(k => k.id === x.cid), amount = -x.amount, refs = orgDebts(c.id).filter(s => s.opening).map(s => db.collection('sales').doc(s.id)), now = new Date().toISOString();
+            await db.runTransaction(async tx => {
+                const docs = []; for (const r of refs) { const d = await tx.get(r); if (d.exists) docs.push({ id: d.id, ref: r, ...d.data() }); }
+                if (docs.some(d => (d.returns || []).some(r => r.srcKey === x.key))) throw new Error('аль хэдийн бүртгэсэн');
+                const al = allocateOrgPayment(docs, amount); if (al.advance > 0) throw new Error(`буцаалт эхний авлагын үлдэгдлээс ${money(al.advance)}₮-өөр их байна`);
+                al.parts.forEach(p => {
+                    const s = docs.find(d => d.id === p.id), rem = orgNum(s.creditRemaining) - p.amount;
+                    tx.update(s.ref, { creditRemaining: rem, status: rem > 0 ? 'credit_unpaid' : 'completed', ...(rem > 0 ? {} : { creditPaidAt: now }),
+                        returns: [...(s.returns || []), { at: orgPayDate(x.day), date: x.day, by: currentUserEmail, recordedAt: now, reason: x.memo || x.ref, items: [], amount: p.amount, creditReduced: p.amount, refund: 0, stockAdded: false, srcKey: x.key, ref: x.ref }] });
+                });
+            });
+            logAudit('org_correction', `${c.name}: буцаалт ${money(amount)}₮ (${x.ref})`);
+        }
         async function biSaveAdj(x) {
+            if (x.type === 'буцаалт') return biSaveReturn(x);
             const c = customers.find(k => k.id === x.cid), ref = db.collection('sales').doc('corr-' + x.key.replace(/[^\p{L}\p{N}|]/gu, '_'));
             const doc = Object.assign(orgAdvanceDoc(c, { openingAmount: x.amount, advancePaid: 0, creditRemaining: x.amount, corrKey: x.key, corrRef: x.ref, corrDay: x.day, timestamp: firebase.firestore.Timestamp.fromDate(new Date(ORG_OPENING_ASOF + 'T23:59:00')), notes: `Залруулга: ${x.ref}, ${x.day}${x.memo ? ', ' + x.memo : ''}`.slice(0, 300) }),
                 x.amount > 0 ? { isAdvance: false, invoiceNum: x.type === 'зээл' ? x.ref : 'OPEN-' + Date.now().toString().slice(-6), paymentMethod: 'Эхний авлага' } : {});
@@ -5824,7 +5842,7 @@
                 <td><select onchange="biAssign(${i}, this.value)" ${r.state === 'done' ? 'disabled' : ''}>${biOrgOptions(r.cid)}</select>${!r.cid && r.org ? `<div class="meta">файлд: ${esc(r.org)}</div>` : ''}</td>
                 <td class="num"><b>${money(r.amount)}₮</b></td><td style="font-size:0.8rem;">${esc(r.memo)}</td><td><span class="chip ${BI_STATE[r.state][0]}">${BI_STATE[r.state][1]}</span></td></tr>`).join('');
             const adj = biAdj.map((x, i) => `<tr><td><input type="checkbox" style="width:auto;" ${x.on ? 'checked' : ''} ${['done', 'noorg', 'late'].includes(x.state) ? 'disabled' : ''} onchange="biAdj[${i}].on=this.checked; biSaveLabel()"></td><td><small>${esc(x.day)}</small></td><td>${esc(x.org)}${x.cid ? '' : `<br><select onchange="biLinkOrg(${i}, this.value)">${biOrgOptions('')}</select>`}</td><td>${esc(x.type)}</td><td><small>${esc(x.ref)}</small></td><td class="num"><b>${money(x.amount)}₮</b></td><td style="font-size:0.8rem;">${esc([x.memo, x.sf].filter(Boolean).join(' · '))}</td><td><span class="chip ${BI_STATE[x.state][0]}">${x.state === 'dup' ? 'Ижил авлага бий' : BI_STATE[x.state][1]}</span></td></tr>`).join('');
-            document.getElementById('biBody').innerHTML = '<div id="biExpect" style="margin-bottom:14px;"></div>' + (adj ? `<b>Дутуу зээл, залруулга</b><table><thead><tr><th></th><th>Огноо</th><th>Байгууллага</th><th>Төрөл</th><th>Эх баримт</th><th class="num">Дүн</th><th>Тайлбар</th><th>Төлөв</th></tr></thead><tbody>${adj}</tbody></table><b style="display:block; margin-top:14px;">Дутуу төлөлт</b>` : '') + `<table><thead><tr><th></th><th>Огноо</th><th>Байгууллага</th><th class="num">Дүн</th><th>Гүйлгээний утга</th><th>Төлөв</th></tr></thead><tbody>${rows || '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">Танигдсан байгууллагын төлөлт алга. Доороос хайж оноогоорой.</td></tr>'}</tbody></table>`
+            document.getElementById('biBody').innerHTML = '<div id="biExpect" style="margin-bottom:14px;"></div>' + (adj ? `<b>Дутуу зээл, буцаалт, залруулга</b><table><thead><tr><th></th><th>Огноо</th><th>Байгууллага</th><th>Төрөл</th><th>Эх баримт</th><th class="num">Дүн</th><th>Тайлбар</th><th>Төлөв</th></tr></thead><tbody>${adj}</tbody></table><b style="display:block; margin-top:14px;">Дутуу төлөлт</b>` : '') + `<table><thead><tr><th></th><th>Огноо</th><th>Байгууллага</th><th class="num">Дүн</th><th>Гүйлгээний утга</th><th>Төлөв</th></tr></thead><tbody>${rows || '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">Танигдсан байгууллагын төлөлт алга. Доороос хайж оноогоорой.</td></tr>'}</tbody></table>`
                 + (biOther.length ? `<div style="margin-top:14px;"><b>Танигдаагүй орлого (${biOther.length})</b><input type="text" id="biQ" placeholder="Утга, данс, дүнгээр хайх" oninput="renderBiOther()" style="margin:6px 0;"><div id="biOther"></div></div>` : '');
             biSaveLabel();
         }
@@ -6238,8 +6256,8 @@
                     R(early ? new Date(d.getTime() + 1) : at, 'pay', inv, `💵 Төлөлт (${p.method || ''})${early ? ' — мөнгө орсон ' + localISODate(at) : ''}${p.note ? ' · ' + p.note : ''}`, 0, p.amount);
                 });
                 rets.forEach(r => {
-                    const td = r.at ? new Date(r.at) : d;
-                    R(td, 'ret', inv, `↩ ${sl.opening ? 'Бараа буцааж авсан' : 'Буцаалт'}: ${itemsTxt(r.items)}${r.reason ? ' — ' + r.reason : ''}`, 0, r.amount);
+                    const at = r.at ? new Date(r.at) : d, early = sl.opening && at < d, td = early ? new Date(d.getTime() + 1) : at;
+                    R(td, 'ret', inv, `↩ ${sl.opening ? 'Бараа буцааж авсан' : 'Буцаалт'}${early ? ' ' + localISODate(at) : ''}: ${itemsTxt(r.items)}${r.reason ? ' — ' + r.reason : ''}`, 0, r.amount);
                     if (Number(r.refund)) R(td, 'refund', inv, 'Буцааж өгсөн мөнгө', r.refund, 0);
                 });
             });
