@@ -5376,12 +5376,7 @@
                 || '<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Тооцоотой байгууллага алга.</td></tr>';
         }
         // ---------- Зээлийн түүх, төлөлтийн түүх (байгууллага тус бүрээр) ----------
-        // Salesforce-д салбар бүр тусдаа харилцагч байсныг нэг байгууллагад нэгтгэнэ. Нэмэлт холбоос: customers.sfPartners
-        const ORG_SF_BRANCHES = {
-            'АКУМА': ['AKUMA Төв салбар', 'AKUMA Чулуун овоо салбар', 'AKUMA Баянбүрд салбар', 'AKUMA 5н шар салбар', 'AKUMA 32 салбар', 'AKUMA 16 салбар', 'AKUMA 22 Салбар'],
-            'PRIUS CENTER HYBRID CENTER': ['PRIUS Center Амгалан салбар', 'PRIUS Center Гандан салбар', 'Prius center Энх тайван салбар'],
-            'UB Авто сэрвис': ['UB auto sansar'], 'Хэнтий Auto service': ['888 Autoservice']
-        };
+        // Salesforce-д салбар бүр тусдаа харилцагч байсныг нэг байгууллагад нэгтгэнэ. Холбоосыг customers.sfPartners-т хадгална (кодод нэр бичихгүй)
         let orgSf = null, orgHistCid = null;
         // Salesforce түүхээс зөвхөн байгууллагын баримтыг нэг удаа татна
         async function loadOrgSf() {
@@ -5389,8 +5384,7 @@
             return orgSf;
         }
         function orgSfKeys(c) {
-            const b = Object.keys(ORG_SF_BRANCHES).find(k => normKey(k) === normKey(c.name));
-            return new Set([c.name, ...(b ? ORG_SF_BRANCHES[b] : []), ...(c.sfPartners || [])].map(normKey));
+            return new Set([c.name, ...(c.sfPartners || [])].map(normKey));
         }
         function orgHistory(c, from, to) {
             const inR = d => (!from || d >= from) && (!to || d <= to), keys = orgSfKeys(c), goods = [], pays = [];
@@ -5636,10 +5630,11 @@
             if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return d ? `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}` : ''; }
             const m = String(v ?? '').match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
         }
-        // Файл дахь нэр → кассын харилцагч (Report-ийн нэр GARAGE_OPENING-оор кассын нэртэй холбогдоно)
+        // Файл дахь нэр → кассын харилцагч: нэрээр, customers.reportNames-ээр, эсвэл эхний авлагын тайлбар дахь Report-ийн нэрээр
         function biOrgByName(name) {
-            const k = normKey(name), g = GARAGE_OPENING.find(x => normKey(x.src) === k), n = g ? normKey(g.n) : k;
-            return customers.find(c => normKey(c.name) === n) || customers.find(c => normKey(c.name) === (k === 'akuma' ? normKey('АКУМА') : k)) || null;
+            const k = normKey(name); if (!k) return null;
+            const s = () => salesData.find(x => x.opening && x.customerId && (String(x.notes || '').match(/Drive «Report» \((.+?)\),/) || []).slice(1).some(n => normKey(n) === k));
+            return customers.find(c => normKey(c.name) === k) || customers.find(c => (c.reportNames || []).some(n => normKey(n) === k)) || customers.find(c => c.id === (s() || {}).customerId) || null;
         }
         const biOrgByAcct = a => a ? customers.find(c => (c.bankAccounts || []).includes(a)) || null : null;
         // Эхний авлагын үлдэгдэлд орсон байж болох хугацаа: түүнээс өмнөх хуулгын мөрийг автоматаар сонгохгүй
